@@ -39,3 +39,8 @@ last_result.json
 /docs/ui-mockups/*enterprise*
 !/docs/ui-mockups/schrosim-enterprise-preview.gif
 /.github/workflows/*enterprise*.yml
+
+# SchroSIM Studio generated/local artifacts
+/studio/.github/
+/studio/exports/
+/studio/core-rust/schrosim-gui/target/

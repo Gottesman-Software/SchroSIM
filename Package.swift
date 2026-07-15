@@ -2,9 +2,9 @@
 import Foundation
 import PackageDescription
 
-let enterpriseUISourcePath = "enterprise/core-swift/Sources/schrosim-enterprise-ui"
-let enterpriseUITestsPath = "enterprise/core-swift/Tests/EnterpriseUITests"
-let hasEnterpriseUI = FileManager.default.fileExists(atPath: enterpriseUISourcePath)
+let studioUISourcePath = "studio/core-swift/Sources/schrosim-studio"
+let studioUITestsPath = "studio/core-swift/Tests/SchroSIMStudioTests"
+let hasStudioUI = FileManager.default.fileExists(atPath: studioUISourcePath)
 
 var products: [Product] = [
     .library(
@@ -17,11 +17,11 @@ var products: [Product] = [
     ),
 ]
 
-if hasEnterpriseUI {
+if hasStudioUI {
     products.append(
         .executable(
-            name: "schrosim-enterprise-ui",
-            targets: ["schrosim-enterprise-ui"]
+            name: "schrosim-studio",
+            targets: ["schrosim-studio"]
         )
     )
 }
@@ -54,21 +54,21 @@ var targets: [Target] = [
     ),
 ]
 
-if hasEnterpriseUI {
+if hasStudioUI {
     targets.append(
         .executableTarget(
-            name: "schrosim-enterprise-ui",
+            name: "schrosim-studio",
             dependencies: ["SchroSIM"],
-            path: enterpriseUISourcePath
+            path: studioUISourcePath
         )
     )
 
-    if FileManager.default.fileExists(atPath: enterpriseUITestsPath) {
+    if FileManager.default.fileExists(atPath: studioUITestsPath) {
         targets.append(
             .testTarget(
-                name: "EnterpriseUITests",
-                dependencies: ["schrosim-enterprise-ui"],
-                path: enterpriseUITestsPath
+                name: "SchroSIMStudioTests",
+                dependencies: ["schrosim-studio"],
+                path: studioUITestsPath
             )
         )
     }

@@ -1,0 +1,9 @@
+{
+  "name": "studio-default-v1",
+  "max_modes": 64,
+  "max_squeezing_r": 1.2,
+  "allow_non_gaussian": true,
+  "allow_measurements": true,
+  "inject_mode_loss": true,
+  "mode_loss_eta": [0.995]
+}

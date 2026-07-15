@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a reproducible defect in public SchroSIM components (CLI/core/docs).
+description: Report a reproducible defect in public SchroSIM components (CLI/core/docs/Studio UI).
 title: "[Bug]: "
 labels:
   - bug
@@ -24,6 +24,7 @@ body:
         - CLI (schrosim-cli)
         - Swift core runtime
         - Rust core runtime
+        - SchroSIM Studio UI
         - Configuration/examples
         - Documentation
         - Other public component
@@ -72,5 +73,5 @@ body:
       options:
         - label: This is not a security vulnerability disclosure.
           required: true
-        - label: This report only references public repo scope (CLI/core/docs), not private enterprise GUI code.
+        - label: This report only references public repo scope (CLI/core/docs/Studio UI).
           required: true

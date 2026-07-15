@@ -1,12 +1,12 @@
 site_name: SchroSIM
 site_description: Continuous-variable photonic quantum simulation stack
-site_url: https://denniswayo.github.io/SchroSIM/
+site_url: https://gottesman-software.github.io/SchroSIM/
 
 docs_dir: docs
 exclude_docs: README.md
 
-repo_url: https://github.com/DennisWayo/SchroSIM
-repo_name: DennisWayo/SchroSIM
+repo_url: https://github.com/Gottesman-Software/SchroSIM
+repo_name: Gottesman-Software/SchroSIM
 edit_uri: edit/master/docs/
 
 theme:
@@ -32,4 +32,5 @@ nav:
       - Mathematical Proofs: 11-mathematical-proofs.md
   - Developer:
       - Worked Examples: 12-worked-examples.md
+      - SchroSIM Studio: 14-schrosim-studio.md
       - Developer Guide: 13-developer-guide.md
