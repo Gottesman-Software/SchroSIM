@@ -27,9 +27,7 @@ exports/*.json
 docs/SchroSIM_ConceptNote.pdf
 last_result.json
 
-/Sources/schrosim-gui/
-/core-rust/schrosim-gui/
-
 # SchroSIM Studio generated/local artifacts
+/studio/docs/
 /studio/.github/
 /studio/exports/

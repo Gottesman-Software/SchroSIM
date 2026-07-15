@@ -1,16 +1,15 @@
 # SchroSIM Studio
 
-This folder contains the open-source SchroSIM Studio UI source.
+SchroSIM Studio is the public research UI for designing, inspecting, and replaying SchroSIM photonic circuit studies before running them through the CLI/core runtime.
 
-Studio is the public research UI for designing, inspecting, and replaying SchroSIM photonic circuit studies before running them through the CLI/core runtime.
+The open-source SwiftUI implementation lives in:
 
-Public SchroSIM scope now includes:
+- `core-swift/Sources/schrosim-studio/`
+- `core-swift/Tests/SchroSIMStudioTests/`
 
-- CLI/runtime core
-- open docs, examples, config, benchmarks, and assets needed for public workflows
-- SchroSIM Studio SwiftUI source
+Local planning notes under `studio/docs/` are intentionally ignored.
 
-The root package exposes:
+Run Studio from the root package:
 
 ```bash
 swift run schrosim-studio
