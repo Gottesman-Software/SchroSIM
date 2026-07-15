@@ -27,15 +27,7 @@ exports/*.json
 docs/SchroSIM_ConceptNote.pdf
 last_result.json
 
-/enterprise/*
-/enterprise/README.md
-
-/Sources/schrosim-gui/
-/core-rust/schrosim-gui/
-/core-swift/Sources/schrosim-enterprise-ui/
-/core-swift/Tests/EnterpriseUITests/
-/core-swift/Sources/schrosim-cli/trace_enterprise.swift
-/config/profiles/enterprise-default-v1.json
-/docs/ui-mockups/*enterprise*
-!/docs/ui-mockups/schrosim-enterprise-preview.gif
-/.github/workflows/*enterprise*.yml
+# SchroSIM Studio generated/local artifacts
+/studio/docs/
+/studio/.github/
+/studio/exports/

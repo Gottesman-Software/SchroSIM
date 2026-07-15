@@ -17,11 +17,12 @@ This directory is the working documentation set for SchroSIM.
 11. [Mathematical Proofs](11-mathematical-proofs.md)
 12. [Worked Examples](12-worked-examples.md)
 13. [Developer Guide](13-developer-guide.md)
+14. [SchroSIM Studio](14-schrosim-studio.md)
 
 ## Scope Notes
 
-- Public repo scope: CLI/core/docs workflows.
-- Enterprise-only material is kept under `enterprise/`.
+- Public repo scope: CLI/core/docs/Studio UI workflows.
+- Public examples, config, benchmarks, and assets live under `docs/`.
 - Existing debug playbook: [DEBUGGING.md](DEBUGGING.md).
 
 ## Suggested Reading Order

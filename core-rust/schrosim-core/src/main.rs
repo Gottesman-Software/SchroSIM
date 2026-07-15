@@ -97,25 +97,25 @@ struct BenchCaseDefinition {
 const BENCHMARK_CORE_CASES: [BenchCaseDefinition; 5] = [
     BenchCaseDefinition {
         name: "basic_loss_gaussian",
-        input: BenchInputSource::File("examples/basic_loss.json"),
+        input: BenchInputSource::File("docs/examples/basic_loss.json"),
         requested_backend: "gaussian",
         expected_backend: "gaussian",
     },
     BenchCaseDefinition {
         name: "seeded_homodyne_gaussian",
-        input: BenchInputSource::File("examples/seeded_homodyne.json"),
+        input: BenchInputSource::File("docs/examples/seeded_homodyne.json"),
         requested_backend: "gaussian",
         expected_backend: "gaussian",
     },
     BenchCaseDefinition {
         name: "fock_injection_fock",
-        input: BenchInputSource::File("examples/fock_injection_smoke.json"),
+        input: BenchInputSource::File("docs/examples/fock_injection_smoke.json"),
         requested_backend: "fock",
         expected_backend: "fock",
     },
     BenchCaseDefinition {
         name: "fock_injection_hybrid",
-        input: BenchInputSource::File("examples/fock_injection_smoke.json"),
+        input: BenchInputSource::File("docs/examples/fock_injection_smoke.json"),
         requested_backend: "hybrid",
         expected_backend: "fock",
     },
@@ -2945,7 +2945,7 @@ fn resolve_foundry_spec(
         let registry_path = options
             .foundry_registry_path
             .as_deref()
-            .unwrap_or("config/foundry_registry.json");
+            .unwrap_or("docs/config/foundry_registry.json");
         let signing_key = resolve_foundry_signing_key(options).ok_or_else(|| {
             "Missing foundry signing key. Provide --foundry-key or SCHROSIM_FOUNDRY_HMAC_KEY"
                 .to_string()

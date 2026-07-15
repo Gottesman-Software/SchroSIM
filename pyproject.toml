@@ -38,10 +38,10 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/DennisWayo/SchroSIM"
-Documentation = "https://denniswayo.github.io/SchroSIM/"
-Repository = "https://github.com/DennisWayo/SchroSIM"
-Issues = "https://github.com/DennisWayo/SchroSIM/issues"
+Homepage = "https://github.com/Gottesman-Software/SchroSIM"
+Documentation = "https://gottesman-software.github.io/SchroSIM/"
+Repository = "https://github.com/Gottesman-Software/SchroSIM"
+Issues = "https://github.com/Gottesman-Software/SchroSIM/issues"
 
 [project.scripts]
 schrosim = "schrosim.cli:main"

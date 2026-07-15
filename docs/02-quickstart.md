@@ -23,8 +23,8 @@ Python is required for helper scripts, but there are currently no third-party Py
 ## First Demo Runs
 
 ```bash
-schrosim run examples/runtime_default_foundry.json --backend hybrid
-schrosim run examples/cv/qec_single_logical_gkp_memory_mvp.json --backend hybrid
+schrosim run docs/examples/runtime_default_foundry.json --backend hybrid
+schrosim run docs/examples/cv/qec_single_logical_gkp_memory_mvp.json --backend hybrid
 ```
 
 ## Optional Contributor Workflow (CLion)

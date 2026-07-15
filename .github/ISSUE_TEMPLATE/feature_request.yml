@@ -1,5 +1,5 @@
 name: Feature Request
-description: Propose an enhancement for public SchroSIM components (CLI/core/docs).
+description: Propose an enhancement for public SchroSIM components (CLI/core/docs/Studio UI).
 title: "[Feature]: "
 labels:
   - enhancement
@@ -38,5 +38,5 @@ body:
     attributes:
       label: Scope Confirmation
       options:
-        - label: This request targets public repo scope (CLI/core/docs) and not private enterprise GUI components.
+        - label: This request targets public repo scope (CLI/core/docs/Studio UI).
           required: true

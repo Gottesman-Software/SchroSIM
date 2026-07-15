@@ -2,22 +2,22 @@
 
 ## Example 1: Runtime Default Foundry
 
-- Input: `examples/runtime_default_foundry.json`
+- Input: `docs/examples/runtime_default_foundry.json`
 - Goal: minimal end-to-end run path.
 
 ## Example 2: Fock Injection Smoke
 
-- Input: `examples/fock_injection_smoke.json`
+- Input: `docs/examples/fock_injection_smoke.json`
 - Goal: demonstrate backend routing to Fock-compatible execution.
 
 ## Example 3: Foundry Loss Map
 
-- Input: `examples/foundry_loss_map.json`
+- Input: `docs/examples/foundry_loss_map.json`
 - Goal: foundry validation and injected mode-loss behavior.
 
 ## Example 4: GKP QEC Memory MVP
 
-- Input: `examples/cv/qec_single_logical_gkp_memory_mvp.json`
+- Input: `docs/examples/cv/qec_single_logical_gkp_memory_mvp.json`
 - Goal: measurement-driven decode/correction loop and QEC metrics.
 
 ## Example Playbook (Command + Expected Result)
@@ -27,7 +27,7 @@
 Command:
 
 ```bash
-swift run schrosim-cli run examples/runtime_default_foundry.json
+swift run schrosim-cli run docs/examples/runtime_default_foundry.json
 ```
 
 Expected backend resolution:
@@ -52,7 +52,7 @@ Interpretation:
 Command:
 
 ```bash
-swift run schrosim-cli run examples/fock_injection_smoke.json
+swift run schrosim-cli run docs/examples/fock_injection_smoke.json
 ```
 
 Expected backend resolution:
@@ -76,7 +76,7 @@ Interpretation:
 Command:
 
 ```bash
-swift run schrosim-cli run examples/foundry_loss_map.json
+swift run schrosim-cli run docs/examples/foundry_loss_map.json
 ```
 
 Expected backend resolution:
@@ -100,7 +100,7 @@ Interpretation:
 Command:
 
 ```bash
-swift run schrosim-cli run examples/cv/qec_single_logical_gkp_memory_mvp.json
+swift run schrosim-cli run docs/examples/cv/qec_single_logical_gkp_memory_mvp.json
 ```
 
 Expected backend resolution:

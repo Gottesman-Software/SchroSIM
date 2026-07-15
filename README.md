@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/schrosim-logo.png" alt="SchroSIM - Simulating Quantum Light" width="100%" />
+  <img src="docs/assets/schrosim-logo.png" alt="SchroSIM - Simulating Quantum Light" width="100%" />
 </p>
 
 <p align="center">
@@ -11,8 +11,8 @@
   <img src="https://img.shields.io/badge/Metal-GPU-black?logo=apple&logoColor=white" />
   <img src="https://img.shields.io/badge/License-MIT-black" />
   <!-- Project Signals -->
-  <a href="https://github.com/DennisWayo/SchroSIM/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/DennisWayo/SchroSIM/ci.yml?branch=master&label=CI&logo=githubactions&logoColor=white&labelColor=black&color=black" alt="CI" /></a>
-  <a href="https://github.com/DennisWayo/SchroSIM/actions/workflows/docs-pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/DennisWayo/SchroSIM/docs-pages.yml?branch=master&label=Docs&logo=readthedocs&logoColor=white&labelColor=black&color=black" alt="Docs" /></a>
+  <a href="https://github.com/Gottesman-Software/SchroSIM/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Gottesman-Software/SchroSIM/ci.yml?branch=master&label=CI&logo=githubactions&logoColor=white&labelColor=black&color=black" alt="CI" /></a>
+  <a href="https://github.com/Gottesman-Software/SchroSIM/actions/workflows/docs-pages.yml"><img src="https://img.shields.io/github/actions/workflow/status/Gottesman-Software/SchroSIM/docs-pages.yml?branch=master&label=Docs&logo=readthedocs&logoColor=white&labelColor=black&color=black" alt="Docs" /></a>
   <a href="https://pypi.org/project/schrosim/"><img src="https://img.shields.io/pypi/v/schrosim?label=Release&logo=pypi&logoColor=white&labelColor=black&color=black" alt="Release" /></a>
 </p>
 
@@ -22,20 +22,19 @@ SchroSIM is a continuous-variable (CV) photonic quantum simulation stack for des
 Built for students, researchers, and quantum foundry engineers, SchroSIM provides an exact-solution simulation path for tractable circuits and scalable backend options for larger workflows.
 
 > Documentation: 
-Full project documentation is in [SchroSIM Docs](https://denniswayo.github.io/SchroSIM/).
+Full project documentation is in [SchroSIM Docs](https://gottesman-software.github.io/SchroSIM/).
 
-> "SchroSIM core (compiler, runtime, SDK/CLI, docs, and public examples) is open source under MIT for research, education, and downstream studies.
-Enterprise-only capabilities (advanced UI, partner-specific integrations, and commercialization-focused IP) are developed in enterprise mode and are intended to live in a separate private distribution path.
-This boundary keeps reproducible scientific workflows public while allowing confidential enterprise delivery for hardware and industrial partners."
+> "SchroSIM core, Studio UI, SDK/CLI, docs, and public examples are open source under MIT for research, education, and downstream studies.
+The public boundary is reproducible scientific software: design photonic circuit studies, compile them into backend-aware runtime configuration, inspect validation evidence, and replay results from source-controlled artifacts."
 
-![SchroSIM Enterprise UI Preview](docs/ui-mockups/schrosim-enterprise-preview.gif)
+![SchroSIM Studio UI Preview](docs/ui-mockups/schrosim-studio-preview.gif)
 
-The enterprise UI is focused on:
+SchroSIM Studio is focused on:
 1. project-scoped circuit workflows,
 2. backend-aware execution policies,
 3. analysis views for simulation and QEC outcomes.
 
-Status: enterprise-track active development.
+Status: open-source studio active development.
 
 ### The Need
 Photonic and CV workflows need fast iteration across modeling, backend selection, and error-correction validation. In practice, teams often lose time moving between disconnected tools for design, compilation, execution, and debugging.
@@ -61,7 +60,7 @@ Use this rule of thumb:
 2. use scalable/hybrid/Fock policy-targeted paths as controlled approximations for larger experiments and pre-hardware iteration.
 
 ### Design-to-Result Workflow
-1. define a circuit in project JSON (public workflow) or design it in the enterprise UI (private track),
+1. define a circuit in project JSON or design it in SchroSIM Studio,
 2. compile to backend-aware intermediate/runtime configuration,
 3. run static checks for operation support and constraint compatibility,
 4. execute simulation on selected path (model-exact Gaussian or controlled approximation backend path),
@@ -116,15 +115,20 @@ swift run schrosim-cli --help
 
 Python 3 is required for helper scripts and packaging workflows.
 
+Run the open-source Studio UI:
+```bash
+swift run schrosim-studio
+```
+
 ### CLI: Run Demos
 Run Boson Sampling:
 ```bash
-schrosim run examples/runtime_default_foundry.json --backend hybrid
+schrosim run docs/examples/runtime_default_foundry.json --backend hybrid
 ```
 
 Run Quantum Error Correction:
 ```bash
-schrosim run examples/cv/qec_single_logical_gkp_memory_mvp.json --backend hybrid
+schrosim run docs/examples/cv/qec_single_logical_gkp_memory_mvp.json --backend hybrid
 ```
 
 ### Optional: Run from CLion
@@ -133,7 +137,7 @@ CLion is recommended for contributor workflows (debugging, stepping through code
 ### Ecosystem Comparison (High-Level)
 | Framework | Primary focus | Photonic scope | Execution path | Typical fit |
 |---|---|---|---|---|
-| [SchroSIM](https://denniswayo.github.io/SchroSIM/) | CV photonic circuit simulation with backend-aware compilation, runtime diagnostics, and QEC-oriented workflows | Gaussian + selected non-Gaussian workflows (JSON/CLI flow) | Local classical simulation (`gaussian`, `fock`, `hybrid`; CPU/Metal where available) | Reproducible research workflows, QEC scenario studies, validation pipelines, and hardware-like prechecks |
+| [SchroSIM](https://gottesman-software.github.io/SchroSIM/) | CV photonic circuit simulation with backend-aware compilation, runtime diagnostics, and QEC-oriented workflows | Gaussian + selected non-Gaussian workflows (JSON/CLI flow) | Local classical simulation (`gaussian`, `fock`, `hybrid`; CPU/Metal where available) | Reproducible research workflows, QEC scenario studies, validation pipelines, and hardware-like prechecks |
 | [Strawberry Fields](https://strawberryfields.ai/photonics/) | Full-stack Python framework for photonic quantum computing | Continuous-variable photonics, Gaussian/Fock-style workflows | Local simulators + remote execution on Xanadu photonic hardware/cloud | CV algorithm research and cloud photonic experiments |
 | [Perceval](https://perceval.quandela.net/docs/v1.1/) | Linear optics quantum framework | Discrete-variable / linear-optics photonic circuits | Local simulation + remote execution on simulator/QPU platforms | Linear-optics experiment design, sampling, and cloud QPU workflows |
 | [PennyLane](https://docs.pennylane.ai/) | Differentiable quantum programming and quantum ML framework | Photonics via plugins (not photonic-only core) | Local simulators + hardware integrations via devices/plugins | Hybrid quantum-classical ML workflows, gradient-based circuit research, and QEC prototyping/education workflows |

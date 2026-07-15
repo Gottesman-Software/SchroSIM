@@ -18,7 +18,7 @@ Trace flows support:
 
 Policies:
 
-- `config/trace_rbac_policy.json`
+- `docs/config/trace_rbac_policy.json`
 
 ## Determinism Contract
 

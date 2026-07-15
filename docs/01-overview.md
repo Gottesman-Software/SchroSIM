@@ -7,6 +7,7 @@ SchroSIM is a continuous-variable photonic quantum simulation stack with:
 - a Swift core simulation SDK,
 - a Swift CLI (`schrosim-cli`) for execution and tracing,
 - a Rust runtime (`schrosim-core`) for parity/benchmark workflows and runtime operations.
+- SchroSIM Studio, an open-source SwiftUI surface for circuit design, validation evidence, and replay-oriented analysis.
 
 ## Who It Is For
 
@@ -16,8 +17,8 @@ SchroSIM is a continuous-variable photonic quantum simulation stack with:
 
 ## Product Boundary
 
-- Public repo: CLI/core/docs.
-- Enterprise-specific materials: isolated under `enterprise/`.
+- Public repo: CLI/core/docs/Studio UI.
+- Public examples, config, benchmarks, and assets are kept under `docs/`.
 
 ## Why This Exists
 

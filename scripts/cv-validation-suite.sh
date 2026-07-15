@@ -23,10 +23,10 @@ if [[ "$RUNTIME" != "swift" && "$RUNTIME" != "rust" && "$RUNTIME" != "both" ]]; 
 fi
 
 CASES=(
-  "examples/cv/foundry_validation_single_mode_squeezing.json"
-  "examples/cv/foundry_validation_two_mode_epr_loss.json"
-  "examples/cv/foundry_validation_thermal_heterodyne.json"
-  "examples/cv/foundry_validation_single_mode_fock_response.json"
+  "docs/examples/cv/foundry_validation_single_mode_squeezing.json"
+  "docs/examples/cv/foundry_validation_two_mode_epr_loss.json"
+  "docs/examples/cv/foundry_validation_thermal_heterodyne.json"
+  "docs/examples/cv/foundry_validation_single_mode_fock_response.json"
 )
 
 extract_summary() {
