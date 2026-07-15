@@ -496,7 +496,7 @@ enum SchemaPolicy {
     static let maxSupportedVersion = 1
 }
 
-let defaultFoundryRegistryPath = "config/foundry_registry.json"
+let defaultFoundryRegistryPath = "docs/config/foundry_registry.json"
 
 enum RuntimeRecommendation {
     static let compiler = "foundry-aware-ir-v1"

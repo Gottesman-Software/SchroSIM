@@ -2,8 +2,8 @@
 import Foundation
 import PackageDescription
 
-let studioUISourcePath = "studio/core-swift/Sources/schrosim-studio"
-let studioUITestsPath = "studio/core-swift/Tests/SchroSIMStudioTests"
+let studioUISourcePath = "core-swift/Sources/schrosim-studio"
+let studioUITestsPath = "core-swift/Tests/SchroSIMStudioTests"
 let hasStudioUI = FileManager.default.fileExists(atPath: studioUISourcePath)
 
 var products: [Product] = [

@@ -27,7 +27,7 @@ Reference implementation:
 
 Registry-backed production profiles:
 
-- `config/foundry_registry.json`
+- `docs/config/foundry_registry.json`
 - `foundry-admin add-draft`
 - `foundry-admin promote` (approval/signing)
 

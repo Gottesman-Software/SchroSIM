@@ -5,9 +5,9 @@
 - Swift package manifest: `Package.swift`
 - Rust workspace manifest: `Cargo.toml`
 - Swift core and CLI: `core-swift/Sources/*`
-- SchroSIM Studio UI: `studio/core-swift/Sources/schrosim-studio/*`
+- SchroSIM Studio UI: `core-swift/Sources/schrosim-studio/*`
 - Rust runtime: `core-rust/schrosim-core/*`
-- Scripts and baselines: `scripts/*`, `benchmarks/*`
+- Scripts and baselines: `scripts/*`, `docs/benchmarks/*`
 
 ## Build and Test
 
@@ -51,8 +51,8 @@ Until full automation is added, use this manual flow for public releases:
    - Swift CLI version constant in `core-swift/Sources/schrosim-cli/main.swift`
    - Rust CLI version constant in `core-rust/schrosim-core/src/main.rs`
 4. Public-scope hygiene:
-   - ensure local legacy `enterprise/` material remains ignored,
-   - ensure public UI source, docs, and assets live under `studio/`.
+   - ensure public UI source remains in `core-swift/Sources/schrosim-studio/`,
+   - ensure public examples, config, benchmarks, and assets live under `docs/`.
 5. Tag and publish:
    - create release tag (`vX.Y.Z`),
    - publish release notes summarizing API/CLI changes, validation coverage, and known limitations.

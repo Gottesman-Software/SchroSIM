@@ -17,9 +17,9 @@ JSON Circuit Input
 - Swift CLI: `core-swift/Sources/schrosim-cli`
 - Rust runtime CLI: `core-rust/schrosim-core`
 - Config and governance:
-  - `config/foundry_registry.json`
-  - `config/trace_rbac_policy.json`
-  - `config/kpi_policies.json`
+  - `docs/config/foundry_registry.json`
+  - `docs/config/trace_rbac_policy.json`
+  - `docs/config/kpi_policies.json`
 
 ## Public Module Map
 

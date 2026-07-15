@@ -20,9 +20,8 @@ The Studio target is defined in the root Swift package and uses the same public 
 
 ## Source Layout
 
-- `studio/core-swift/Sources/schrosim-studio/` contains the SwiftUI app.
-- `studio/core-swift/Tests/SchroSIMStudioTests/` contains Studio-focused Swift tests.
-- `studio/core-rust/schrosim-gui/` contains an optional Rust GUI prototype.
-- `studio/config/` contains public sample profiles used by the UI.
+- `core-swift/Sources/schrosim-studio/` contains the SwiftUI app.
+- `core-swift/Tests/SchroSIMStudioTests/` contains Studio-focused Swift tests.
+- `docs/config/profiles/` contains public sample profiles used by the UI.
 
 Generated exports and local workflow state are intentionally not tracked.

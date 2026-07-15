@@ -35,7 +35,7 @@ body:
     attributes:
       label: Command / Entry point
       description: Include command and backend (if applicable).
-      placeholder: swift run schrosim-cli run examples/runtime_default_foundry.json --backend hybrid
+      placeholder: swift run schrosim-cli run docs/examples/runtime_default_foundry.json --backend hybrid
   - type: textarea
     id: reproduction
     attributes:

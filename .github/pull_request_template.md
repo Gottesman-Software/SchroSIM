@@ -7,7 +7,7 @@ What problem does this PR solve?
 ## Scope
 Public scope for this repository is CLI/core/docs/Studio UI.
 
-- [ ] I confirm this PR keeps local legacy `enterprise/` material ignored.
+- [ ] I confirm this PR keeps public examples, config, benchmarks, and assets under `docs/`.
 - [ ] I confirm this PR does not include credentials, generated exports, build outputs, or private lab data.
 
 ## Validation

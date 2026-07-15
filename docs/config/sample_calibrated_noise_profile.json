@@ -41,5 +41,5 @@
     "phase_rad_per_sample": 0.00018,
     "displacement_per_sample": 0.00012
   },
-  "notes": "Sample calibrated tensor profile for SchroSIM enterprise UI Monte Carlo analysis."
+  "notes": "Sample calibrated tensor profile for SchroSIM Studio Monte Carlo analysis."
 }

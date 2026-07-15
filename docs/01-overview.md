@@ -18,7 +18,7 @@ SchroSIM is a continuous-variable photonic quantum simulation stack with:
 ## Product Boundary
 
 - Public repo: CLI/core/docs/Studio UI.
-- Local legacy `enterprise/` material remains ignored and is not the public source path.
+- Public examples, config, benchmarks, and assets are kept under `docs/`.
 
 ## Why This Exists
 

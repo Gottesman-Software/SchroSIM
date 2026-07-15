@@ -13,7 +13,7 @@ Current crate:
   - Fock single-mode path (`phase`, `displace`, `inject_fock`, `inject_cat`)
   - Foundry compile step parity (validation + optional injected mode-loss)
   - `parity` command to compare Rust output against `schrosim-cli`
-- GUI default backend is `hybrid` (recommended enterprise routing policy)
+- GUI default backend is `hybrid` (recommended public studio routing policy)
 - Compiler/contraction recommendation is sourced from CLI policy:
   - compiler: `foundry-aware-ir-v1`
   - contraction policy: `hybrid_auto`

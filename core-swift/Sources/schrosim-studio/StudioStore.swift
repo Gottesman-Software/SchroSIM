@@ -316,7 +316,7 @@ final class StudioStore: ObservableObject {
             project: "Boson Sampling",
             defaultBackend: .hybrid,
             defaultSeed: "123456789",
-            defaultCircuitPath: "examples/foundry_loss_map.json",
+            defaultCircuitPath: "docs/examples/foundry_loss_map.json",
             devFoundryProfile: "experimental-lab-v1",
             stageFoundryProfile: "studio-default-v2",
             prodFoundryProfile: "studio-default-v1"
@@ -326,7 +326,7 @@ final class StudioStore: ObservableObject {
             project: "Quantum Error Correction",
             defaultBackend: .hybrid,
             defaultSeed: "42424242",
-            defaultCircuitPath: "examples/cv/qec_single_logical_gkp_memory_mvp.json",
+            defaultCircuitPath: "docs/examples/cv/qec_single_logical_gkp_memory_mvp.json",
             devFoundryProfile: "experimental-lab-v1",
             stageFoundryProfile: "studio-default-v2",
             prodFoundryProfile: "studio-default-v1"
@@ -336,7 +336,7 @@ final class StudioStore: ObservableObject {
             project: "Boson Sampling",
             defaultBackend: .gaussian,
             defaultSeed: "27182818",
-            defaultCircuitPath: "examples/foundry_loss_map.json",
+            defaultCircuitPath: "docs/examples/foundry_loss_map.json",
             devFoundryProfile: "experimental-lab-v1",
             stageFoundryProfile: "studio-default-v2",
             prodFoundryProfile: "studio-default-v1"
@@ -346,7 +346,7 @@ final class StudioStore: ObservableObject {
             project: "Quantum Error Correction",
             defaultBackend: .gaussian,
             defaultSeed: "31415926",
-            defaultCircuitPath: "examples/cv/qec_single_logical_gkp_memory_mvp.json",
+            defaultCircuitPath: "docs/examples/cv/qec_single_logical_gkp_memory_mvp.json",
             devFoundryProfile: "experimental-lab-v1",
             stageFoundryProfile: "studio-default-v2",
             prodFoundryProfile: "studio-default-v1"
@@ -444,7 +444,7 @@ final class StudioStore: ObservableObject {
         }
     }
     @Published var foundryProfiles: [String] = StudioStore.fallbackFoundryProfiles
-    @Published var circuitJSONPath: String = "examples/foundry_loss_map.json" {
+    @Published var circuitJSONPath: String = "docs/examples/foundry_loss_map.json" {
         didSet {
             handleConfigurationChange(
                 oldValue: oldValue,
@@ -1852,7 +1852,7 @@ final class StudioStore: ObservableObject {
             profileRefsByName: [:]
         )
 
-        let registryURL = repoRootURL().appendingPathComponent("config/foundry_registry.json")
+        let registryURL = repoRootURL().appendingPathComponent("docs/config/foundry_registry.json")
         guard let data = try? Data(contentsOf: registryURL) else {
             return fallbackCatalog
         }
@@ -1891,7 +1891,7 @@ final class StudioStore: ObservableObject {
 
     private static func loadKPIPolicyCatalog() -> [KPIPolicyDefinition] {
         let fallback = fallbackKPIPolicies
-        let policyURL = repoRootURL().appendingPathComponent("config/kpi_policies.json")
+        let policyURL = repoRootURL().appendingPathComponent("docs/config/kpi_policies.json")
         guard let data = try? Data(contentsOf: policyURL) else {
             return fallback
         }

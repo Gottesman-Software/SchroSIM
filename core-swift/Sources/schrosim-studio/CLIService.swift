@@ -939,7 +939,7 @@ enum CLIService {
     }
 
     private static func defaultFoundryRegistryPath() -> String {
-        repoRootURL().appendingPathComponent("config/foundry_registry.json").path
+        repoRootURL().appendingPathComponent("docs/config/foundry_registry.json").path
     }
 
     private static func validateProdRuntimePrerequisites() throws -> String {

@@ -18,7 +18,7 @@
           "timestamp" : "2026-04-24T09:56:31.282Z"
         }
       ],
-      "profile_id" : "enterprise-default",
+      "profile_id" : "studio-default",
       "signature" : "3b16e307c522022e23757e677a89e42d17e90ea5d039c0c837c1d740d776c471",
       "spec" : {
         "allow_measurements" : true,
@@ -29,7 +29,7 @@
         "mode_loss_eta" : [
           0.995
         ],
-        "name" : "enterprise-default-v1"
+        "name" : "studio-default-v1"
       },
       "status" : "approved",
       "valid_from" : "2026-04-24T09:56:18.108Z",

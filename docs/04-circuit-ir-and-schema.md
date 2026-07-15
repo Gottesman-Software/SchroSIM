@@ -41,6 +41,6 @@ Primary IR sources:
 
 ## Example Inputs
 
-- `examples/runtime_default_foundry.json`
-- `examples/fock_injection_smoke.json`
-- `examples/cv/qec_single_logical_gkp_memory_mvp.json`
+- `docs/examples/runtime_default_foundry.json`
+- `docs/examples/fock_injection_smoke.json`
+- `docs/examples/cv/qec_single_logical_gkp_memory_mvp.json`

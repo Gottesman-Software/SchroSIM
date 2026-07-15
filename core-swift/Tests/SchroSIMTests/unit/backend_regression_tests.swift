@@ -15,7 +15,7 @@ final class BackendRegressionTests: XCTestCase {
         XCTAssertTrue(approxEqual(gaussian.mean, hybrid.mean, tol: 1e-12))
         XCTAssertTrue(LA.approxEqual(gaussian.cov, hybrid.cov, tol: 1e-12))
 
-        // Reference value from examples/foundry_loss_map.json circuit.
+        // Reference value from docs/examples/foundry_loss_map.json circuit.
         XCTAssertEqual(meanPhotonNumber(gaussian), 0.5647815555903229, accuracy: 1e-12)
     }
 

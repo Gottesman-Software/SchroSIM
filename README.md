@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/schrosim-logo.png" alt="SchroSIM - Simulating Quantum Light" width="100%" />
+  <img src="docs/assets/schrosim-logo.png" alt="SchroSIM - Simulating Quantum Light" width="100%" />
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ Full project documentation is in [SchroSIM Docs](https://gottesman-software.gith
 > "SchroSIM core, Studio UI, SDK/CLI, docs, and public examples are open source under MIT for research, education, and downstream studies.
 The public boundary is reproducible scientific software: design photonic circuit studies, compile them into backend-aware runtime configuration, inspect validation evidence, and replay results from source-controlled artifacts."
 
-![SchroSIM Studio UI Preview](studio/docs/ui-mockups/schrosim-studio-dnd-layout-v2.png)
+![SchroSIM Studio UI Preview](docs/ui-mockups/schrosim-studio-preview.gif)
 
 SchroSIM Studio is focused on:
 1. project-scoped circuit workflows,
@@ -123,12 +123,12 @@ swift run schrosim-studio
 ### CLI: Run Demos
 Run Boson Sampling:
 ```bash
-schrosim run examples/runtime_default_foundry.json --backend hybrid
+schrosim run docs/examples/runtime_default_foundry.json --backend hybrid
 ```
 
 Run Quantum Error Correction:
 ```bash
-schrosim run examples/cv/qec_single_logical_gkp_memory_mvp.json --backend hybrid
+schrosim run docs/examples/cv/qec_single_logical_gkp_memory_mvp.json --backend hybrid
 ```
 
 ### Optional: Run from CLion

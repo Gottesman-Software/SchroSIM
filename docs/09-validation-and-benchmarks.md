@@ -37,9 +37,9 @@ bash scripts/compute-benchmark-scaling.sh ...
 
 ## Baseline Artifacts
 
-- `benchmarks/schrosim-core-baseline.json`
-- `benchmarks/schrosim-core-scaling-baseline.json`
-- `benchmarks/compute-scaling-baseline.json`
+- `docs/benchmarks/schrosim-core-baseline.json`
+- `docs/benchmarks/schrosim-core-scaling-baseline.json`
+- `docs/benchmarks/compute-scaling-baseline.json`
 
 ## Benchmark Interpretation Guide
 
@@ -83,6 +83,6 @@ Recommended gate order:
 1. `bash scripts/cv-validation-suite.sh --runtime both`
 2. `bash scripts/trace-slo-check.sh --max-gates 512 --max-frame-ms 50`
 3. `bash scripts/compute-benchmark.sh ... --max-p95-ms <budget>`
-4. `bash scripts/compute-benchmark-scaling.sh --baseline benchmarks/compute-scaling-baseline.json --max-regression-pct 180`
+4. `bash scripts/compute-benchmark-scaling.sh --baseline docs/benchmarks/compute-scaling-baseline.json --max-regression-pct 180`
 
 If step 4 fails on routing mismatch, treat it as a policy/routing regression, not a raw latency fluctuation.

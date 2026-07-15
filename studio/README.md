@@ -7,9 +7,8 @@ Studio is the public research UI for designing, inspecting, and replaying SchroS
 Public SchroSIM scope now includes:
 
 - CLI/runtime core
-- open examples/config/docs needed for public workflows
+- open docs, examples, config, benchmarks, and assets needed for public workflows
 - SchroSIM Studio SwiftUI source
-- optional Rust GUI prototype source
 
 The root package exposes:
 

@@ -22,7 +22,7 @@ This directory is the working documentation set for SchroSIM.
 ## Scope Notes
 
 - Public repo scope: CLI/core/docs/Studio UI workflows.
-- Legacy `enterprise/` material remains ignored; public UI source lives under `studio/`.
+- Public examples, config, benchmarks, and assets live under `docs/`.
 - Existing debug playbook: [DEBUGGING.md](DEBUGGING.md).
 
 ## Suggested Reading Order

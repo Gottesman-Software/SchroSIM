@@ -2,7 +2,7 @@ import Foundation
 
 let traceRBACCurrentSchemaVersion = 1
 let traceArtifactCurrentSchemaVersion = 1
-let defaultTraceRBACPolicyPath = "config/trace_rbac_policy.json"
+let defaultTraceRBACPolicyPath = "docs/config/trace_rbac_policy.json"
 
 enum TraceRBACAction: String {
     case view

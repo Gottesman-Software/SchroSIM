@@ -7,7 +7,7 @@
       "target_representation": "gaussian_phase_space",
       "summary": "Production readiness policy for Gaussian CV circuits using deterministic parity plus calibrated-noise robustness thresholds.",
       "references": [
-        "Internal enterprise qualification standard: CV-GAUSS-PROD-v1"
+        "Open-source studio qualification standard: CV-GAUSS-PROD-v1"
       ],
       "thresholds": {
         "min_success_rate": 0.95,
@@ -27,7 +27,7 @@
       "target_representation": "gaussian_phase_space",
       "summary": "QEC qualification policy for Gaussian/Hybrid backends using logical error rate, suppression factor against physical shift noise, and break-even gain.",
       "references": [
-        "Internal enterprise qualification standard: CV-QEC-GAUSS-v1"
+        "Open-source studio qualification standard: CV-QEC-GAUSS-v1"
       ],
       "thresholds": {
         "min_success_rate": 0.90,
@@ -48,7 +48,7 @@
       "target_representation": "fock_number_basis",
       "summary": "Validation policy for Fock-basis runs emphasizing normalization fidelity and robust runtime consistency.",
       "references": [
-        "Internal enterprise qualification standard: CV-FOCK-VAL-v1"
+        "Open-source studio qualification standard: CV-FOCK-VAL-v1"
       ],
       "thresholds": {
         "min_success_rate": 0.95,
