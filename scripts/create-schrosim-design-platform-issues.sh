@@ -60,7 +60,14 @@ create_issue() {
   local body_file="$3"
 
   if [[ "$APPLY" -eq 1 ]]; then
-    gh issue create --repo "$REPO" --title "$title" --body-file "$body_file" --label "$labels"
+    local label_args=()
+    IFS=',' read -ra split_labels <<< "$labels"
+    for label in "${split_labels[@]}"; do
+      label="${label#"${label%%[![:space:]]*}"}"
+      label="${label%"${label##*[![:space:]]}"}"
+      [[ -n "$label" ]] && label_args+=(--label "$label")
+    done
+    gh issue create --repo "$REPO" --title "$title" --body-file "$body_file" "${label_args[@]}"
   else
     printf '\n[DRY RUN] %s\n' "$title"
     printf 'repo: %s\nlabels: %s\nbody: %s\n' "$REPO" "$labels" "$body_file"
