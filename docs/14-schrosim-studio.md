@@ -9,6 +9,7 @@ SchroSIM Studio is the open-source UI surface for building and inspecting photon
 - Foundry-profile and runtime validation evidence.
 - QEC-oriented result views, diagnostics, and replay summaries.
 - Export paths that keep circuit, runtime, and report artifacts inspectable.
+- Photonic components (rings, couplers, MZIs, heaters, Bragg filters, AMZI demuxes, SNSPDs) with physical parameters, imported from and written back to qpp-netlist files.
 
 ## Run From Source
 
@@ -16,12 +17,56 @@ SchroSIM Studio is the open-source UI surface for building and inspecting photon
 swift run schrosim-studio
 ```
 
+Pass a file to open it at launch (a Studio snapshot, a SchroSIM IR circuit, or a qpp-netlist):
+
+```bash
+swift run schrosim-studio docs/examples/photonic/qpp8.netlist.json
+```
+
 The Studio target is defined in the root Swift package and uses the same public SchroSIM core library as the CLI.
+
+## Photonic Components
+
+The palette has a **Photonic Components** group next to the gate groups. Drag a component onto the canvas the same way as a gate. Two-lane components (ring source, directional coupler, MZI, AMZI demux, Bragg filter) cover the lane you drop on and the lane below. Drag a placed component or gate to move it. Click it to edit its parameters in the Selection panel.
+
+| Component | Lanes | Parameters | Runtime gates |
+| --- | --- | --- | --- |
+| Ring source | signal, idler | pump share, SFWM gain (r per nJ), escape efficiency, radius | `squeeze(+r)`, `squeeze(-r)`, `beam_splitter(pi/4)`, escape loss |
+| Directional coupler | 2 | gap, coupling length, insertion loss, arm length | `phase(-pi/2)`, `beam_splitter(theta)`, `phase(+pi/2)`, arm loss |
+| MZI | 2 | internal theta, external phi, both coupler gaps/lengths, coupler and heater loss, arm routing | coupler, arms, theta heater, coupler, phi heater |
+| Phase shifter | 1 | phase, insertion loss, length | `phase`, loss |
+| Waveguide | 1-8 | length, extra loss | loss on every lane |
+| Bragg filter | 1-8 | insertion loss, length, pump rejection | loss on every lane |
+| AMZI demux | signal, idler | heater phase, arm imbalance, coupler gap/length, signal/idler frequency, loss | routing efficiency and loss per lane |
+| SNSPD | 1 | efficiency, dark-count rate, gate window | efficiency as loss; threshold click statistics after the run |
+
+The coupling angle is theta = kappa0 exp(-gap / g_decay) x L. Propagation loss, group index, heater P_pi, the MZI extinction spec, pump energy at the fibre and the squeezing limit are process settings in the **Circuit Config** tab. That tab also has a lossless reference toggle. The Selection panel shows derived values: squeezing and pair rate, cross-coupling, MZI extinction ratio, heater power, AMZI routing and crosstalk.
+
+Validation flags overlaps, components outside the canvas, parameters outside their range, squeezing above the foundry limit, MZI extinction below spec, AMZI crosstalk above -20 dB, and anything placed after a detector.
+
+After a run on the Gaussian path, the Quantum State tab shows the SNSPD click statistics: P(no click), the click-number distribution and the most likely patterns. They are computed from the final covariance by inclusion-exclusion over the detectors (up to 16), with dark counts.
+
+### Netlists
+
+**Import Netlist** (or opening a `qpp-netlist/0.x` file) turns a netlist into components:
+
+- The pump network (edge coupler, MMI tree) is folded into each ring's pump share.
+- `*_dc1 / *_ps_int / *_dc2 / *_ps_ext` quadruples become MZI components.
+- Routing lengths become waveguide components.
+
+`docs/examples/photonic/qpp8.netlist.json` (8 modes: 4 SFWM rings, Bragg filters, AMZI demuxes, a 28-MZI Clements mesh, 8 SNSPDs) imports as 128 components in 23 columns. The runtime gates match the netlist compiler of the QPP-8 bridge to machine precision on the CPU backend.
+
+**Export Netlist** writes the edited parameters and process values into a copy of the source netlist; geometry and topology are left untouched. Components drawn in Studio and derived values (routing lengths, pump share) are listed in the run output rather than written. Opening a netlist or IR file never makes Save overwrite it: Save asks for a new Studio document.
+
+Plain SchroSIM IR circuits (`schema_version` 1 with a `gates` list) also open directly. Each gate goes into the earliest free column.
 
 ## Source Layout
 
 - `core-swift/Sources/schrosim-studio/` contains the SwiftUI app.
+  - `PhotonicComponents.swift` holds the component models and device physics, netlist and IR import/export, and click statistics. It depends only on Foundation.
+  - `PhotonicViews.swift` holds the palette group, canvas blocks and inspectors.
 - `core-swift/Tests/SchroSIMStudioTests/` contains Studio-focused Swift tests.
 - `docs/config/profiles/` contains public sample profiles used by the UI.
+- `docs/examples/photonic/` contains the QPP-8 sample netlist.
 
 Generated exports and local workflow state are intentionally not tracked.

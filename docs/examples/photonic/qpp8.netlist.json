@@ -1,0 +1,11262 @@
+{
+ "schema": "qpp-netlist/0.2",
+ "name": "QPP-8",
+ "revision": "C",
+ "profile": "sota_2025",
+ "description": "8-mode programmable quantum photonic processor: pump -> MMI tree -> 4 SFWM rings -> Bragg pump filters -> 4 AMZI signal/idler demux -> 8x8 Clements mesh -> 8 SNSPDs",
+ "units": {
+  "layout_unit_um": 500.0,
+  "coordinates": "layout units (u); ports are centre-line points",
+  "angles": "rad",
+  "origin": "chip lower-left corner"
+ },
+ "chip": {
+  "size_u": [
+   44.2,
+   7.4
+  ],
+  "size_mm": [
+   22.1,
+   3.7
+  ]
+ },
+ "floorplan": {
+  "chip_size_u": [
+   44.2,
+   7.4
+  ],
+  "center_y_u": 3.7,
+  "mode_pitch_u": 0.4,
+  "n_modes": 8,
+  "mesh": {
+   "x0_u": 10.7,
+   "cell_u": 3.6
+  },
+  "dc": {
+   "ramp_u": 0.4,
+   "couple_u": 0.2
+  },
+  "quantum_rows": {
+   "lo_row_start_u": 7.1,
+   "x_end_u": 42.9,
+   "y_out_u": [
+    1.075,
+    1.825,
+    2.575,
+    3.325,
+    4.075,
+    4.825,
+    5.575,
+    6.325
+   ],
+   "fanout_x_u": 39.7,
+   "fanout_ramp_u": 1.5
+  },
+  "snspd": {
+   "x0_u": 41.4,
+   "x1_u": 42.8
+  },
+  "pads": {
+   "px0_u": 3.4,
+   "px1_u": 39.3,
+   "fan_hi_u": 2.05,
+   "fan_lo_u": 0.92
+  }
+ },
+ "process": {
+  "platform": "Si3N4 / SiO2",
+  "wavelength_nm": 1554.9,
+  "wg_width_um": 1.5,
+  "wg_thickness_um": 0.8,
+  "group_index": 2.1112,
+  "min_bend_radius_um": 50.0,
+  "propagation_loss_dB_per_cm": 0.0158,
+  "mzi_extinction_min_dB": 50.0,
+  "dc_coupling_model": {
+   "kappa0_per_um": 0.0957,
+   "g_decay_um": 0.2,
+   "source": "ASSUMED",
+   "note": "kappa(g) = kappa0 exp(-g/g_decay); placeholder fit, replace with PDK"
+  },
+  "heater": {
+   "material": "TiN",
+   "P_pi_mW": 49.0,
+   "width_um": 3.0
+  },
+  "snspd": {
+   "material": "NbN",
+   "type": "SNSPD (NbN, waveguide-integrated)",
+   "wire_width_um": 0.09,
+   "film_nm": 5.0,
+   "efficiency": 0.934,
+   "dark_count_rate_Hz": 100.0,
+   "gate_window_ns": 1.5,
+   "operating_temperature_K": 2.0
+  },
+  "layers": {
+   "WG": [
+    34,
+    0
+   ],
+   "HEATER": [
+    47,
+    0
+   ],
+   "M2": [
+    45,
+    0
+   ],
+   "PAD": [
+    49,
+    0
+   ],
+   "VIA": [
+    44,
+    0
+   ],
+   "NBN": [
+    50,
+    0
+   ],
+   "FLOORPLAN": [
+    64,
+    0
+   ],
+   "TEXT": [
+    66,
+    0
+   ]
+  }
+ },
+ "provenance": {
+  "sources": {
+   "PSIQ2025": "PsiQuantum team (Alexander et al.), 'A manufacturable platform for photonic quantum computing', Nature 641, 876-883 (2025), doi:10.1038/s41586-025-08820-7; values read from arXiv:2404.17570v1",
+   "X8_2021": "Arrazola et al. (Xanadu), 'Quantum circuits with many photons on a programmable nanophotonic chip', Nature 591, 54-60 (2021), doi:10.1038/s41586-021-03202-1; arXiv:2103.02109",
+   "ASSUMED": "no published value found; engineering placeholder, replace with foundry PDK data",
+   "DERIVED": "computed from other profile values (formula in note)"
+  },
+  "parameters": {
+   "ring_radius_um": {
+    "value": 113.0,
+    "source": "X8_2021",
+    "note": "Methods: 'their radius is chosen to be 113 um'"
+   },
+   "ring_fsr_GHz": {
+    "value": 200.0,
+    "source": "X8_2021",
+    "note": "Methods: 'free spectral range (FSR) of 200 GHz'"
+   },
+   "ring_Q_loaded": {
+    "value": 700000.0,
+    "source": "X8_2021",
+    "note": "Methods: loaded Q ~7e5, FWHM 275 MHz"
+   },
+   "ring_escape_efficiency": {
+    "value": 0.75,
+    "source": "X8_2021",
+    "note": "Methods: 'escape efficiencies ... approximately 75%'"
+   },
+   "signal_idler_offset_fsr": {
+    "value": 3,
+    "source": "X8_2021",
+    "note": "Methods: signal/idler 3 FSR (~600 GHz) from the pump"
+   },
+   "squeezing_r_target": {
+    "value": 1.0,
+    "source": "X8_2021",
+    "note": "main text: 'squeezing parameter r~1, n=sinh^2(r)~1.4 at the sources'"
+   },
+   "pump_energy_in_ring_nJ": {
+    "value": 0.5,
+    "source": "X8_2021",
+    "note": "Methods: pump pulse energy 'on the order of 0.5 nJ'"
+   },
+   "pump_wavelength_nm": {
+    "value": 1554.9,
+    "source": "X8_2021",
+    "note": "Methods: pump 'tuned to a wavelength of 1554.9 nm'"
+   },
+   "pump_pulse_ns": {
+    "value": 1.5,
+    "source": "X8_2021",
+    "note": "Methods: 1.5 ns pulses"
+   },
+   "pump_rep_rate_kHz": {
+    "value": 100.0,
+    "source": "X8_2021",
+    "note": "Methods: 100 kHz repetition rate"
+   },
+   "wg_width_um": {
+    "value": 1.5,
+    "source": "X8_2021",
+    "note": "Methods: ring cross-section 1500 nm x 800 nm"
+   },
+   "wg_thickness_um": {
+    "value": 0.8,
+    "source": "X8_2021",
+    "note": "Methods: ring cross-section 1500 nm x 800 nm"
+   },
+   "heater_P_pi_mW": {
+    "value": 49.0,
+    "source": "DERIVED",
+    "note": "X8 Methods: 120 W for 2,450 shifters at pi -> ~49 mW each"
+   },
+   "propagation_loss_dB_per_cm": {
+    "value": 0.0158,
+    "source": "PSIQ2025",
+    "note": "Sec. IV, Fig. 5a: SiN single-mode 1.58 +/- 0.50 dB/m"
+   },
+   "edge_coupler_il_dB": {
+    "value": 0.12,
+    "source": "PSIQ2025",
+    "note": "Sec. IV, Fig. 5c: chip-fibre 120 +/- 17 mdB (SMF-28)"
+   },
+   "splitter_il_dB": {
+    "value": 0.0005,
+    "source": "PSIQ2025",
+    "note": "Sec. IV, Fig. 5b: SiN splitter 0.5 +/- 0.2 mdB"
+   },
+   "mzi_extinction_min_dB": {
+    "value": 50.0,
+    "source": "PSIQ2025",
+    "note": "Sec. II, Fig. 2d: MZI extinction > 50 dB"
+   },
+   "pump_rejection_dB": {
+    "value": 99.1,
+    "source": "PSIQ2025",
+    "note": "Sec. III: on-chip pump rejection 99.1 +/- 1.2 dB"
+   },
+   "detector_efficiency": {
+    "value": 0.934,
+    "source": "PSIQ2025",
+    "note": "Sec. II: on-chip SNSPD efficiency, median 93.4 %"
+   },
+   "detector_type": {
+    "value": "SNSPD (NbN, waveguide-integrated)",
+    "source": "PSIQ2025",
+    "note": "Sec. II"
+   },
+   "snspd_wire_width_um": {
+    "value": 0.09,
+    "source": "PSIQ2025",
+    "note": "Sec. II: nanowire width ~90 nm"
+   },
+   "snspd_film_nm": {
+    "value": 5.0,
+    "source": "PSIQ2025",
+    "note": "Sec. II: film ~5 nm"
+   },
+   "snspd_min_length_um": {
+    "value": 80.0,
+    "source": "PSIQ2025",
+    "note": "Sec. II: length >= 80 um, hairpin"
+   },
+   "operating_temperature_K": {
+    "value": 2.0,
+    "source": "PSIQ2025",
+    "note": "Sec. II/III: ~2 K"
+   },
+   "dark_count_rate_Hz": {
+    "value": 100.0,
+    "source": "ASSUMED",
+    "note": "PsiQuantum shows DCR in Fig. 2e but gives no number"
+   },
+   "gate_window_ns": {
+    "value": 1.5,
+    "source": "DERIVED",
+    "note": "= X8 pump pulse width"
+   },
+   "bragg_il_dB": {
+    "value": 0.1,
+    "source": "ASSUMED",
+    "note": "on-chip Bragg pump filter insertion loss"
+   },
+   "amzi_il_dB": {
+    "value": 0.001,
+    "source": "DERIVED",
+    "note": "2 x splitter_il_dB"
+   },
+   "phase_shifter_il_dB": {
+    "value": 0.0,
+    "source": "ASSUMED",
+    "note": "thermo-optic heater on SiN: no excess loss beyond propagation"
+   },
+   "group_index": {
+    "value": 2.1112,
+    "source": "DERIVED",
+    "note": "n_g = c / (FSR * 2 pi R) from the X8 ring radius and FSR"
+   },
+   "min_bend_radius_um": {
+    "value": 50.0,
+    "source": "ASSUMED",
+    "note": "SiN 1.5 x 0.8 um; X8 rings use R = 113 um"
+   }
+  }
+ },
+ "blender_visual": {
+  "wg_width_u": 0.05,
+  "coupler_gap_u": 0.025,
+  "nanowire_width_u": 0.008,
+  "trace_width_u": 0.045,
+  "note": "widths/gaps exaggerated ~20x for rendering; physics and GDS ignore these"
+ },
+ "globals": {
+  "pump": {
+   "pulse_energy_nJ_at_fibre": 2.0565,
+   "wavelength_nm": 1554.9,
+   "pulse_width_ns": 1.5,
+   "rep_rate_kHz": 100.0,
+   "note": "pulse energy chosen so each ring receives pump_energy_in_ring_nJ"
+  },
+  "n_modes": 8,
+  "mesh": {
+   "type": "clements",
+   "n_mzi": 28,
+   "phase_seed": 2026,
+   "programming": "random (theta~U[0,pi], phi~U[0,2pi])"
+  },
+  "foundry_limits": {
+   "max_modes": 8,
+   "max_squeezing_r": 1.2
+  }
+ },
+ "instances": {
+  "ec_pump": {
+   "component": "edge_coupler",
+   "ports": {
+    "o1": [
+     0.0,
+     3.7
+    ],
+    "o2": [
+     0.6,
+     3.7
+    ]
+   },
+   "params": {
+    "length_um": 300.0,
+    "tip_width_um": 0.2,
+    "il_dB": 0.12,
+    "carries": "pump"
+   }
+  },
+  "mmi_l1": {
+   "component": "mmi1x2",
+   "ports": {
+    "o1": [
+     0.6,
+     3.7
+    ],
+    "o2": [
+     0.95,
+     3.76
+    ],
+    "o3": [
+     0.95,
+     3.64
+    ]
+   },
+   "params": {
+    "length_mmi_um": 40.0,
+    "width_mmi_um": 6.0,
+    "il_dB": 0.0005,
+    "split": 0.5
+   }
+  },
+  "mmi_l2_lo": {
+   "component": "mmi1x2",
+   "ports": {
+    "o1": [
+     2.2,
+     2.9
+    ],
+    "o2": [
+     2.55,
+     2.96
+    ],
+    "o3": [
+     2.55,
+     2.84
+    ]
+   },
+   "params": {
+    "length_mmi_um": 40.0,
+    "width_mmi_um": 6.0,
+    "il_dB": 0.0005,
+    "split": 0.5
+   }
+  },
+  "mmi_l2_hi": {
+   "component": "mmi1x2",
+   "ports": {
+    "o1": [
+     2.2,
+     4.5
+    ],
+    "o2": [
+     2.55,
+     4.56
+    ],
+    "o3": [
+     2.55,
+     4.44
+    ]
+   },
+   "params": {
+    "length_mmi_um": 40.0,
+    "width_mmi_um": 6.0,
+    "il_dB": 0.0005,
+    "split": 0.5
+   }
+  },
+  "ring_0": {
+   "component": "ring_sfwm",
+   "ports": {
+    "o1": [
+     3.7,
+     2.5
+    ],
+    "o2": [
+     4.2,
+     2.5
+    ]
+   },
+   "params": {
+    "radius_um": 113.0,
+    "gap_um": 0.5,
+    "center_u": [
+     3.95,
+     2.801
+    ],
+    "Q_loaded": 700000.0,
+    "escape_efficiency": 0.75,
+    "fsr_GHz": 200.0,
+    "signal_idler_offset_fsr": 3,
+    "sfwm_r_per_nJ": 2.0,
+    "heater": {
+     "phase_rad": 0.0,
+     "arc_deg": [
+      25,
+      155
+     ],
+     "role": "resonance trim"
+    },
+    "out_modes": {
+     "signal": 0,
+     "idler": 1
+    }
+   }
+  },
+  "bragg_0": {
+   "component": "bragg_filter",
+   "ports": {
+    "o1": [
+     5.8,
+     2.5
+    ],
+    "o2": [
+     6.9,
+     2.5
+    ]
+   },
+   "params": {
+    "length_um": 550.0,
+    "period_um": 0.52,
+    "corrugation_um": 0.3,
+    "pump_rejection_dB": 99.1,
+    "il_dB": 0.1
+   }
+  },
+  "amzi_0": {
+   "component": "amzi_demux",
+   "ports": {
+    "o1": [
+     7.5,
+     2.3
+    ],
+    "o2": [
+     7.5,
+     2.7
+    ],
+    "o3": [
+     10.5,
+     2.7
+    ],
+    "o4": [
+     10.5,
+     2.3
+    ]
+   },
+   "params": {
+    "dc": {
+     "gap_um": 0.5,
+     "coupling_length_um": 100.0,
+     "bend_dx_um": 200.0,
+     "pitch_um": 200.0,
+     "arm_length_um": 554.91,
+     "il_dB": 0.0005,
+     "theta_rad_nominal": 0.785553,
+     "role": "amzi 50:50"
+    },
+    "dc_positions_u": [
+     7.5,
+     9.5
+    ],
+    "delta_length_um": 59.167,
+    "fsr_GHz": 2400.0,
+    "delay_bump_u": {
+     "x0": 8.5,
+     "ramp": 0.3,
+     "flat": 0.4,
+     "amp": 0.18143,
+     "row": 1
+    },
+    "arm_length_um": 1609.83,
+    "il_dB": 0.001,
+    "heater": {
+     "phase_rad": 3.67822,
+     "x_u": 8.6,
+     "length_um": 400.0,
+     "row": 0
+    },
+    "demux": {
+     "signal": "o4",
+     "idler": "o3"
+    },
+    "signal_GHz": 193404.977,
+    "idler_GHz": 192204.977,
+    "note": "frequency demux: signal (hi input) crosses to row lo, idler stays on row hi"
+   }
+  },
+  "ring_1": {
+   "component": "ring_sfwm",
+   "ports": {
+    "o1": [
+     4.2,
+     3.3
+    ],
+    "o2": [
+     4.7,
+     3.3
+    ]
+   },
+   "params": {
+    "radius_um": 113.0,
+    "gap_um": 0.5,
+    "center_u": [
+     4.45,
+     3.601
+    ],
+    "Q_loaded": 700000.0,
+    "escape_efficiency": 0.75,
+    "fsr_GHz": 200.0,
+    "signal_idler_offset_fsr": 3,
+    "sfwm_r_per_nJ": 2.0,
+    "heater": {
+     "phase_rad": 0.0,
+     "arc_deg": [
+      25,
+      155
+     ],
+     "role": "resonance trim"
+    },
+    "out_modes": {
+     "signal": 2,
+     "idler": 3
+    }
+   }
+  },
+  "bragg_1": {
+   "component": "bragg_filter",
+   "ports": {
+    "o1": [
+     5.8,
+     3.3
+    ],
+    "o2": [
+     6.9,
+     3.3
+    ]
+   },
+   "params": {
+    "length_um": 550.0,
+    "period_um": 0.52,
+    "corrugation_um": 0.3,
+    "pump_rejection_dB": 99.1,
+    "il_dB": 0.1
+   }
+  },
+  "amzi_1": {
+   "component": "amzi_demux",
+   "ports": {
+    "o1": [
+     7.5,
+     3.1
+    ],
+    "o2": [
+     7.5,
+     3.5
+    ],
+    "o3": [
+     10.5,
+     3.5
+    ],
+    "o4": [
+     10.5,
+     3.1
+    ]
+   },
+   "params": {
+    "dc": {
+     "gap_um": 0.5,
+     "coupling_length_um": 100.0,
+     "bend_dx_um": 200.0,
+     "pitch_um": 200.0,
+     "arm_length_um": 554.91,
+     "il_dB": 0.0005,
+     "theta_rad_nominal": 0.785553,
+     "role": "amzi 50:50"
+    },
+    "dc_positions_u": [
+     7.5,
+     9.5
+    ],
+    "delta_length_um": 59.167,
+    "fsr_GHz": 2400.0,
+    "delay_bump_u": {
+     "x0": 8.5,
+     "ramp": 0.3,
+     "flat": 0.4,
+     "amp": 0.18143,
+     "row": 3
+    },
+    "arm_length_um": 1609.83,
+    "il_dB": 0.001,
+    "heater": {
+     "phase_rad": 3.67822,
+     "x_u": 8.6,
+     "length_um": 400.0,
+     "row": 2
+    },
+    "demux": {
+     "signal": "o4",
+     "idler": "o3"
+    },
+    "signal_GHz": 193404.977,
+    "idler_GHz": 192204.977,
+    "note": "frequency demux: signal (hi input) crosses to row lo, idler stays on row hi"
+   }
+  },
+  "ring_2": {
+   "component": "ring_sfwm",
+   "ports": {
+    "o1": [
+     4.7,
+     4.1
+    ],
+    "o2": [
+     5.2,
+     4.1
+    ]
+   },
+   "params": {
+    "radius_um": 113.0,
+    "gap_um": 0.5,
+    "center_u": [
+     4.95,
+     4.401
+    ],
+    "Q_loaded": 700000.0,
+    "escape_efficiency": 0.75,
+    "fsr_GHz": 200.0,
+    "signal_idler_offset_fsr": 3,
+    "sfwm_r_per_nJ": 2.0,
+    "heater": {
+     "phase_rad": 0.0,
+     "arc_deg": [
+      25,
+      155
+     ],
+     "role": "resonance trim"
+    },
+    "out_modes": {
+     "signal": 4,
+     "idler": 5
+    }
+   }
+  },
+  "bragg_2": {
+   "component": "bragg_filter",
+   "ports": {
+    "o1": [
+     5.8,
+     4.1
+    ],
+    "o2": [
+     6.9,
+     4.1
+    ]
+   },
+   "params": {
+    "length_um": 550.0,
+    "period_um": 0.52,
+    "corrugation_um": 0.3,
+    "pump_rejection_dB": 99.1,
+    "il_dB": 0.1
+   }
+  },
+  "amzi_2": {
+   "component": "amzi_demux",
+   "ports": {
+    "o1": [
+     7.5,
+     3.9
+    ],
+    "o2": [
+     7.5,
+     4.3
+    ],
+    "o3": [
+     10.5,
+     4.3
+    ],
+    "o4": [
+     10.5,
+     3.9
+    ]
+   },
+   "params": {
+    "dc": {
+     "gap_um": 0.5,
+     "coupling_length_um": 100.0,
+     "bend_dx_um": 200.0,
+     "pitch_um": 200.0,
+     "arm_length_um": 554.91,
+     "il_dB": 0.0005,
+     "theta_rad_nominal": 0.785553,
+     "role": "amzi 50:50"
+    },
+    "dc_positions_u": [
+     7.5,
+     9.5
+    ],
+    "delta_length_um": 59.167,
+    "fsr_GHz": 2400.0,
+    "delay_bump_u": {
+     "x0": 8.5,
+     "ramp": 0.3,
+     "flat": 0.4,
+     "amp": 0.18143,
+     "row": 5
+    },
+    "arm_length_um": 1609.83,
+    "il_dB": 0.001,
+    "heater": {
+     "phase_rad": 3.67822,
+     "x_u": 8.6,
+     "length_um": 400.0,
+     "row": 4
+    },
+    "demux": {
+     "signal": "o4",
+     "idler": "o3"
+    },
+    "signal_GHz": 193404.977,
+    "idler_GHz": 192204.977,
+    "note": "frequency demux: signal (hi input) crosses to row lo, idler stays on row hi"
+   }
+  },
+  "ring_3": {
+   "component": "ring_sfwm",
+   "ports": {
+    "o1": [
+     5.2,
+     4.9
+    ],
+    "o2": [
+     5.7,
+     4.9
+    ]
+   },
+   "params": {
+    "radius_um": 113.0,
+    "gap_um": 0.5,
+    "center_u": [
+     5.45,
+     5.201
+    ],
+    "Q_loaded": 700000.0,
+    "escape_efficiency": 0.75,
+    "fsr_GHz": 200.0,
+    "signal_idler_offset_fsr": 3,
+    "sfwm_r_per_nJ": 2.0,
+    "heater": {
+     "phase_rad": 0.0,
+     "arc_deg": [
+      25,
+      155
+     ],
+     "role": "resonance trim"
+    },
+    "out_modes": {
+     "signal": 6,
+     "idler": 7
+    }
+   }
+  },
+  "bragg_3": {
+   "component": "bragg_filter",
+   "ports": {
+    "o1": [
+     5.8,
+     4.9
+    ],
+    "o2": [
+     6.9,
+     4.9
+    ]
+   },
+   "params": {
+    "length_um": 550.0,
+    "period_um": 0.52,
+    "corrugation_um": 0.3,
+    "pump_rejection_dB": 99.1,
+    "il_dB": 0.1
+   }
+  },
+  "amzi_3": {
+   "component": "amzi_demux",
+   "ports": {
+    "o1": [
+     7.5,
+     4.7
+    ],
+    "o2": [
+     7.5,
+     5.1
+    ],
+    "o3": [
+     10.5,
+     5.1
+    ],
+    "o4": [
+     10.5,
+     4.7
+    ]
+   },
+   "params": {
+    "dc": {
+     "gap_um": 0.5,
+     "coupling_length_um": 100.0,
+     "bend_dx_um": 200.0,
+     "pitch_um": 200.0,
+     "arm_length_um": 554.91,
+     "il_dB": 0.0005,
+     "theta_rad_nominal": 0.785553,
+     "role": "amzi 50:50"
+    },
+    "dc_positions_u": [
+     7.5,
+     9.5
+    ],
+    "delta_length_um": 59.167,
+    "fsr_GHz": 2400.0,
+    "delay_bump_u": {
+     "x0": 8.5,
+     "ramp": 0.3,
+     "flat": 0.4,
+     "amp": 0.18143,
+     "row": 7
+    },
+    "arm_length_um": 1609.83,
+    "il_dB": 0.001,
+    "heater": {
+     "phase_rad": 3.67822,
+     "x_u": 8.6,
+     "length_um": 400.0,
+     "row": 6
+    },
+    "demux": {
+     "signal": "o4",
+     "idler": "o3"
+    },
+    "signal_GHz": 193404.977,
+    "idler_GHz": 192204.977,
+    "note": "frequency demux: signal (hi input) crosses to row lo, idler stays on row hi"
+   }
+  },
+  "mzi_c0_k0_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     10.7,
+     2.3
+    ],
+    "o2": [
+     10.7,
+     2.7
+    ],
+    "o3": [
+     11.7,
+     2.7
+    ],
+    "o4": [
+     11.7,
+     2.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c0_k0"
+  },
+  "mzi_c0_k0_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     11.75,
+     2.7
+    ],
+    "o2": [
+     12.45,
+     2.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.374226,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c0_k0"
+  },
+  "mzi_c0_k0_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     12.5,
+     2.3
+    ],
+    "o2": [
+     12.5,
+     2.7
+    ],
+    "o3": [
+     13.5,
+     2.7
+    ],
+    "o4": [
+     13.5,
+     2.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c0_k0"
+  },
+  "mzi_c0_k0_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     13.55,
+     2.7
+    ],
+    "o2": [
+     14.25,
+     2.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.1574,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c0_k0"
+  },
+  "mzi_c0_k2_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     10.7,
+     3.1
+    ],
+    "o2": [
+     10.7,
+     3.5
+    ],
+    "o3": [
+     11.7,
+     3.5
+    ],
+    "o4": [
+     11.7,
+     3.1
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c0_k2"
+  },
+  "mzi_c0_k2_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     11.75,
+     3.5
+    ],
+    "o2": [
+     12.45,
+     3.5
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.607938,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c0_k2"
+  },
+  "mzi_c0_k2_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     12.5,
+     3.1
+    ],
+    "o2": [
+     12.5,
+     3.5
+    ],
+    "o3": [
+     13.5,
+     3.5
+    ],
+    "o4": [
+     13.5,
+     3.1
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c0_k2"
+  },
+  "mzi_c0_k2_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     13.55,
+     3.5
+    ],
+    "o2": [
+     14.25,
+     3.5
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 5.403543,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c0_k2"
+  },
+  "mzi_c0_k4_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     10.7,
+     3.9
+    ],
+    "o2": [
+     10.7,
+     4.3
+    ],
+    "o3": [
+     11.7,
+     4.3
+    ],
+    "o4": [
+     11.7,
+     3.9
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c0_k4"
+  },
+  "mzi_c0_k4_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     11.75,
+     4.3
+    ],
+    "o2": [
+     12.45,
+     4.3
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.322443,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c0_k4"
+  },
+  "mzi_c0_k4_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     12.5,
+     3.9
+    ],
+    "o2": [
+     12.5,
+     4.3
+    ],
+    "o3": [
+     13.5,
+     4.3
+    ],
+    "o4": [
+     13.5,
+     3.9
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c0_k4"
+  },
+  "mzi_c0_k4_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     13.55,
+     4.3
+    ],
+    "o2": [
+     14.25,
+     4.3
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.402938,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c0_k4"
+  },
+  "mzi_c0_k6_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     10.7,
+     4.7
+    ],
+    "o2": [
+     10.7,
+     5.1
+    ],
+    "o3": [
+     11.7,
+     5.1
+    ],
+    "o4": [
+     11.7,
+     4.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c0_k6"
+  },
+  "mzi_c0_k6_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     11.75,
+     5.1
+    ],
+    "o2": [
+     12.45,
+     5.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.888193,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c0_k6"
+  },
+  "mzi_c0_k6_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     12.5,
+     4.7
+    ],
+    "o2": [
+     12.5,
+     5.1
+    ],
+    "o3": [
+     13.5,
+     5.1
+    ],
+    "o4": [
+     13.5,
+     4.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c0_k6"
+  },
+  "mzi_c0_k6_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     13.55,
+     5.1
+    ],
+    "o2": [
+     14.25,
+     5.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.496963,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c0_k6"
+  },
+  "mzi_c1_k1_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     14.3,
+     2.7
+    ],
+    "o2": [
+     14.3,
+     3.1
+    ],
+    "o3": [
+     15.3,
+     3.1
+    ],
+    "o4": [
+     15.3,
+     2.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c1_k1"
+  },
+  "mzi_c1_k1_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     15.35,
+     3.1
+    ],
+    "o2": [
+     16.05,
+     3.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.46104,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c1_k1"
+  },
+  "mzi_c1_k1_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     16.1,
+     2.7
+    ],
+    "o2": [
+     16.1,
+     3.1
+    ],
+    "o3": [
+     17.1,
+     3.1
+    ],
+    "o4": [
+     17.1,
+     2.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c1_k1"
+  },
+  "mzi_c1_k1_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     17.15,
+     3.1
+    ],
+    "o2": [
+     17.85,
+     3.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.442001,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c1_k1"
+  },
+  "mzi_c1_k3_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     14.3,
+     3.5
+    ],
+    "o2": [
+     14.3,
+     3.9
+    ],
+    "o3": [
+     15.3,
+     3.9
+    ],
+    "o4": [
+     15.3,
+     3.5
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c1_k3"
+  },
+  "mzi_c1_k3_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     15.35,
+     3.9
+    ],
+    "o2": [
+     16.05,
+     3.9
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.295056,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c1_k3"
+  },
+  "mzi_c1_k3_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     16.1,
+     3.5
+    ],
+    "o2": [
+     16.1,
+     3.9
+    ],
+    "o3": [
+     17.1,
+     3.9
+    ],
+    "o4": [
+     17.1,
+     3.5
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c1_k3"
+  },
+  "mzi_c1_k3_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     17.15,
+     3.9
+    ],
+    "o2": [
+     17.85,
+     3.9
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 4.826211,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c1_k3"
+  },
+  "mzi_c1_k5_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     14.3,
+     4.3
+    ],
+    "o2": [
+     14.3,
+     4.7
+    ],
+    "o3": [
+     15.3,
+     4.7
+    ],
+    "o4": [
+     15.3,
+     4.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c1_k5"
+  },
+  "mzi_c1_k5_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     15.35,
+     4.7
+    ],
+    "o2": [
+     16.05,
+     4.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.359418,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c1_k5"
+  },
+  "mzi_c1_k5_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     16.1,
+     4.3
+    ],
+    "o2": [
+     16.1,
+     4.7
+    ],
+    "o3": [
+     17.1,
+     4.7
+    ],
+    "o4": [
+     17.1,
+     4.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c1_k5"
+  },
+  "mzi_c1_k5_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     17.15,
+     4.7
+    ],
+    "o2": [
+     17.85,
+     4.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.685219,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c1_k5"
+  },
+  "mzi_c2_k0_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     17.9,
+     2.3
+    ],
+    "o2": [
+     17.9,
+     2.7
+    ],
+    "o3": [
+     18.9,
+     2.7
+    ],
+    "o4": [
+     18.9,
+     2.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c2_k0"
+  },
+  "mzi_c2_k0_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     18.95,
+     2.7
+    ],
+    "o2": [
+     19.65,
+     2.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.753775,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c2_k0"
+  },
+  "mzi_c2_k0_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     19.7,
+     2.3
+    ],
+    "o2": [
+     19.7,
+     2.7
+    ],
+    "o3": [
+     20.7,
+     2.7
+    ],
+    "o4": [
+     20.7,
+     2.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c2_k0"
+  },
+  "mzi_c2_k0_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     20.75,
+     2.7
+    ],
+    "o2": [
+     21.45,
+     2.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.859159,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c2_k0"
+  },
+  "mzi_c2_k2_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     17.9,
+     3.1
+    ],
+    "o2": [
+     17.9,
+     3.5
+    ],
+    "o3": [
+     18.9,
+     3.5
+    ],
+    "o4": [
+     18.9,
+     3.1
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c2_k2"
+  },
+  "mzi_c2_k2_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     18.95,
+     3.5
+    ],
+    "o2": [
+     19.65,
+     3.5
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.347889,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c2_k2"
+  },
+  "mzi_c2_k2_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     19.7,
+     3.1
+    ],
+    "o2": [
+     19.7,
+     3.5
+    ],
+    "o3": [
+     20.7,
+     3.5
+    ],
+    "o4": [
+     20.7,
+     3.1
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c2_k2"
+  },
+  "mzi_c2_k2_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     20.75,
+     3.5
+    ],
+    "o2": [
+     21.45,
+     3.5
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 5.131863,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c2_k2"
+  },
+  "mzi_c2_k4_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     17.9,
+     3.9
+    ],
+    "o2": [
+     17.9,
+     4.3
+    ],
+    "o3": [
+     18.9,
+     4.3
+    ],
+    "o4": [
+     18.9,
+     3.9
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c2_k4"
+  },
+  "mzi_c2_k4_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     18.95,
+     4.3
+    ],
+    "o2": [
+     19.65,
+     4.3
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.412632,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c2_k4"
+  },
+  "mzi_c2_k4_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     19.7,
+     3.9
+    ],
+    "o2": [
+     19.7,
+     4.3
+    ],
+    "o3": [
+     20.7,
+     4.3
+    ],
+    "o4": [
+     20.7,
+     3.9
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c2_k4"
+  },
+  "mzi_c2_k4_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     20.75,
+     4.3
+    ],
+    "o2": [
+     21.45,
+     4.3
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 5.119305,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c2_k4"
+  },
+  "mzi_c2_k6_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     17.9,
+     4.7
+    ],
+    "o2": [
+     17.9,
+     5.1
+    ],
+    "o3": [
+     18.9,
+     5.1
+    ],
+    "o4": [
+     18.9,
+     4.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c2_k6"
+  },
+  "mzi_c2_k6_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     18.95,
+     5.1
+    ],
+    "o2": [
+     19.65,
+     5.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.15255,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c2_k6"
+  },
+  "mzi_c2_k6_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     19.7,
+     4.7
+    ],
+    "o2": [
+     19.7,
+     5.1
+    ],
+    "o3": [
+     20.7,
+     5.1
+    ],
+    "o4": [
+     20.7,
+     4.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c2_k6"
+  },
+  "mzi_c2_k6_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     20.75,
+     5.1
+    ],
+    "o2": [
+     21.45,
+     5.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 4.268727,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c2_k6"
+  },
+  "mzi_c3_k1_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     21.5,
+     2.7
+    ],
+    "o2": [
+     21.5,
+     3.1
+    ],
+    "o3": [
+     22.5,
+     3.1
+    ],
+    "o4": [
+     22.5,
+     2.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c3_k1"
+  },
+  "mzi_c3_k1_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     22.55,
+     3.1
+    ],
+    "o2": [
+     23.25,
+     3.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.66044,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c3_k1"
+  },
+  "mzi_c3_k1_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     23.3,
+     2.7
+    ],
+    "o2": [
+     23.3,
+     3.1
+    ],
+    "o3": [
+     24.3,
+     3.1
+    ],
+    "o4": [
+     24.3,
+     2.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c3_k1"
+  },
+  "mzi_c3_k1_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     24.35,
+     3.1
+    ],
+    "o2": [
+     25.05,
+     3.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.580303,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c3_k1"
+  },
+  "mzi_c3_k3_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     21.5,
+     3.5
+    ],
+    "o2": [
+     21.5,
+     3.9
+    ],
+    "o3": [
+     22.5,
+     3.9
+    ],
+    "o4": [
+     22.5,
+     3.5
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c3_k3"
+  },
+  "mzi_c3_k3_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     22.55,
+     3.9
+    ],
+    "o2": [
+     23.25,
+     3.9
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.078485,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c3_k3"
+  },
+  "mzi_c3_k3_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     23.3,
+     3.5
+    ],
+    "o2": [
+     23.3,
+     3.9
+    ],
+    "o3": [
+     24.3,
+     3.9
+    ],
+    "o4": [
+     24.3,
+     3.5
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c3_k3"
+  },
+  "mzi_c3_k3_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     24.35,
+     3.9
+    ],
+    "o2": [
+     25.05,
+     3.9
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 5.839073,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c3_k3"
+  },
+  "mzi_c3_k5_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     21.5,
+     4.3
+    ],
+    "o2": [
+     21.5,
+     4.7
+    ],
+    "o3": [
+     22.5,
+     4.7
+    ],
+    "o4": [
+     22.5,
+     4.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c3_k5"
+  },
+  "mzi_c3_k5_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     22.55,
+     4.7
+    ],
+    "o2": [
+     23.25,
+     4.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.529409,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c3_k5"
+  },
+  "mzi_c3_k5_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     23.3,
+     4.3
+    ],
+    "o2": [
+     23.3,
+     4.7
+    ],
+    "o3": [
+     24.3,
+     4.7
+    ],
+    "o4": [
+     24.3,
+     4.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c3_k5"
+  },
+  "mzi_c3_k5_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     24.35,
+     4.7
+    ],
+    "o2": [
+     25.05,
+     4.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 6.281025,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c3_k5"
+  },
+  "mzi_c4_k0_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     25.1,
+     2.3
+    ],
+    "o2": [
+     25.1,
+     2.7
+    ],
+    "o3": [
+     26.1,
+     2.7
+    ],
+    "o4": [
+     26.1,
+     2.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c4_k0"
+  },
+  "mzi_c4_k0_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     26.15,
+     2.7
+    ],
+    "o2": [
+     26.85,
+     2.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.613483,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c4_k0"
+  },
+  "mzi_c4_k0_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     26.9,
+     2.3
+    ],
+    "o2": [
+     26.9,
+     2.7
+    ],
+    "o3": [
+     27.9,
+     2.7
+    ],
+    "o4": [
+     27.9,
+     2.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c4_k0"
+  },
+  "mzi_c4_k0_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     27.95,
+     2.7
+    ],
+    "o2": [
+     28.65,
+     2.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.479532,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c4_k0"
+  },
+  "mzi_c4_k2_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     25.1,
+     3.1
+    ],
+    "o2": [
+     25.1,
+     3.5
+    ],
+    "o3": [
+     26.1,
+     3.5
+    ],
+    "o4": [
+     26.1,
+     3.1
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c4_k2"
+  },
+  "mzi_c4_k2_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     26.15,
+     3.5
+    ],
+    "o2": [
+     26.85,
+     3.5
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.069381,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c4_k2"
+  },
+  "mzi_c4_k2_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     26.9,
+     3.1
+    ],
+    "o2": [
+     26.9,
+     3.5
+    ],
+    "o3": [
+     27.9,
+     3.5
+    ],
+    "o4": [
+     27.9,
+     3.1
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c4_k2"
+  },
+  "mzi_c4_k2_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     27.95,
+     3.5
+    ],
+    "o2": [
+     28.65,
+     3.5
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.502565,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c4_k2"
+  },
+  "mzi_c4_k4_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     25.1,
+     3.9
+    ],
+    "o2": [
+     25.1,
+     4.3
+    ],
+    "o3": [
+     26.1,
+     4.3
+    ],
+    "o4": [
+     26.1,
+     3.9
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c4_k4"
+  },
+  "mzi_c4_k4_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     26.15,
+     4.3
+    ],
+    "o2": [
+     26.85,
+     4.3
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.917728,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c4_k4"
+  },
+  "mzi_c4_k4_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     26.9,
+     3.9
+    ],
+    "o2": [
+     26.9,
+     4.3
+    ],
+    "o3": [
+     27.9,
+     4.3
+    ],
+    "o4": [
+     27.9,
+     3.9
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c4_k4"
+  },
+  "mzi_c4_k4_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     27.95,
+     4.3
+    ],
+    "o2": [
+     28.65,
+     4.3
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.874229,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c4_k4"
+  },
+  "mzi_c4_k6_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     25.1,
+     4.7
+    ],
+    "o2": [
+     25.1,
+     5.1
+    ],
+    "o3": [
+     26.1,
+     5.1
+    ],
+    "o4": [
+     26.1,
+     4.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c4_k6"
+  },
+  "mzi_c4_k6_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     26.15,
+     5.1
+    ],
+    "o2": [
+     26.85,
+     5.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.753527,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c4_k6"
+  },
+  "mzi_c4_k6_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     26.9,
+     4.7
+    ],
+    "o2": [
+     26.9,
+     5.1
+    ],
+    "o3": [
+     27.9,
+     5.1
+    ],
+    "o4": [
+     27.9,
+     4.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c4_k6"
+  },
+  "mzi_c4_k6_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     27.95,
+     5.1
+    ],
+    "o2": [
+     28.65,
+     5.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 4.423209,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c4_k6"
+  },
+  "mzi_c5_k1_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     28.7,
+     2.7
+    ],
+    "o2": [
+     28.7,
+     3.1
+    ],
+    "o3": [
+     29.7,
+     3.1
+    ],
+    "o4": [
+     29.7,
+     2.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c5_k1"
+  },
+  "mzi_c5_k1_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     29.75,
+     3.1
+    ],
+    "o2": [
+     30.45,
+     3.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.814029,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c5_k1"
+  },
+  "mzi_c5_k1_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     30.5,
+     2.7
+    ],
+    "o2": [
+     30.5,
+     3.1
+    ],
+    "o3": [
+     31.5,
+     3.1
+    ],
+    "o4": [
+     31.5,
+     2.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c5_k1"
+  },
+  "mzi_c5_k1_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     31.55,
+     3.1
+    ],
+    "o2": [
+     32.25,
+     3.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.155442,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c5_k1"
+  },
+  "mzi_c5_k3_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     28.7,
+     3.5
+    ],
+    "o2": [
+     28.7,
+     3.9
+    ],
+    "o3": [
+     29.7,
+     3.9
+    ],
+    "o4": [
+     29.7,
+     3.5
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c5_k3"
+  },
+  "mzi_c5_k3_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     29.75,
+     3.9
+    ],
+    "o2": [
+     30.45,
+     3.9
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.23324,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c5_k3"
+  },
+  "mzi_c5_k3_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     30.5,
+     3.5
+    ],
+    "o2": [
+     30.5,
+     3.9
+    ],
+    "o3": [
+     31.5,
+     3.9
+    ],
+    "o4": [
+     31.5,
+     3.5
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c5_k3"
+  },
+  "mzi_c5_k3_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     31.55,
+     3.9
+    ],
+    "o2": [
+     32.25,
+     3.9
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.284203,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c5_k3"
+  },
+  "mzi_c5_k5_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     28.7,
+     4.3
+    ],
+    "o2": [
+     28.7,
+     4.7
+    ],
+    "o3": [
+     29.7,
+     4.7
+    ],
+    "o4": [
+     29.7,
+     4.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c5_k5"
+  },
+  "mzi_c5_k5_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     29.75,
+     4.7
+    ],
+    "o2": [
+     30.45,
+     4.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.326435,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c5_k5"
+  },
+  "mzi_c5_k5_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     30.5,
+     4.3
+    ],
+    "o2": [
+     30.5,
+     4.7
+    ],
+    "o3": [
+     31.5,
+     4.7
+    ],
+    "o4": [
+     31.5,
+     4.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c5_k5"
+  },
+  "mzi_c5_k5_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     31.55,
+     4.7
+    ],
+    "o2": [
+     32.25,
+     4.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.505567,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c5_k5"
+  },
+  "mzi_c6_k0_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     32.3,
+     2.3
+    ],
+    "o2": [
+     32.3,
+     2.7
+    ],
+    "o3": [
+     33.3,
+     2.7
+    ],
+    "o4": [
+     33.3,
+     2.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c6_k0"
+  },
+  "mzi_c6_k0_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     33.35,
+     2.7
+    ],
+    "o2": [
+     34.05,
+     2.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.840087,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c6_k0"
+  },
+  "mzi_c6_k0_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     34.1,
+     2.3
+    ],
+    "o2": [
+     34.1,
+     2.7
+    ],
+    "o3": [
+     35.1,
+     2.7
+    ],
+    "o4": [
+     35.1,
+     2.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c6_k0"
+  },
+  "mzi_c6_k0_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     35.15,
+     2.7
+    ],
+    "o2": [
+     35.85,
+     2.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.131886,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c6_k0"
+  },
+  "mzi_c6_k2_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     32.3,
+     3.1
+    ],
+    "o2": [
+     32.3,
+     3.5
+    ],
+    "o3": [
+     33.3,
+     3.5
+    ],
+    "o4": [
+     33.3,
+     3.1
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c6_k2"
+  },
+  "mzi_c6_k2_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     33.35,
+     3.5
+    ],
+    "o2": [
+     34.05,
+     3.5
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.365832,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c6_k2"
+  },
+  "mzi_c6_k2_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     34.1,
+     3.1
+    ],
+    "o2": [
+     34.1,
+     3.5
+    ],
+    "o3": [
+     35.1,
+     3.5
+    ],
+    "o4": [
+     35.1,
+     3.1
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c6_k2"
+  },
+  "mzi_c6_k2_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     35.15,
+     3.5
+    ],
+    "o2": [
+     35.85,
+     3.5
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.181546,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c6_k2"
+  },
+  "mzi_c6_k4_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     32.3,
+     3.9
+    ],
+    "o2": [
+     32.3,
+     4.3
+    ],
+    "o3": [
+     33.3,
+     4.3
+    ],
+    "o4": [
+     33.3,
+     3.9
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c6_k4"
+  },
+  "mzi_c6_k4_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     33.35,
+     4.3
+    ],
+    "o2": [
+     34.05,
+     4.3
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.356656,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c6_k4"
+  },
+  "mzi_c6_k4_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     34.1,
+     3.9
+    ],
+    "o2": [
+     34.1,
+     4.3
+    ],
+    "o3": [
+     35.1,
+     4.3
+    ],
+    "o4": [
+     35.1,
+     3.9
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c6_k4"
+  },
+  "mzi_c6_k4_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     35.15,
+     4.3
+    ],
+    "o2": [
+     35.85,
+     4.3
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.770949,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c6_k4"
+  },
+  "mzi_c6_k6_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     32.3,
+     4.7
+    ],
+    "o2": [
+     32.3,
+     5.1
+    ],
+    "o3": [
+     33.3,
+     5.1
+    ],
+    "o4": [
+     33.3,
+     4.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c6_k6"
+  },
+  "mzi_c6_k6_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     33.35,
+     5.1
+    ],
+    "o2": [
+     34.05,
+     5.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.542618,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c6_k6"
+  },
+  "mzi_c6_k6_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     34.1,
+     4.7
+    ],
+    "o2": [
+     34.1,
+     5.1
+    ],
+    "o3": [
+     35.1,
+     5.1
+    ],
+    "o4": [
+     35.1,
+     4.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c6_k6"
+  },
+  "mzi_c6_k6_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     35.15,
+     5.1
+    ],
+    "o2": [
+     35.85,
+     5.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 5.760139,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c6_k6"
+  },
+  "mzi_c7_k1_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     35.9,
+     2.7
+    ],
+    "o2": [
+     35.9,
+     3.1
+    ],
+    "o3": [
+     36.9,
+     3.1
+    ],
+    "o4": [
+     36.9,
+     2.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c7_k1"
+  },
+  "mzi_c7_k1_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     36.95,
+     3.1
+    ],
+    "o2": [
+     37.65,
+     3.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.812552,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c7_k1"
+  },
+  "mzi_c7_k1_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     37.7,
+     2.7
+    ],
+    "o2": [
+     37.7,
+     3.1
+    ],
+    "o3": [
+     38.7,
+     3.1
+    ],
+    "o4": [
+     38.7,
+     2.7
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c7_k1"
+  },
+  "mzi_c7_k1_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     38.75,
+     3.1
+    ],
+    "o2": [
+     39.45,
+     3.1
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.638725,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c7_k1"
+  },
+  "mzi_c7_k3_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     35.9,
+     3.5
+    ],
+    "o2": [
+     35.9,
+     3.9
+    ],
+    "o3": [
+     36.9,
+     3.9
+    ],
+    "o4": [
+     36.9,
+     3.5
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c7_k3"
+  },
+  "mzi_c7_k3_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     36.95,
+     3.9
+    ],
+    "o2": [
+     37.65,
+     3.9
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 2.909847,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c7_k3"
+  },
+  "mzi_c7_k3_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     37.7,
+     3.5
+    ],
+    "o2": [
+     37.7,
+     3.9
+    ],
+    "o3": [
+     38.7,
+     3.9
+    ],
+    "o4": [
+     38.7,
+     3.5
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c7_k3"
+  },
+  "mzi_c7_k3_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     38.75,
+     3.9
+    ],
+    "o2": [
+     39.45,
+     3.9
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 3.010839,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c7_k3"
+  },
+  "mzi_c7_k5_dc1": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     35.9,
+     4.3
+    ],
+    "o2": [
+     35.9,
+     4.7
+    ],
+    "o3": [
+     36.9,
+     4.7
+    ],
+    "o4": [
+     36.9,
+     4.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi input 50:50"
+   },
+   "group": "mzi_c7_k5"
+  },
+  "mzi_c7_k5_ps_int": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     36.95,
+     4.7
+    ],
+    "o2": [
+     37.65,
+     4.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 1.627305,
+    "role": "internal (theta)"
+   },
+   "group": "mzi_c7_k5"
+  },
+  "mzi_c7_k5_dc2": {
+   "component": "directional_coupler",
+   "ports": {
+    "o1": [
+     37.7,
+     4.3
+    ],
+    "o2": [
+     37.7,
+     4.7
+    ],
+    "o3": [
+     38.7,
+     4.7
+    ],
+    "o4": [
+     38.7,
+     4.3
+    ]
+   },
+   "params": {
+    "gap_um": 0.5,
+    "coupling_length_um": 100.0,
+    "bend_dx_um": 200.0,
+    "pitch_um": 200.0,
+    "arm_length_um": 554.91,
+    "il_dB": 0.0005,
+    "theta_rad_nominal": 0.785553,
+    "role": "mzi output 50:50"
+   },
+   "group": "mzi_c7_k5"
+  },
+  "mzi_c7_k5_ps_ext": {
+   "component": "phase_shifter",
+   "ports": {
+    "o1": [
+     38.75,
+     4.7
+    ],
+    "o2": [
+     39.45,
+     4.7
+    ]
+   },
+   "params": {
+    "length_um": 350.0,
+    "il_dB": 0.0,
+    "P_pi_mW": 49.0,
+    "phase_rad": 0.159443,
+    "role": "external (phi)"
+   },
+   "group": "mzi_c7_k5"
+  },
+  "snspd_0": {
+   "component": "snspd",
+   "ports": {
+    "o1": [
+     41.4,
+     1.075
+    ],
+    "e1": [
+     43.52,
+     0.905
+    ],
+    "e2": [
+     43.52,
+     1.245
+    ]
+   },
+   "params": {
+    "length_um": 699.9999999999993,
+    "efficiency": 0.934,
+    "dark_count_rate_Hz": 100.0,
+    "gate_window_ns": 1.5,
+    "wire_width_um": 0.09,
+    "film_nm": 5.0,
+    "row": 0,
+    "pads_u": [
+     [
+      43.3,
+      0.775,
+      43.75,
+      1.035
+     ],
+     [
+      43.3,
+      1.115,
+      43.75,
+      1.375
+     ]
+    ]
+   }
+  },
+  "snspd_1": {
+   "component": "snspd",
+   "ports": {
+    "o1": [
+     41.4,
+     1.825
+    ],
+    "e1": [
+     43.52,
+     1.655
+    ],
+    "e2": [
+     43.52,
+     1.995
+    ]
+   },
+   "params": {
+    "length_um": 699.9999999999993,
+    "efficiency": 0.934,
+    "dark_count_rate_Hz": 100.0,
+    "gate_window_ns": 1.5,
+    "wire_width_um": 0.09,
+    "film_nm": 5.0,
+    "row": 1,
+    "pads_u": [
+     [
+      43.3,
+      1.525,
+      43.75,
+      1.785
+     ],
+     [
+      43.3,
+      1.865,
+      43.75,
+      2.125
+     ]
+    ]
+   }
+  },
+  "snspd_2": {
+   "component": "snspd",
+   "ports": {
+    "o1": [
+     41.4,
+     2.575
+    ],
+    "e1": [
+     43.52,
+     2.405
+    ],
+    "e2": [
+     43.52,
+     2.745
+    ]
+   },
+   "params": {
+    "length_um": 699.9999999999993,
+    "efficiency": 0.934,
+    "dark_count_rate_Hz": 100.0,
+    "gate_window_ns": 1.5,
+    "wire_width_um": 0.09,
+    "film_nm": 5.0,
+    "row": 2,
+    "pads_u": [
+     [
+      43.3,
+      2.275,
+      43.75,
+      2.535
+     ],
+     [
+      43.3,
+      2.615,
+      43.75,
+      2.875
+     ]
+    ]
+   }
+  },
+  "snspd_3": {
+   "component": "snspd",
+   "ports": {
+    "o1": [
+     41.4,
+     3.325
+    ],
+    "e1": [
+     43.52,
+     3.155
+    ],
+    "e2": [
+     43.52,
+     3.495
+    ]
+   },
+   "params": {
+    "length_um": 699.9999999999993,
+    "efficiency": 0.934,
+    "dark_count_rate_Hz": 100.0,
+    "gate_window_ns": 1.5,
+    "wire_width_um": 0.09,
+    "film_nm": 5.0,
+    "row": 3,
+    "pads_u": [
+     [
+      43.3,
+      3.025,
+      43.75,
+      3.285
+     ],
+     [
+      43.3,
+      3.365,
+      43.75,
+      3.625
+     ]
+    ]
+   }
+  },
+  "snspd_4": {
+   "component": "snspd",
+   "ports": {
+    "o1": [
+     41.4,
+     4.075
+    ],
+    "e1": [
+     43.52,
+     3.905
+    ],
+    "e2": [
+     43.52,
+     4.245
+    ]
+   },
+   "params": {
+    "length_um": 699.9999999999993,
+    "efficiency": 0.934,
+    "dark_count_rate_Hz": 100.0,
+    "gate_window_ns": 1.5,
+    "wire_width_um": 0.09,
+    "film_nm": 5.0,
+    "row": 4,
+    "pads_u": [
+     [
+      43.3,
+      3.775,
+      43.75,
+      4.035
+     ],
+     [
+      43.3,
+      4.115,
+      43.75,
+      4.375
+     ]
+    ]
+   }
+  },
+  "snspd_5": {
+   "component": "snspd",
+   "ports": {
+    "o1": [
+     41.4,
+     4.825
+    ],
+    "e1": [
+     43.52,
+     4.655
+    ],
+    "e2": [
+     43.52,
+     4.995
+    ]
+   },
+   "params": {
+    "length_um": 699.9999999999993,
+    "efficiency": 0.934,
+    "dark_count_rate_Hz": 100.0,
+    "gate_window_ns": 1.5,
+    "wire_width_um": 0.09,
+    "film_nm": 5.0,
+    "row": 5,
+    "pads_u": [
+     [
+      43.3,
+      4.525,
+      43.75,
+      4.785
+     ],
+     [
+      43.3,
+      4.865,
+      43.75,
+      5.125
+     ]
+    ]
+   }
+  },
+  "snspd_6": {
+   "component": "snspd",
+   "ports": {
+    "o1": [
+     41.4,
+     5.575
+    ],
+    "e1": [
+     43.52,
+     5.405
+    ],
+    "e2": [
+     43.52,
+     5.745
+    ]
+   },
+   "params": {
+    "length_um": 699.9999999999993,
+    "efficiency": 0.934,
+    "dark_count_rate_Hz": 100.0,
+    "gate_window_ns": 1.5,
+    "wire_width_um": 0.09,
+    "film_nm": 5.0,
+    "row": 6,
+    "pads_u": [
+     [
+      43.3,
+      5.275,
+      43.75,
+      5.535
+     ],
+     [
+      43.3,
+      5.615,
+      43.75,
+      5.875
+     ]
+    ]
+   }
+  },
+  "snspd_7": {
+   "component": "snspd",
+   "ports": {
+    "o1": [
+     41.4,
+     6.325
+    ],
+    "e1": [
+     43.52,
+     6.155
+    ],
+    "e2": [
+     43.52,
+     6.495
+    ]
+   },
+   "params": {
+    "length_um": 699.9999999999993,
+    "efficiency": 0.934,
+    "dark_count_rate_Hz": 100.0,
+    "gate_window_ns": 1.5,
+    "wire_width_um": 0.09,
+    "film_nm": 5.0,
+    "row": 7,
+    "pads_u": [
+     [
+      43.3,
+      6.025,
+      43.75,
+      6.285
+     ],
+     [
+      43.3,
+      6.365,
+      43.75,
+      6.625
+     ]
+    ]
+   }
+  }
+ },
+ "connections": [
+  {
+   "from": "ec_pump.o2",
+   "to": "mmi_l1.o1",
+   "waypoints_u": [
+    [
+     0.6,
+     3.7
+    ],
+    [
+     0.6,
+     3.7
+    ]
+   ],
+   "length_um": 0.0
+  },
+  {
+   "from": "mmi_l1.o3",
+   "to": "mmi_l2_lo.o1",
+   "waypoints_u": [
+    [
+     0.95,
+     3.64
+    ],
+    [
+     2.2,
+     2.9
+    ]
+   ],
+   "length_um": 743.65
+  },
+  {
+   "from": "mmi_l1.o2",
+   "to": "mmi_l2_hi.o1",
+   "waypoints_u": [
+    [
+     0.95,
+     3.76
+    ],
+    [
+     2.2,
+     4.5
+    ]
+   ],
+   "length_um": 743.65
+  },
+  {
+   "from": "mmi_l2_lo.o3",
+   "to": "ring_0.o1",
+   "waypoints_u": [
+    [
+     2.55,
+     2.84
+    ],
+    [
+     3.6,
+     2.5
+    ],
+    [
+     3.7,
+     2.5
+    ]
+   ],
+   "length_um": 607.46
+  },
+  {
+   "from": "ring_0.o2",
+   "to": "bragg_0.o1",
+   "waypoints_u": [
+    [
+     4.2,
+     2.5
+    ],
+    [
+     5.8,
+     2.5
+    ]
+   ],
+   "length_um": 800.0
+  },
+  {
+   "from": "bragg_0.o2",
+   "to": "amzi_0.o2",
+   "waypoints_u": [
+    [
+     6.9,
+     2.5
+    ],
+    [
+     7.4,
+     2.7
+    ],
+    [
+     7.5,
+     2.7
+    ]
+   ],
+   "length_um": 323.1
+  },
+  {
+   "from": "mmi_l2_lo.o2",
+   "to": "ring_1.o1",
+   "waypoints_u": [
+    [
+     2.55,
+     2.96
+    ],
+    [
+     3.6,
+     3.3
+    ],
+    [
+     4.2,
+     3.3
+    ]
+   ],
+   "length_um": 857.46
+  },
+  {
+   "from": "ring_1.o2",
+   "to": "bragg_1.o1",
+   "waypoints_u": [
+    [
+     4.7,
+     3.3
+    ],
+    [
+     5.8,
+     3.3
+    ]
+   ],
+   "length_um": 550.0
+  },
+  {
+   "from": "bragg_1.o2",
+   "to": "amzi_1.o2",
+   "waypoints_u": [
+    [
+     6.9,
+     3.3
+    ],
+    [
+     7.4,
+     3.5
+    ],
+    [
+     7.5,
+     3.5
+    ]
+   ],
+   "length_um": 323.1
+  },
+  {
+   "from": "mmi_l2_hi.o3",
+   "to": "ring_2.o1",
+   "waypoints_u": [
+    [
+     2.55,
+     4.44
+    ],
+    [
+     3.6,
+     4.1
+    ],
+    [
+     4.7,
+     4.1
+    ]
+   ],
+   "length_um": 1107.46
+  },
+  {
+   "from": "ring_2.o2",
+   "to": "bragg_2.o1",
+   "waypoints_u": [
+    [
+     5.2,
+     4.1
+    ],
+    [
+     5.8,
+     4.1
+    ]
+   ],
+   "length_um": 300.0
+  },
+  {
+   "from": "bragg_2.o2",
+   "to": "amzi_2.o2",
+   "waypoints_u": [
+    [
+     6.9,
+     4.1
+    ],
+    [
+     7.4,
+     4.3
+    ],
+    [
+     7.5,
+     4.3
+    ]
+   ],
+   "length_um": 323.1
+  },
+  {
+   "from": "mmi_l2_hi.o2",
+   "to": "ring_3.o1",
+   "waypoints_u": [
+    [
+     2.55,
+     4.56
+    ],
+    [
+     3.6,
+     4.9
+    ],
+    [
+     5.2,
+     4.9
+    ]
+   ],
+   "length_um": 1357.46
+  },
+  {
+   "from": "ring_3.o2",
+   "to": "bragg_3.o1",
+   "waypoints_u": [
+    [
+     5.7,
+     4.9
+    ],
+    [
+     5.8,
+     4.9
+    ]
+   ],
+   "length_um": 50.0
+  },
+  {
+   "from": "bragg_3.o2",
+   "to": "amzi_3.o2",
+   "waypoints_u": [
+    [
+     6.9,
+     4.9
+    ],
+    [
+     7.4,
+     5.1
+    ],
+    [
+     7.5,
+     5.1
+    ]
+   ],
+   "length_um": 323.1
+  },
+  {
+   "from": "amzi_0.o4",
+   "to": "mzi_c0_k0_dc1.o1",
+   "waypoints_u": [
+    [
+     10.5,
+     2.3
+    ],
+    [
+     10.7,
+     2.3
+    ]
+   ],
+   "length_um": 100.0
+  },
+  {
+   "from": "amzi_0.o3",
+   "to": "mzi_c0_k0_dc1.o2",
+   "waypoints_u": [
+    [
+     10.5,
+     2.7
+    ],
+    [
+     10.7,
+     2.7
+    ]
+   ],
+   "length_um": 100.0
+  },
+  {
+   "from": "mzi_c0_k0_dc1.o3",
+   "to": "mzi_c0_k0_ps_int.o1",
+   "waypoints_u": [
+    [
+     11.7,
+     2.7
+    ],
+    [
+     11.75,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k0_ps_int.o2",
+   "to": "mzi_c0_k0_dc2.o2",
+   "waypoints_u": [
+    [
+     12.45,
+     2.7
+    ],
+    [
+     12.5,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k0_dc1.o4",
+   "to": "mzi_c0_k0_dc2.o1",
+   "waypoints_u": [
+    [
+     11.7,
+     2.3
+    ],
+    [
+     12.5,
+     2.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c0_k0_dc2.o3",
+   "to": "mzi_c0_k0_ps_ext.o1",
+   "waypoints_u": [
+    [
+     13.5,
+     2.7
+    ],
+    [
+     13.55,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "amzi_1.o4",
+   "to": "mzi_c0_k2_dc1.o1",
+   "waypoints_u": [
+    [
+     10.5,
+     3.1
+    ],
+    [
+     10.7,
+     3.1
+    ]
+   ],
+   "length_um": 100.0
+  },
+  {
+   "from": "amzi_1.o3",
+   "to": "mzi_c0_k2_dc1.o2",
+   "waypoints_u": [
+    [
+     10.5,
+     3.5
+    ],
+    [
+     10.7,
+     3.5
+    ]
+   ],
+   "length_um": 100.0
+  },
+  {
+   "from": "mzi_c0_k2_dc1.o3",
+   "to": "mzi_c0_k2_ps_int.o1",
+   "waypoints_u": [
+    [
+     11.7,
+     3.5
+    ],
+    [
+     11.75,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k2_ps_int.o2",
+   "to": "mzi_c0_k2_dc2.o2",
+   "waypoints_u": [
+    [
+     12.45,
+     3.5
+    ],
+    [
+     12.5,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k2_dc1.o4",
+   "to": "mzi_c0_k2_dc2.o1",
+   "waypoints_u": [
+    [
+     11.7,
+     3.1
+    ],
+    [
+     12.5,
+     3.1
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c0_k2_dc2.o3",
+   "to": "mzi_c0_k2_ps_ext.o1",
+   "waypoints_u": [
+    [
+     13.5,
+     3.5
+    ],
+    [
+     13.55,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "amzi_2.o4",
+   "to": "mzi_c0_k4_dc1.o1",
+   "waypoints_u": [
+    [
+     10.5,
+     3.9
+    ],
+    [
+     10.7,
+     3.9
+    ]
+   ],
+   "length_um": 100.0
+  },
+  {
+   "from": "amzi_2.o3",
+   "to": "mzi_c0_k4_dc1.o2",
+   "waypoints_u": [
+    [
+     10.5,
+     4.3
+    ],
+    [
+     10.7,
+     4.3
+    ]
+   ],
+   "length_um": 100.0
+  },
+  {
+   "from": "mzi_c0_k4_dc1.o3",
+   "to": "mzi_c0_k4_ps_int.o1",
+   "waypoints_u": [
+    [
+     11.7,
+     4.3
+    ],
+    [
+     11.75,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k4_ps_int.o2",
+   "to": "mzi_c0_k4_dc2.o2",
+   "waypoints_u": [
+    [
+     12.45,
+     4.3
+    ],
+    [
+     12.5,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k4_dc1.o4",
+   "to": "mzi_c0_k4_dc2.o1",
+   "waypoints_u": [
+    [
+     11.7,
+     3.9
+    ],
+    [
+     12.5,
+     3.9
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c0_k4_dc2.o3",
+   "to": "mzi_c0_k4_ps_ext.o1",
+   "waypoints_u": [
+    [
+     13.5,
+     4.3
+    ],
+    [
+     13.55,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "amzi_3.o4",
+   "to": "mzi_c0_k6_dc1.o1",
+   "waypoints_u": [
+    [
+     10.5,
+     4.7
+    ],
+    [
+     10.7,
+     4.7
+    ]
+   ],
+   "length_um": 100.0
+  },
+  {
+   "from": "amzi_3.o3",
+   "to": "mzi_c0_k6_dc1.o2",
+   "waypoints_u": [
+    [
+     10.5,
+     5.1
+    ],
+    [
+     10.7,
+     5.1
+    ]
+   ],
+   "length_um": 100.0
+  },
+  {
+   "from": "mzi_c0_k6_dc1.o3",
+   "to": "mzi_c0_k6_ps_int.o1",
+   "waypoints_u": [
+    [
+     11.7,
+     5.1
+    ],
+    [
+     11.75,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k6_ps_int.o2",
+   "to": "mzi_c0_k6_dc2.o2",
+   "waypoints_u": [
+    [
+     12.45,
+     5.1
+    ],
+    [
+     12.5,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k6_dc1.o4",
+   "to": "mzi_c0_k6_dc2.o1",
+   "waypoints_u": [
+    [
+     11.7,
+     4.7
+    ],
+    [
+     12.5,
+     4.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c0_k6_dc2.o3",
+   "to": "mzi_c0_k6_ps_ext.o1",
+   "waypoints_u": [
+    [
+     13.5,
+     5.1
+    ],
+    [
+     13.55,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k0_ps_ext.o2",
+   "to": "mzi_c1_k1_dc1.o1",
+   "waypoints_u": [
+    [
+     14.25,
+     2.7
+    ],
+    [
+     14.3,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k2_dc2.o4",
+   "to": "mzi_c1_k1_dc1.o2",
+   "waypoints_u": [
+    [
+     13.5,
+     3.1
+    ],
+    [
+     14.3,
+     3.1
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c1_k1_dc1.o3",
+   "to": "mzi_c1_k1_ps_int.o1",
+   "waypoints_u": [
+    [
+     15.3,
+     3.1
+    ],
+    [
+     15.35,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k1_ps_int.o2",
+   "to": "mzi_c1_k1_dc2.o2",
+   "waypoints_u": [
+    [
+     16.05,
+     3.1
+    ],
+    [
+     16.1,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k1_dc1.o4",
+   "to": "mzi_c1_k1_dc2.o1",
+   "waypoints_u": [
+    [
+     15.3,
+     2.7
+    ],
+    [
+     16.1,
+     2.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c1_k1_dc2.o3",
+   "to": "mzi_c1_k1_ps_ext.o1",
+   "waypoints_u": [
+    [
+     17.1,
+     3.1
+    ],
+    [
+     17.15,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k2_ps_ext.o2",
+   "to": "mzi_c1_k3_dc1.o1",
+   "waypoints_u": [
+    [
+     14.25,
+     3.5
+    ],
+    [
+     14.3,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k4_dc2.o4",
+   "to": "mzi_c1_k3_dc1.o2",
+   "waypoints_u": [
+    [
+     13.5,
+     3.9
+    ],
+    [
+     14.3,
+     3.9
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c1_k3_dc1.o3",
+   "to": "mzi_c1_k3_ps_int.o1",
+   "waypoints_u": [
+    [
+     15.3,
+     3.9
+    ],
+    [
+     15.35,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k3_ps_int.o2",
+   "to": "mzi_c1_k3_dc2.o2",
+   "waypoints_u": [
+    [
+     16.05,
+     3.9
+    ],
+    [
+     16.1,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k3_dc1.o4",
+   "to": "mzi_c1_k3_dc2.o1",
+   "waypoints_u": [
+    [
+     15.3,
+     3.5
+    ],
+    [
+     16.1,
+     3.5
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c1_k3_dc2.o3",
+   "to": "mzi_c1_k3_ps_ext.o1",
+   "waypoints_u": [
+    [
+     17.1,
+     3.9
+    ],
+    [
+     17.15,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k4_ps_ext.o2",
+   "to": "mzi_c1_k5_dc1.o1",
+   "waypoints_u": [
+    [
+     14.25,
+     4.3
+    ],
+    [
+     14.3,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k6_dc2.o4",
+   "to": "mzi_c1_k5_dc1.o2",
+   "waypoints_u": [
+    [
+     13.5,
+     4.7
+    ],
+    [
+     14.3,
+     4.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c1_k5_dc1.o3",
+   "to": "mzi_c1_k5_ps_int.o1",
+   "waypoints_u": [
+    [
+     15.3,
+     4.7
+    ],
+    [
+     15.35,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k5_ps_int.o2",
+   "to": "mzi_c1_k5_dc2.o2",
+   "waypoints_u": [
+    [
+     16.05,
+     4.7
+    ],
+    [
+     16.1,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k5_dc1.o4",
+   "to": "mzi_c1_k5_dc2.o1",
+   "waypoints_u": [
+    [
+     15.3,
+     4.3
+    ],
+    [
+     16.1,
+     4.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c1_k5_dc2.o3",
+   "to": "mzi_c1_k5_ps_ext.o1",
+   "waypoints_u": [
+    [
+     17.1,
+     4.7
+    ],
+    [
+     17.15,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k0_dc2.o4",
+   "to": "mzi_c2_k0_dc1.o1",
+   "waypoints_u": [
+    [
+     13.5,
+     2.3
+    ],
+    [
+     17.9,
+     2.3
+    ]
+   ],
+   "length_um": 2200.0
+  },
+  {
+   "from": "mzi_c1_k1_dc2.o4",
+   "to": "mzi_c2_k0_dc1.o2",
+   "waypoints_u": [
+    [
+     17.1,
+     2.7
+    ],
+    [
+     17.9,
+     2.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c2_k0_dc1.o3",
+   "to": "mzi_c2_k0_ps_int.o1",
+   "waypoints_u": [
+    [
+     18.9,
+     2.7
+    ],
+    [
+     18.95,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k0_ps_int.o2",
+   "to": "mzi_c2_k0_dc2.o2",
+   "waypoints_u": [
+    [
+     19.65,
+     2.7
+    ],
+    [
+     19.7,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k0_dc1.o4",
+   "to": "mzi_c2_k0_dc2.o1",
+   "waypoints_u": [
+    [
+     18.9,
+     2.3
+    ],
+    [
+     19.7,
+     2.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c2_k0_dc2.o3",
+   "to": "mzi_c2_k0_ps_ext.o1",
+   "waypoints_u": [
+    [
+     20.7,
+     2.7
+    ],
+    [
+     20.75,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k1_ps_ext.o2",
+   "to": "mzi_c2_k2_dc1.o1",
+   "waypoints_u": [
+    [
+     17.85,
+     3.1
+    ],
+    [
+     17.9,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k3_dc2.o4",
+   "to": "mzi_c2_k2_dc1.o2",
+   "waypoints_u": [
+    [
+     17.1,
+     3.5
+    ],
+    [
+     17.9,
+     3.5
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c2_k2_dc1.o3",
+   "to": "mzi_c2_k2_ps_int.o1",
+   "waypoints_u": [
+    [
+     18.9,
+     3.5
+    ],
+    [
+     18.95,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k2_ps_int.o2",
+   "to": "mzi_c2_k2_dc2.o2",
+   "waypoints_u": [
+    [
+     19.65,
+     3.5
+    ],
+    [
+     19.7,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k2_dc1.o4",
+   "to": "mzi_c2_k2_dc2.o1",
+   "waypoints_u": [
+    [
+     18.9,
+     3.1
+    ],
+    [
+     19.7,
+     3.1
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c2_k2_dc2.o3",
+   "to": "mzi_c2_k2_ps_ext.o1",
+   "waypoints_u": [
+    [
+     20.7,
+     3.5
+    ],
+    [
+     20.75,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k3_ps_ext.o2",
+   "to": "mzi_c2_k4_dc1.o1",
+   "waypoints_u": [
+    [
+     17.85,
+     3.9
+    ],
+    [
+     17.9,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k5_dc2.o4",
+   "to": "mzi_c2_k4_dc1.o2",
+   "waypoints_u": [
+    [
+     17.1,
+     4.3
+    ],
+    [
+     17.9,
+     4.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c2_k4_dc1.o3",
+   "to": "mzi_c2_k4_ps_int.o1",
+   "waypoints_u": [
+    [
+     18.9,
+     4.3
+    ],
+    [
+     18.95,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k4_ps_int.o2",
+   "to": "mzi_c2_k4_dc2.o2",
+   "waypoints_u": [
+    [
+     19.65,
+     4.3
+    ],
+    [
+     19.7,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k4_dc1.o4",
+   "to": "mzi_c2_k4_dc2.o1",
+   "waypoints_u": [
+    [
+     18.9,
+     3.9
+    ],
+    [
+     19.7,
+     3.9
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c2_k4_dc2.o3",
+   "to": "mzi_c2_k4_ps_ext.o1",
+   "waypoints_u": [
+    [
+     20.7,
+     4.3
+    ],
+    [
+     20.75,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c1_k5_ps_ext.o2",
+   "to": "mzi_c2_k6_dc1.o1",
+   "waypoints_u": [
+    [
+     17.85,
+     4.7
+    ],
+    [
+     17.9,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c0_k6_ps_ext.o2",
+   "to": "mzi_c2_k6_dc1.o2",
+   "waypoints_u": [
+    [
+     14.25,
+     5.1
+    ],
+    [
+     17.9,
+     5.1
+    ]
+   ],
+   "length_um": 1825.0
+  },
+  {
+   "from": "mzi_c2_k6_dc1.o3",
+   "to": "mzi_c2_k6_ps_int.o1",
+   "waypoints_u": [
+    [
+     18.9,
+     5.1
+    ],
+    [
+     18.95,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k6_ps_int.o2",
+   "to": "mzi_c2_k6_dc2.o2",
+   "waypoints_u": [
+    [
+     19.65,
+     5.1
+    ],
+    [
+     19.7,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k6_dc1.o4",
+   "to": "mzi_c2_k6_dc2.o1",
+   "waypoints_u": [
+    [
+     18.9,
+     4.7
+    ],
+    [
+     19.7,
+     4.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c2_k6_dc2.o3",
+   "to": "mzi_c2_k6_ps_ext.o1",
+   "waypoints_u": [
+    [
+     20.7,
+     5.1
+    ],
+    [
+     20.75,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k0_ps_ext.o2",
+   "to": "mzi_c3_k1_dc1.o1",
+   "waypoints_u": [
+    [
+     21.45,
+     2.7
+    ],
+    [
+     21.5,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k2_dc2.o4",
+   "to": "mzi_c3_k1_dc1.o2",
+   "waypoints_u": [
+    [
+     20.7,
+     3.1
+    ],
+    [
+     21.5,
+     3.1
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c3_k1_dc1.o3",
+   "to": "mzi_c3_k1_ps_int.o1",
+   "waypoints_u": [
+    [
+     22.5,
+     3.1
+    ],
+    [
+     22.55,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k1_ps_int.o2",
+   "to": "mzi_c3_k1_dc2.o2",
+   "waypoints_u": [
+    [
+     23.25,
+     3.1
+    ],
+    [
+     23.3,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k1_dc1.o4",
+   "to": "mzi_c3_k1_dc2.o1",
+   "waypoints_u": [
+    [
+     22.5,
+     2.7
+    ],
+    [
+     23.3,
+     2.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c3_k1_dc2.o3",
+   "to": "mzi_c3_k1_ps_ext.o1",
+   "waypoints_u": [
+    [
+     24.3,
+     3.1
+    ],
+    [
+     24.35,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k2_ps_ext.o2",
+   "to": "mzi_c3_k3_dc1.o1",
+   "waypoints_u": [
+    [
+     21.45,
+     3.5
+    ],
+    [
+     21.5,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k4_dc2.o4",
+   "to": "mzi_c3_k3_dc1.o2",
+   "waypoints_u": [
+    [
+     20.7,
+     3.9
+    ],
+    [
+     21.5,
+     3.9
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c3_k3_dc1.o3",
+   "to": "mzi_c3_k3_ps_int.o1",
+   "waypoints_u": [
+    [
+     22.5,
+     3.9
+    ],
+    [
+     22.55,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k3_ps_int.o2",
+   "to": "mzi_c3_k3_dc2.o2",
+   "waypoints_u": [
+    [
+     23.25,
+     3.9
+    ],
+    [
+     23.3,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k3_dc1.o4",
+   "to": "mzi_c3_k3_dc2.o1",
+   "waypoints_u": [
+    [
+     22.5,
+     3.5
+    ],
+    [
+     23.3,
+     3.5
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c3_k3_dc2.o3",
+   "to": "mzi_c3_k3_ps_ext.o1",
+   "waypoints_u": [
+    [
+     24.3,
+     3.9
+    ],
+    [
+     24.35,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k4_ps_ext.o2",
+   "to": "mzi_c3_k5_dc1.o1",
+   "waypoints_u": [
+    [
+     21.45,
+     4.3
+    ],
+    [
+     21.5,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k6_dc2.o4",
+   "to": "mzi_c3_k5_dc1.o2",
+   "waypoints_u": [
+    [
+     20.7,
+     4.7
+    ],
+    [
+     21.5,
+     4.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c3_k5_dc1.o3",
+   "to": "mzi_c3_k5_ps_int.o1",
+   "waypoints_u": [
+    [
+     22.5,
+     4.7
+    ],
+    [
+     22.55,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k5_ps_int.o2",
+   "to": "mzi_c3_k5_dc2.o2",
+   "waypoints_u": [
+    [
+     23.25,
+     4.7
+    ],
+    [
+     23.3,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k5_dc1.o4",
+   "to": "mzi_c3_k5_dc2.o1",
+   "waypoints_u": [
+    [
+     22.5,
+     4.3
+    ],
+    [
+     23.3,
+     4.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c3_k5_dc2.o3",
+   "to": "mzi_c3_k5_ps_ext.o1",
+   "waypoints_u": [
+    [
+     24.3,
+     4.7
+    ],
+    [
+     24.35,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k0_dc2.o4",
+   "to": "mzi_c4_k0_dc1.o1",
+   "waypoints_u": [
+    [
+     20.7,
+     2.3
+    ],
+    [
+     25.1,
+     2.3
+    ]
+   ],
+   "length_um": 2200.0
+  },
+  {
+   "from": "mzi_c3_k1_dc2.o4",
+   "to": "mzi_c4_k0_dc1.o2",
+   "waypoints_u": [
+    [
+     24.3,
+     2.7
+    ],
+    [
+     25.1,
+     2.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c4_k0_dc1.o3",
+   "to": "mzi_c4_k0_ps_int.o1",
+   "waypoints_u": [
+    [
+     26.1,
+     2.7
+    ],
+    [
+     26.15,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k0_ps_int.o2",
+   "to": "mzi_c4_k0_dc2.o2",
+   "waypoints_u": [
+    [
+     26.85,
+     2.7
+    ],
+    [
+     26.9,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k0_dc1.o4",
+   "to": "mzi_c4_k0_dc2.o1",
+   "waypoints_u": [
+    [
+     26.1,
+     2.3
+    ],
+    [
+     26.9,
+     2.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c4_k0_dc2.o3",
+   "to": "mzi_c4_k0_ps_ext.o1",
+   "waypoints_u": [
+    [
+     27.9,
+     2.7
+    ],
+    [
+     27.95,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k1_ps_ext.o2",
+   "to": "mzi_c4_k2_dc1.o1",
+   "waypoints_u": [
+    [
+     25.05,
+     3.1
+    ],
+    [
+     25.1,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k3_dc2.o4",
+   "to": "mzi_c4_k2_dc1.o2",
+   "waypoints_u": [
+    [
+     24.3,
+     3.5
+    ],
+    [
+     25.1,
+     3.5
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c4_k2_dc1.o3",
+   "to": "mzi_c4_k2_ps_int.o1",
+   "waypoints_u": [
+    [
+     26.1,
+     3.5
+    ],
+    [
+     26.15,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k2_ps_int.o2",
+   "to": "mzi_c4_k2_dc2.o2",
+   "waypoints_u": [
+    [
+     26.85,
+     3.5
+    ],
+    [
+     26.9,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k2_dc1.o4",
+   "to": "mzi_c4_k2_dc2.o1",
+   "waypoints_u": [
+    [
+     26.1,
+     3.1
+    ],
+    [
+     26.9,
+     3.1
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c4_k2_dc2.o3",
+   "to": "mzi_c4_k2_ps_ext.o1",
+   "waypoints_u": [
+    [
+     27.9,
+     3.5
+    ],
+    [
+     27.95,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k3_ps_ext.o2",
+   "to": "mzi_c4_k4_dc1.o1",
+   "waypoints_u": [
+    [
+     25.05,
+     3.9
+    ],
+    [
+     25.1,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k5_dc2.o4",
+   "to": "mzi_c4_k4_dc1.o2",
+   "waypoints_u": [
+    [
+     24.3,
+     4.3
+    ],
+    [
+     25.1,
+     4.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c4_k4_dc1.o3",
+   "to": "mzi_c4_k4_ps_int.o1",
+   "waypoints_u": [
+    [
+     26.1,
+     4.3
+    ],
+    [
+     26.15,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k4_ps_int.o2",
+   "to": "mzi_c4_k4_dc2.o2",
+   "waypoints_u": [
+    [
+     26.85,
+     4.3
+    ],
+    [
+     26.9,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k4_dc1.o4",
+   "to": "mzi_c4_k4_dc2.o1",
+   "waypoints_u": [
+    [
+     26.1,
+     3.9
+    ],
+    [
+     26.9,
+     3.9
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c4_k4_dc2.o3",
+   "to": "mzi_c4_k4_ps_ext.o1",
+   "waypoints_u": [
+    [
+     27.9,
+     4.3
+    ],
+    [
+     27.95,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c3_k5_ps_ext.o2",
+   "to": "mzi_c4_k6_dc1.o1",
+   "waypoints_u": [
+    [
+     25.05,
+     4.7
+    ],
+    [
+     25.1,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c2_k6_ps_ext.o2",
+   "to": "mzi_c4_k6_dc1.o2",
+   "waypoints_u": [
+    [
+     21.45,
+     5.1
+    ],
+    [
+     25.1,
+     5.1
+    ]
+   ],
+   "length_um": 1825.0
+  },
+  {
+   "from": "mzi_c4_k6_dc1.o3",
+   "to": "mzi_c4_k6_ps_int.o1",
+   "waypoints_u": [
+    [
+     26.1,
+     5.1
+    ],
+    [
+     26.15,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k6_ps_int.o2",
+   "to": "mzi_c4_k6_dc2.o2",
+   "waypoints_u": [
+    [
+     26.85,
+     5.1
+    ],
+    [
+     26.9,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k6_dc1.o4",
+   "to": "mzi_c4_k6_dc2.o1",
+   "waypoints_u": [
+    [
+     26.1,
+     4.7
+    ],
+    [
+     26.9,
+     4.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c4_k6_dc2.o3",
+   "to": "mzi_c4_k6_ps_ext.o1",
+   "waypoints_u": [
+    [
+     27.9,
+     5.1
+    ],
+    [
+     27.95,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k0_ps_ext.o2",
+   "to": "mzi_c5_k1_dc1.o1",
+   "waypoints_u": [
+    [
+     28.65,
+     2.7
+    ],
+    [
+     28.7,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k2_dc2.o4",
+   "to": "mzi_c5_k1_dc1.o2",
+   "waypoints_u": [
+    [
+     27.9,
+     3.1
+    ],
+    [
+     28.7,
+     3.1
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c5_k1_dc1.o3",
+   "to": "mzi_c5_k1_ps_int.o1",
+   "waypoints_u": [
+    [
+     29.7,
+     3.1
+    ],
+    [
+     29.75,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k1_ps_int.o2",
+   "to": "mzi_c5_k1_dc2.o2",
+   "waypoints_u": [
+    [
+     30.45,
+     3.1
+    ],
+    [
+     30.5,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k1_dc1.o4",
+   "to": "mzi_c5_k1_dc2.o1",
+   "waypoints_u": [
+    [
+     29.7,
+     2.7
+    ],
+    [
+     30.5,
+     2.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c5_k1_dc2.o3",
+   "to": "mzi_c5_k1_ps_ext.o1",
+   "waypoints_u": [
+    [
+     31.5,
+     3.1
+    ],
+    [
+     31.55,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k2_ps_ext.o2",
+   "to": "mzi_c5_k3_dc1.o1",
+   "waypoints_u": [
+    [
+     28.65,
+     3.5
+    ],
+    [
+     28.7,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k4_dc2.o4",
+   "to": "mzi_c5_k3_dc1.o2",
+   "waypoints_u": [
+    [
+     27.9,
+     3.9
+    ],
+    [
+     28.7,
+     3.9
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c5_k3_dc1.o3",
+   "to": "mzi_c5_k3_ps_int.o1",
+   "waypoints_u": [
+    [
+     29.7,
+     3.9
+    ],
+    [
+     29.75,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k3_ps_int.o2",
+   "to": "mzi_c5_k3_dc2.o2",
+   "waypoints_u": [
+    [
+     30.45,
+     3.9
+    ],
+    [
+     30.5,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k3_dc1.o4",
+   "to": "mzi_c5_k3_dc2.o1",
+   "waypoints_u": [
+    [
+     29.7,
+     3.5
+    ],
+    [
+     30.5,
+     3.5
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c5_k3_dc2.o3",
+   "to": "mzi_c5_k3_ps_ext.o1",
+   "waypoints_u": [
+    [
+     31.5,
+     3.9
+    ],
+    [
+     31.55,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k4_ps_ext.o2",
+   "to": "mzi_c5_k5_dc1.o1",
+   "waypoints_u": [
+    [
+     28.65,
+     4.3
+    ],
+    [
+     28.7,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k6_dc2.o4",
+   "to": "mzi_c5_k5_dc1.o2",
+   "waypoints_u": [
+    [
+     27.9,
+     4.7
+    ],
+    [
+     28.7,
+     4.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c5_k5_dc1.o3",
+   "to": "mzi_c5_k5_ps_int.o1",
+   "waypoints_u": [
+    [
+     29.7,
+     4.7
+    ],
+    [
+     29.75,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k5_ps_int.o2",
+   "to": "mzi_c5_k5_dc2.o2",
+   "waypoints_u": [
+    [
+     30.45,
+     4.7
+    ],
+    [
+     30.5,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k5_dc1.o4",
+   "to": "mzi_c5_k5_dc2.o1",
+   "waypoints_u": [
+    [
+     29.7,
+     4.3
+    ],
+    [
+     30.5,
+     4.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c5_k5_dc2.o3",
+   "to": "mzi_c5_k5_ps_ext.o1",
+   "waypoints_u": [
+    [
+     31.5,
+     4.7
+    ],
+    [
+     31.55,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k0_dc2.o4",
+   "to": "mzi_c6_k0_dc1.o1",
+   "waypoints_u": [
+    [
+     27.9,
+     2.3
+    ],
+    [
+     32.3,
+     2.3
+    ]
+   ],
+   "length_um": 2200.0
+  },
+  {
+   "from": "mzi_c5_k1_dc2.o4",
+   "to": "mzi_c6_k0_dc1.o2",
+   "waypoints_u": [
+    [
+     31.5,
+     2.7
+    ],
+    [
+     32.3,
+     2.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c6_k0_dc1.o3",
+   "to": "mzi_c6_k0_ps_int.o1",
+   "waypoints_u": [
+    [
+     33.3,
+     2.7
+    ],
+    [
+     33.35,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k0_ps_int.o2",
+   "to": "mzi_c6_k0_dc2.o2",
+   "waypoints_u": [
+    [
+     34.05,
+     2.7
+    ],
+    [
+     34.1,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k0_dc1.o4",
+   "to": "mzi_c6_k0_dc2.o1",
+   "waypoints_u": [
+    [
+     33.3,
+     2.3
+    ],
+    [
+     34.1,
+     2.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c6_k0_dc2.o3",
+   "to": "mzi_c6_k0_ps_ext.o1",
+   "waypoints_u": [
+    [
+     35.1,
+     2.7
+    ],
+    [
+     35.15,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k1_ps_ext.o2",
+   "to": "mzi_c6_k2_dc1.o1",
+   "waypoints_u": [
+    [
+     32.25,
+     3.1
+    ],
+    [
+     32.3,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k3_dc2.o4",
+   "to": "mzi_c6_k2_dc1.o2",
+   "waypoints_u": [
+    [
+     31.5,
+     3.5
+    ],
+    [
+     32.3,
+     3.5
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c6_k2_dc1.o3",
+   "to": "mzi_c6_k2_ps_int.o1",
+   "waypoints_u": [
+    [
+     33.3,
+     3.5
+    ],
+    [
+     33.35,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k2_ps_int.o2",
+   "to": "mzi_c6_k2_dc2.o2",
+   "waypoints_u": [
+    [
+     34.05,
+     3.5
+    ],
+    [
+     34.1,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k2_dc1.o4",
+   "to": "mzi_c6_k2_dc2.o1",
+   "waypoints_u": [
+    [
+     33.3,
+     3.1
+    ],
+    [
+     34.1,
+     3.1
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c6_k2_dc2.o3",
+   "to": "mzi_c6_k2_ps_ext.o1",
+   "waypoints_u": [
+    [
+     35.1,
+     3.5
+    ],
+    [
+     35.15,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k3_ps_ext.o2",
+   "to": "mzi_c6_k4_dc1.o1",
+   "waypoints_u": [
+    [
+     32.25,
+     3.9
+    ],
+    [
+     32.3,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k5_dc2.o4",
+   "to": "mzi_c6_k4_dc1.o2",
+   "waypoints_u": [
+    [
+     31.5,
+     4.3
+    ],
+    [
+     32.3,
+     4.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c6_k4_dc1.o3",
+   "to": "mzi_c6_k4_ps_int.o1",
+   "waypoints_u": [
+    [
+     33.3,
+     4.3
+    ],
+    [
+     33.35,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k4_ps_int.o2",
+   "to": "mzi_c6_k4_dc2.o2",
+   "waypoints_u": [
+    [
+     34.05,
+     4.3
+    ],
+    [
+     34.1,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k4_dc1.o4",
+   "to": "mzi_c6_k4_dc2.o1",
+   "waypoints_u": [
+    [
+     33.3,
+     3.9
+    ],
+    [
+     34.1,
+     3.9
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c6_k4_dc2.o3",
+   "to": "mzi_c6_k4_ps_ext.o1",
+   "waypoints_u": [
+    [
+     35.1,
+     4.3
+    ],
+    [
+     35.15,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c5_k5_ps_ext.o2",
+   "to": "mzi_c6_k6_dc1.o1",
+   "waypoints_u": [
+    [
+     32.25,
+     4.7
+    ],
+    [
+     32.3,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c4_k6_ps_ext.o2",
+   "to": "mzi_c6_k6_dc1.o2",
+   "waypoints_u": [
+    [
+     28.65,
+     5.1
+    ],
+    [
+     32.3,
+     5.1
+    ]
+   ],
+   "length_um": 1825.0
+  },
+  {
+   "from": "mzi_c6_k6_dc1.o3",
+   "to": "mzi_c6_k6_ps_int.o1",
+   "waypoints_u": [
+    [
+     33.3,
+     5.1
+    ],
+    [
+     33.35,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k6_ps_int.o2",
+   "to": "mzi_c6_k6_dc2.o2",
+   "waypoints_u": [
+    [
+     34.05,
+     5.1
+    ],
+    [
+     34.1,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k6_dc1.o4",
+   "to": "mzi_c6_k6_dc2.o1",
+   "waypoints_u": [
+    [
+     33.3,
+     4.7
+    ],
+    [
+     34.1,
+     4.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c6_k6_dc2.o3",
+   "to": "mzi_c6_k6_ps_ext.o1",
+   "waypoints_u": [
+    [
+     35.1,
+     5.1
+    ],
+    [
+     35.15,
+     5.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k0_ps_ext.o2",
+   "to": "mzi_c7_k1_dc1.o1",
+   "waypoints_u": [
+    [
+     35.85,
+     2.7
+    ],
+    [
+     35.9,
+     2.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k2_dc2.o4",
+   "to": "mzi_c7_k1_dc1.o2",
+   "waypoints_u": [
+    [
+     35.1,
+     3.1
+    ],
+    [
+     35.9,
+     3.1
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c7_k1_dc1.o3",
+   "to": "mzi_c7_k1_ps_int.o1",
+   "waypoints_u": [
+    [
+     36.9,
+     3.1
+    ],
+    [
+     36.95,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c7_k1_ps_int.o2",
+   "to": "mzi_c7_k1_dc2.o2",
+   "waypoints_u": [
+    [
+     37.65,
+     3.1
+    ],
+    [
+     37.7,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c7_k1_dc1.o4",
+   "to": "mzi_c7_k1_dc2.o1",
+   "waypoints_u": [
+    [
+     36.9,
+     2.7
+    ],
+    [
+     37.7,
+     2.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c7_k1_dc2.o3",
+   "to": "mzi_c7_k1_ps_ext.o1",
+   "waypoints_u": [
+    [
+     38.7,
+     3.1
+    ],
+    [
+     38.75,
+     3.1
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k2_ps_ext.o2",
+   "to": "mzi_c7_k3_dc1.o1",
+   "waypoints_u": [
+    [
+     35.85,
+     3.5
+    ],
+    [
+     35.9,
+     3.5
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k4_dc2.o4",
+   "to": "mzi_c7_k3_dc1.o2",
+   "waypoints_u": [
+    [
+     35.1,
+     3.9
+    ],
+    [
+     35.9,
+     3.9
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c7_k3_dc1.o3",
+   "to": "mzi_c7_k3_ps_int.o1",
+   "waypoints_u": [
+    [
+     36.9,
+     3.9
+    ],
+    [
+     36.95,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c7_k3_ps_int.o2",
+   "to": "mzi_c7_k3_dc2.o2",
+   "waypoints_u": [
+    [
+     37.65,
+     3.9
+    ],
+    [
+     37.7,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c7_k3_dc1.o4",
+   "to": "mzi_c7_k3_dc2.o1",
+   "waypoints_u": [
+    [
+     36.9,
+     3.5
+    ],
+    [
+     37.7,
+     3.5
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c7_k3_dc2.o3",
+   "to": "mzi_c7_k3_ps_ext.o1",
+   "waypoints_u": [
+    [
+     38.7,
+     3.9
+    ],
+    [
+     38.75,
+     3.9
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k4_ps_ext.o2",
+   "to": "mzi_c7_k5_dc1.o1",
+   "waypoints_u": [
+    [
+     35.85,
+     4.3
+    ],
+    [
+     35.9,
+     4.3
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k6_dc2.o4",
+   "to": "mzi_c7_k5_dc1.o2",
+   "waypoints_u": [
+    [
+     35.1,
+     4.7
+    ],
+    [
+     35.9,
+     4.7
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c7_k5_dc1.o3",
+   "to": "mzi_c7_k5_ps_int.o1",
+   "waypoints_u": [
+    [
+     36.9,
+     4.7
+    ],
+    [
+     36.95,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c7_k5_ps_int.o2",
+   "to": "mzi_c7_k5_dc2.o2",
+   "waypoints_u": [
+    [
+     37.65,
+     4.7
+    ],
+    [
+     37.7,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c7_k5_dc1.o4",
+   "to": "mzi_c7_k5_dc2.o1",
+   "waypoints_u": [
+    [
+     36.9,
+     4.3
+    ],
+    [
+     37.7,
+     4.3
+    ]
+   ],
+   "length_um": 400.0
+  },
+  {
+   "from": "mzi_c7_k5_dc2.o3",
+   "to": "mzi_c7_k5_ps_ext.o1",
+   "waypoints_u": [
+    [
+     38.7,
+     4.7
+    ],
+    [
+     38.75,
+     4.7
+    ]
+   ],
+   "length_um": 25.0
+  },
+  {
+   "from": "mzi_c6_k0_dc2.o4",
+   "to": "snspd_0.o1",
+   "waypoints_u": [
+    [
+     35.1,
+     2.3
+    ],
+    [
+     39.7,
+     2.3
+    ],
+    [
+     41.2,
+     1.075
+    ],
+    [
+     41.4,
+     1.075
+    ]
+   ],
+   "length_um": 3399.01
+  },
+  {
+   "from": "mzi_c7_k1_dc2.o4",
+   "to": "snspd_1.o1",
+   "waypoints_u": [
+    [
+     38.7,
+     2.7
+    ],
+    [
+     39.7,
+     2.7
+    ],
+    [
+     41.2,
+     1.825
+    ],
+    [
+     41.4,
+     1.825
+    ]
+   ],
+   "length_um": 1488.68
+  },
+  {
+   "from": "mzi_c7_k1_ps_ext.o2",
+   "to": "snspd_2.o1",
+   "waypoints_u": [
+    [
+     39.45,
+     3.1
+    ],
+    [
+     39.7,
+     3.1
+    ],
+    [
+     41.2,
+     2.575
+    ],
+    [
+     41.4,
+     2.575
+    ]
+   ],
+   "length_um": 1028.81
+  },
+  {
+   "from": "mzi_c7_k3_dc2.o4",
+   "to": "snspd_3.o1",
+   "waypoints_u": [
+    [
+     38.7,
+     3.5
+    ],
+    [
+     39.7,
+     3.5
+    ],
+    [
+     41.2,
+     3.325
+    ],
+    [
+     41.4,
+     3.325
+    ]
+   ],
+   "length_um": 1356.26
+  },
+  {
+   "from": "mzi_c7_k3_ps_ext.o2",
+   "to": "snspd_4.o1",
+   "waypoints_u": [
+    [
+     39.45,
+     3.9
+    ],
+    [
+     39.7,
+     3.9
+    ],
+    [
+     41.2,
+     4.075
+    ],
+    [
+     41.4,
+     4.075
+    ]
+   ],
+   "length_um": 981.26
+  },
+  {
+   "from": "mzi_c7_k5_dc2.o4",
+   "to": "snspd_5.o1",
+   "waypoints_u": [
+    [
+     38.7,
+     4.3
+    ],
+    [
+     39.7,
+     4.3
+    ],
+    [
+     41.2,
+     4.825
+    ],
+    [
+     41.4,
+     4.825
+    ]
+   ],
+   "length_um": 1403.81
+  },
+  {
+   "from": "mzi_c7_k5_ps_ext.o2",
+   "to": "snspd_6.o1",
+   "waypoints_u": [
+    [
+     39.45,
+     4.7
+    ],
+    [
+     39.7,
+     4.7
+    ],
+    [
+     41.2,
+     5.575
+    ],
+    [
+     41.4,
+     5.575
+    ]
+   ],
+   "length_um": 1113.68
+  },
+  {
+   "from": "mzi_c6_k6_ps_ext.o2",
+   "to": "snspd_7.o1",
+   "waypoints_u": [
+    [
+     35.85,
+     5.1
+    ],
+    [
+     39.7,
+     5.1
+    ],
+    [
+     41.2,
+     6.325
+    ],
+    [
+     41.4,
+     6.325
+    ]
+   ],
+   "length_um": 3024.01
+  }
+ ],
+ "electrical": {
+  "fanout": {
+   "trace_width_um": 8,
+   "min_centreline_spacing_um": 14.34,
+   "closest_pair": [
+    "mzi_c0_k6_ps_int.e1",
+    "mzi_c0_k4_ps_int.e1"
+   ],
+   "min_space_um": 6.0
+  },
+  "pads": [
+   {
+    "net": "ring_0.e1",
+    "edge": "bot",
+    "terminal_u": [
+     3.7452,
+     2.8965
+    ],
+    "pad_u": [
+     3.455,
+     0.12,
+     3.895,
+     0.62
+    ],
+    "trace_u": [
+     [
+      3.7452,
+      2.8965
+     ],
+     [
+      3.7452,
+      2.05
+     ],
+     [
+      3.675,
+      0.92
+     ],
+     [
+      3.675,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "ring_0.e2",
+    "edge": "bot",
+    "terminal_u": [
+     4.1548,
+     2.8965
+    ],
+    "pad_u": [
+     4.005,
+     0.12,
+     4.445,
+     0.62
+    ],
+    "trace_u": [
+     [
+      4.1548,
+      2.8965
+     ],
+     [
+      4.1548,
+      2.05
+     ],
+     [
+      4.225,
+      0.92
+     ],
+     [
+      4.225,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "ring_1.e1",
+    "edge": "bot",
+    "terminal_u": [
+     4.2452,
+     3.6965
+    ],
+    "pad_u": [
+     4.555,
+     0.12,
+     4.995,
+     0.62
+    ],
+    "trace_u": [
+     [
+      4.2452,
+      3.6965
+     ],
+     [
+      4.2452,
+      2.05
+     ],
+     [
+      4.775,
+      0.92
+     ],
+     [
+      4.775,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "ring_1.e2",
+    "edge": "bot",
+    "terminal_u": [
+     4.6548,
+     3.6965
+    ],
+    "pad_u": [
+     5.105,
+     0.12,
+     5.545,
+     0.62
+    ],
+    "trace_u": [
+     [
+      4.6548,
+      3.6965
+     ],
+     [
+      4.6548,
+      2.05
+     ],
+     [
+      5.325,
+      0.92
+     ],
+     [
+      5.325,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "amzi_0.e1",
+    "edge": "bot",
+    "terminal_u": [
+     8.66,
+     2.3
+    ],
+    "pad_u": [
+     7.955,
+     0.12,
+     8.395,
+     0.62
+    ],
+    "trace_u": [
+     [
+      8.66,
+      2.3
+     ],
+     [
+      8.66,
+      2.05
+     ],
+     [
+      8.175,
+      0.92
+     ],
+     [
+      8.175,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "amzi_1.e1",
+    "edge": "bot",
+    "terminal_u": [
+     8.76,
+     3.1
+    ],
+    "pad_u": [
+     8.505,
+     0.12,
+     8.945,
+     0.62
+    ],
+    "trace_u": [
+     [
+      8.76,
+      3.1
+     ],
+     [
+      8.76,
+      2.05
+     ],
+     [
+      8.725,
+      0.92
+     ],
+     [
+      8.725,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "amzi_1.e2",
+    "edge": "bot",
+    "terminal_u": [
+     9.24,
+     3.1
+    ],
+    "pad_u": [
+     9.055,
+     0.12,
+     9.495,
+     0.62
+    ],
+    "trace_u": [
+     [
+      9.24,
+      3.1
+     ],
+     [
+      9.24,
+      2.05
+     ],
+     [
+      9.275,
+      0.92
+     ],
+     [
+      9.275,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "amzi_0.e2",
+    "edge": "bot",
+    "terminal_u": [
+     9.34,
+     2.3
+    ],
+    "pad_u": [
+     9.605,
+     0.12,
+     10.045,
+     0.62
+    ],
+    "trace_u": [
+     [
+      9.34,
+      2.3
+     ],
+     [
+      9.34,
+      2.05
+     ],
+     [
+      9.825,
+      0.92
+     ],
+     [
+      9.825,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k0_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     11.81,
+     2.7
+    ],
+    "pad_u": [
+     10.845,
+     0.12,
+     11.285,
+     0.62
+    ],
+    "trace_u": [
+     [
+      11.81,
+      2.7
+     ],
+     [
+      11.81,
+      2.05
+     ],
+     [
+      11.065,
+      0.92
+     ],
+     [
+      11.065,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k2_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     11.91,
+     3.5
+    ],
+    "pad_u": [
+     11.395,
+     0.12,
+     11.835,
+     0.62
+    ],
+    "trace_u": [
+     [
+      11.91,
+      3.5
+     ],
+     [
+      11.91,
+      2.05
+     ],
+     [
+      11.615,
+      0.92
+     ],
+     [
+      11.615,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k2_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     12.29,
+     3.5
+    ],
+    "pad_u": [
+     11.945,
+     0.12,
+     12.385,
+     0.62
+    ],
+    "trace_u": [
+     [
+      12.29,
+      3.5
+     ],
+     [
+      12.29,
+      2.05
+     ],
+     [
+      12.165,
+      0.92
+     ],
+     [
+      12.165,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k0_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     12.39,
+     2.7
+    ],
+    "pad_u": [
+     12.495,
+     0.12,
+     12.935,
+     0.62
+    ],
+    "trace_u": [
+     [
+      12.39,
+      2.7
+     ],
+     [
+      12.39,
+      2.05
+     ],
+     [
+      12.715,
+      0.92
+     ],
+     [
+      12.715,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k0_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     13.61,
+     2.7
+    ],
+    "pad_u": [
+     13.045,
+     0.12,
+     13.485,
+     0.62
+    ],
+    "trace_u": [
+     [
+      13.61,
+      2.7
+     ],
+     [
+      13.61,
+      2.05
+     ],
+     [
+      13.265,
+      0.92
+     ],
+     [
+      13.265,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k2_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     13.71,
+     3.5
+    ],
+    "pad_u": [
+     13.595,
+     0.12,
+     14.035,
+     0.62
+    ],
+    "trace_u": [
+     [
+      13.71,
+      3.5
+     ],
+     [
+      13.71,
+      2.05
+     ],
+     [
+      13.815,
+      0.92
+     ],
+     [
+      13.815,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k2_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     14.09,
+     3.5
+    ],
+    "pad_u": [
+     14.145,
+     0.12,
+     14.585,
+     0.62
+    ],
+    "trace_u": [
+     [
+      14.09,
+      3.5
+     ],
+     [
+      14.09,
+      2.05
+     ],
+     [
+      14.365,
+      0.92
+     ],
+     [
+      14.365,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k0_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     14.19,
+     2.7
+    ],
+    "pad_u": [
+     14.695,
+     0.12,
+     15.135,
+     0.62
+    ],
+    "trace_u": [
+     [
+      14.19,
+      2.7
+     ],
+     [
+      14.19,
+      2.05
+     ],
+     [
+      14.915,
+      0.92
+     ],
+     [
+      14.915,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k1_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     15.41,
+     3.1
+    ],
+    "pad_u": [
+     15.245,
+     0.12,
+     15.685,
+     0.62
+    ],
+    "trace_u": [
+     [
+      15.41,
+      3.1
+     ],
+     [
+      15.41,
+      2.05
+     ],
+     [
+      15.465,
+      0.92
+     ],
+     [
+      15.465,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k1_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     15.99,
+     3.1
+    ],
+    "pad_u": [
+     15.795,
+     0.12,
+     16.235,
+     0.62
+    ],
+    "trace_u": [
+     [
+      15.99,
+      3.1
+     ],
+     [
+      15.99,
+      2.05
+     ],
+     [
+      16.015,
+      0.92
+     ],
+     [
+      16.015,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k1_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     17.21,
+     3.1
+    ],
+    "pad_u": [
+     16.955,
+     0.12,
+     17.395,
+     0.62
+    ],
+    "trace_u": [
+     [
+      17.21,
+      3.1
+     ],
+     [
+      17.21,
+      2.05
+     ],
+     [
+      17.175,
+      0.92
+     ],
+     [
+      17.175,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k1_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     17.79,
+     3.1
+    ],
+    "pad_u": [
+     17.505,
+     0.12,
+     17.945,
+     0.62
+    ],
+    "trace_u": [
+     [
+      17.79,
+      3.1
+     ],
+     [
+      17.79,
+      2.05
+     ],
+     [
+      17.725,
+      0.92
+     ],
+     [
+      17.725,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k0_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     19.01,
+     2.7
+    ],
+    "pad_u": [
+     18.055,
+     0.12,
+     18.495,
+     0.62
+    ],
+    "trace_u": [
+     [
+      19.01,
+      2.7
+     ],
+     [
+      19.01,
+      2.05
+     ],
+     [
+      18.275,
+      0.92
+     ],
+     [
+      18.275,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k2_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     19.11,
+     3.5
+    ],
+    "pad_u": [
+     18.605,
+     0.12,
+     19.045,
+     0.62
+    ],
+    "trace_u": [
+     [
+      19.11,
+      3.5
+     ],
+     [
+      19.11,
+      2.05
+     ],
+     [
+      18.825,
+      0.92
+     ],
+     [
+      18.825,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k2_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     19.49,
+     3.5
+    ],
+    "pad_u": [
+     19.155,
+     0.12,
+     19.595,
+     0.62
+    ],
+    "trace_u": [
+     [
+      19.49,
+      3.5
+     ],
+     [
+      19.49,
+      2.05
+     ],
+     [
+      19.375,
+      0.92
+     ],
+     [
+      19.375,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k0_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     19.59,
+     2.7
+    ],
+    "pad_u": [
+     19.705,
+     0.12,
+     20.145,
+     0.62
+    ],
+    "trace_u": [
+     [
+      19.59,
+      2.7
+     ],
+     [
+      19.59,
+      2.05
+     ],
+     [
+      19.925,
+      0.92
+     ],
+     [
+      19.925,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k0_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     20.81,
+     2.7
+    ],
+    "pad_u": [
+     20.255,
+     0.12,
+     20.695,
+     0.62
+    ],
+    "trace_u": [
+     [
+      20.81,
+      2.7
+     ],
+     [
+      20.81,
+      2.05
+     ],
+     [
+      20.475,
+      0.92
+     ],
+     [
+      20.475,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k2_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     20.91,
+     3.5
+    ],
+    "pad_u": [
+     20.805,
+     0.12,
+     21.245,
+     0.62
+    ],
+    "trace_u": [
+     [
+      20.91,
+      3.5
+     ],
+     [
+      20.91,
+      2.05
+     ],
+     [
+      21.025,
+      0.92
+     ],
+     [
+      21.025,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k2_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     21.29,
+     3.5
+    ],
+    "pad_u": [
+     21.355,
+     0.12,
+     21.795,
+     0.62
+    ],
+    "trace_u": [
+     [
+      21.29,
+      3.5
+     ],
+     [
+      21.29,
+      2.05
+     ],
+     [
+      21.575,
+      0.92
+     ],
+     [
+      21.575,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k0_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     21.39,
+     2.7
+    ],
+    "pad_u": [
+     21.905,
+     0.12,
+     22.345,
+     0.62
+    ],
+    "trace_u": [
+     [
+      21.39,
+      2.7
+     ],
+     [
+      21.39,
+      2.05
+     ],
+     [
+      22.125,
+      0.92
+     ],
+     [
+      22.125,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k1_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     22.61,
+     3.1
+    ],
+    "pad_u": [
+     22.455,
+     0.12,
+     22.895,
+     0.62
+    ],
+    "trace_u": [
+     [
+      22.61,
+      3.1
+     ],
+     [
+      22.61,
+      2.05
+     ],
+     [
+      22.675,
+      0.92
+     ],
+     [
+      22.675,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k1_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     23.19,
+     3.1
+    ],
+    "pad_u": [
+     23.005,
+     0.12,
+     23.445,
+     0.62
+    ],
+    "trace_u": [
+     [
+      23.19,
+      3.1
+     ],
+     [
+      23.19,
+      2.05
+     ],
+     [
+      23.225,
+      0.92
+     ],
+     [
+      23.225,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k1_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     24.41,
+     3.1
+    ],
+    "pad_u": [
+     24.155,
+     0.12,
+     24.595,
+     0.62
+    ],
+    "trace_u": [
+     [
+      24.41,
+      3.1
+     ],
+     [
+      24.41,
+      2.05
+     ],
+     [
+      24.375,
+      0.92
+     ],
+     [
+      24.375,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k1_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     24.99,
+     3.1
+    ],
+    "pad_u": [
+     24.705,
+     0.12,
+     25.145,
+     0.62
+    ],
+    "trace_u": [
+     [
+      24.99,
+      3.1
+     ],
+     [
+      24.99,
+      2.05
+     ],
+     [
+      24.925,
+      0.92
+     ],
+     [
+      24.925,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k0_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     26.21,
+     2.7
+    ],
+    "pad_u": [
+     25.255,
+     0.12,
+     25.695,
+     0.62
+    ],
+    "trace_u": [
+     [
+      26.21,
+      2.7
+     ],
+     [
+      26.21,
+      2.05
+     ],
+     [
+      25.475,
+      0.92
+     ],
+     [
+      25.475,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k2_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     26.31,
+     3.5
+    ],
+    "pad_u": [
+     25.805,
+     0.12,
+     26.245,
+     0.62
+    ],
+    "trace_u": [
+     [
+      26.31,
+      3.5
+     ],
+     [
+      26.31,
+      2.05
+     ],
+     [
+      26.025,
+      0.92
+     ],
+     [
+      26.025,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k2_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     26.69,
+     3.5
+    ],
+    "pad_u": [
+     26.355,
+     0.12,
+     26.795,
+     0.62
+    ],
+    "trace_u": [
+     [
+      26.69,
+      3.5
+     ],
+     [
+      26.69,
+      2.05
+     ],
+     [
+      26.575,
+      0.92
+     ],
+     [
+      26.575,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k0_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     26.79,
+     2.7
+    ],
+    "pad_u": [
+     26.905,
+     0.12,
+     27.345,
+     0.62
+    ],
+    "trace_u": [
+     [
+      26.79,
+      2.7
+     ],
+     [
+      26.79,
+      2.05
+     ],
+     [
+      27.125,
+      0.92
+     ],
+     [
+      27.125,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k0_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     28.01,
+     2.7
+    ],
+    "pad_u": [
+     27.455,
+     0.12,
+     27.895,
+     0.62
+    ],
+    "trace_u": [
+     [
+      28.01,
+      2.7
+     ],
+     [
+      28.01,
+      2.05
+     ],
+     [
+      27.675,
+      0.92
+     ],
+     [
+      27.675,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k2_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     28.11,
+     3.5
+    ],
+    "pad_u": [
+     28.005,
+     0.12,
+     28.445,
+     0.62
+    ],
+    "trace_u": [
+     [
+      28.11,
+      3.5
+     ],
+     [
+      28.11,
+      2.05
+     ],
+     [
+      28.225,
+      0.92
+     ],
+     [
+      28.225,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k2_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     28.49,
+     3.5
+    ],
+    "pad_u": [
+     28.555,
+     0.12,
+     28.995,
+     0.62
+    ],
+    "trace_u": [
+     [
+      28.49,
+      3.5
+     ],
+     [
+      28.49,
+      2.05
+     ],
+     [
+      28.775,
+      0.92
+     ],
+     [
+      28.775,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k0_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     28.59,
+     2.7
+    ],
+    "pad_u": [
+     29.105,
+     0.12,
+     29.545,
+     0.62
+    ],
+    "trace_u": [
+     [
+      28.59,
+      2.7
+     ],
+     [
+      28.59,
+      2.05
+     ],
+     [
+      29.325,
+      0.92
+     ],
+     [
+      29.325,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k1_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     29.81,
+     3.1
+    ],
+    "pad_u": [
+     29.655,
+     0.12,
+     30.095,
+     0.62
+    ],
+    "trace_u": [
+     [
+      29.81,
+      3.1
+     ],
+     [
+      29.81,
+      2.05
+     ],
+     [
+      29.875,
+      0.92
+     ],
+     [
+      29.875,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k1_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     30.39,
+     3.1
+    ],
+    "pad_u": [
+     30.205,
+     0.12,
+     30.645,
+     0.62
+    ],
+    "trace_u": [
+     [
+      30.39,
+      3.1
+     ],
+     [
+      30.39,
+      2.05
+     ],
+     [
+      30.425,
+      0.92
+     ],
+     [
+      30.425,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k1_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     31.61,
+     3.1
+    ],
+    "pad_u": [
+     31.355,
+     0.12,
+     31.795,
+     0.62
+    ],
+    "trace_u": [
+     [
+      31.61,
+      3.1
+     ],
+     [
+      31.61,
+      2.05
+     ],
+     [
+      31.575,
+      0.92
+     ],
+     [
+      31.575,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k1_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     32.19,
+     3.1
+    ],
+    "pad_u": [
+     31.905,
+     0.12,
+     32.345,
+     0.62
+    ],
+    "trace_u": [
+     [
+      32.19,
+      3.1
+     ],
+     [
+      32.19,
+      2.05
+     ],
+     [
+      32.125,
+      0.92
+     ],
+     [
+      32.125,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k0_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     33.41,
+     2.7
+    ],
+    "pad_u": [
+     32.455,
+     0.12,
+     32.895,
+     0.62
+    ],
+    "trace_u": [
+     [
+      33.41,
+      2.7
+     ],
+     [
+      33.41,
+      2.05
+     ],
+     [
+      32.675,
+      0.92
+     ],
+     [
+      32.675,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k2_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     33.51,
+     3.5
+    ],
+    "pad_u": [
+     33.005,
+     0.12,
+     33.445,
+     0.62
+    ],
+    "trace_u": [
+     [
+      33.51,
+      3.5
+     ],
+     [
+      33.51,
+      2.05
+     ],
+     [
+      33.225,
+      0.92
+     ],
+     [
+      33.225,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k2_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     33.89,
+     3.5
+    ],
+    "pad_u": [
+     33.555,
+     0.12,
+     33.995,
+     0.62
+    ],
+    "trace_u": [
+     [
+      33.89,
+      3.5
+     ],
+     [
+      33.89,
+      2.05
+     ],
+     [
+      33.775,
+      0.92
+     ],
+     [
+      33.775,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k0_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     33.99,
+     2.7
+    ],
+    "pad_u": [
+     34.105,
+     0.12,
+     34.545,
+     0.62
+    ],
+    "trace_u": [
+     [
+      33.99,
+      2.7
+     ],
+     [
+      33.99,
+      2.05
+     ],
+     [
+      34.325,
+      0.92
+     ],
+     [
+      34.325,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k0_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     35.21,
+     2.7
+    ],
+    "pad_u": [
+     34.655,
+     0.12,
+     35.095,
+     0.62
+    ],
+    "trace_u": [
+     [
+      35.21,
+      2.7
+     ],
+     [
+      35.21,
+      2.05
+     ],
+     [
+      34.875,
+      0.92
+     ],
+     [
+      34.875,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k2_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     35.31,
+     3.5
+    ],
+    "pad_u": [
+     35.205,
+     0.12,
+     35.645,
+     0.62
+    ],
+    "trace_u": [
+     [
+      35.31,
+      3.5
+     ],
+     [
+      35.31,
+      2.05
+     ],
+     [
+      35.425,
+      0.92
+     ],
+     [
+      35.425,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k2_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     35.69,
+     3.5
+    ],
+    "pad_u": [
+     35.755,
+     0.12,
+     36.195,
+     0.62
+    ],
+    "trace_u": [
+     [
+      35.69,
+      3.5
+     ],
+     [
+      35.69,
+      2.05
+     ],
+     [
+      35.975,
+      0.92
+     ],
+     [
+      35.975,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k0_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     35.79,
+     2.7
+    ],
+    "pad_u": [
+     36.305,
+     0.12,
+     36.745,
+     0.62
+    ],
+    "trace_u": [
+     [
+      35.79,
+      2.7
+     ],
+     [
+      35.79,
+      2.05
+     ],
+     [
+      36.525,
+      0.92
+     ],
+     [
+      36.525,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k1_ps_int.e1",
+    "edge": "bot",
+    "terminal_u": [
+     37.01,
+     3.1
+    ],
+    "pad_u": [
+     36.855,
+     0.12,
+     37.295,
+     0.62
+    ],
+    "trace_u": [
+     [
+      37.01,
+      3.1
+     ],
+     [
+      37.01,
+      2.05
+     ],
+     [
+      37.075,
+      0.92
+     ],
+     [
+      37.075,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k1_ps_int.e2",
+    "edge": "bot",
+    "terminal_u": [
+     37.59,
+     3.1
+    ],
+    "pad_u": [
+     37.405,
+     0.12,
+     37.845,
+     0.62
+    ],
+    "trace_u": [
+     [
+      37.59,
+      3.1
+     ],
+     [
+      37.59,
+      2.05
+     ],
+     [
+      37.625,
+      0.92
+     ],
+     [
+      37.625,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k1_ps_ext.e1",
+    "edge": "bot",
+    "terminal_u": [
+     38.81,
+     3.1
+    ],
+    "pad_u": [
+     38.255,
+     0.12,
+     38.695,
+     0.62
+    ],
+    "trace_u": [
+     [
+      38.81,
+      3.1
+     ],
+     [
+      38.81,
+      2.05
+     ],
+     [
+      38.475,
+      0.92
+     ],
+     [
+      38.475,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k1_ps_ext.e2",
+    "edge": "bot",
+    "terminal_u": [
+     39.39,
+     3.1
+    ],
+    "pad_u": [
+     38.805,
+     0.12,
+     39.245,
+     0.62
+    ],
+    "trace_u": [
+     [
+      39.39,
+      3.1
+     ],
+     [
+      39.39,
+      2.05
+     ],
+     [
+      39.025,
+      0.92
+     ],
+     [
+      39.025,
+      0.55
+     ]
+    ]
+   },
+   {
+    "net": "ring_2.e1",
+    "edge": "top",
+    "terminal_u": [
+     4.7452,
+     4.4965
+    ],
+    "pad_u": [
+     3.4499,
+     6.78,
+     3.8487,
+     7.28
+    ],
+    "trace_u": [
+     [
+      4.7452,
+      4.4965
+     ],
+     [
+      4.7452,
+      5.35
+     ],
+     [
+      3.6493,
+      6.48
+     ],
+     [
+      3.6493,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "ring_2.e2",
+    "edge": "top",
+    "terminal_u": [
+     5.1548,
+     4.4965
+    ],
+    "pad_u": [
+     3.9485,
+     6.78,
+     4.3474,
+     7.28
+    ],
+    "trace_u": [
+     [
+      5.1548,
+      4.4965
+     ],
+     [
+      5.1548,
+      5.35
+     ],
+     [
+      4.1479,
+      6.48
+     ],
+     [
+      4.1479,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "ring_3.e1",
+    "edge": "top",
+    "terminal_u": [
+     5.2452,
+     5.2965
+    ],
+    "pad_u": [
+     4.4471,
+     6.78,
+     4.846,
+     7.28
+    ],
+    "trace_u": [
+     [
+      5.2452,
+      5.2965
+     ],
+     [
+      5.2452,
+      5.35
+     ],
+     [
+      4.6465,
+      6.48
+     ],
+     [
+      4.6465,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "ring_3.e2",
+    "edge": "top",
+    "terminal_u": [
+     5.6548,
+     5.2965
+    ],
+    "pad_u": [
+     4.9457,
+     6.78,
+     5.3446,
+     7.28
+    ],
+    "trace_u": [
+     [
+      5.6548,
+      5.2965
+     ],
+     [
+      5.6548,
+      5.35
+     ],
+     [
+      5.1451,
+      6.48
+     ],
+     [
+      5.1451,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "amzi_3.e1",
+    "edge": "top",
+    "terminal_u": [
+     8.66,
+     4.7
+    ],
+    "pad_u": [
+     5.4443,
+     6.78,
+     5.8432,
+     7.28
+    ],
+    "trace_u": [
+     [
+      8.66,
+      4.7
+     ],
+     [
+      8.66,
+      5.35
+     ],
+     [
+      5.6437,
+      6.48
+     ],
+     [
+      5.6437,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "amzi_2.e1",
+    "edge": "top",
+    "terminal_u": [
+     8.76,
+     3.9
+    ],
+    "pad_u": [
+     5.9429,
+     6.78,
+     6.3418,
+     7.28
+    ],
+    "trace_u": [
+     [
+      8.76,
+      3.9
+     ],
+     [
+      8.76,
+      5.35
+     ],
+     [
+      6.1424,
+      6.48
+     ],
+     [
+      6.1424,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "amzi_2.e2",
+    "edge": "top",
+    "terminal_u": [
+     9.24,
+     3.9
+    ],
+    "pad_u": [
+     6.4415,
+     6.78,
+     6.8404,
+     7.28
+    ],
+    "trace_u": [
+     [
+      9.24,
+      3.9
+     ],
+     [
+      9.24,
+      5.35
+     ],
+     [
+      6.641,
+      6.48
+     ],
+     [
+      6.641,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "amzi_3.e2",
+    "edge": "top",
+    "terminal_u": [
+     9.34,
+     4.7
+    ],
+    "pad_u": [
+     6.9401,
+     6.78,
+     7.339,
+     7.28
+    ],
+    "trace_u": [
+     [
+      9.34,
+      4.7
+     ],
+     [
+      9.34,
+      5.35
+     ],
+     [
+      7.1396,
+      6.48
+     ],
+     [
+      7.1396,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k6_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     11.81,
+     5.1
+    ],
+    "pad_u": [
+     7.4387,
+     6.78,
+     7.8376,
+     7.28
+    ],
+    "trace_u": [
+     [
+      11.81,
+      5.1
+     ],
+     [
+      11.81,
+      5.35
+     ],
+     [
+      7.6382,
+      6.48
+     ],
+     [
+      7.6382,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k4_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     11.91,
+     4.3
+    ],
+    "pad_u": [
+     7.9374,
+     6.78,
+     8.3362,
+     7.28
+    ],
+    "trace_u": [
+     [
+      11.91,
+      4.3
+     ],
+     [
+      11.91,
+      5.35
+     ],
+     [
+      8.1368,
+      6.48
+     ],
+     [
+      8.1368,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k4_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     12.29,
+     4.3
+    ],
+    "pad_u": [
+     8.436,
+     6.78,
+     8.8349,
+     7.28
+    ],
+    "trace_u": [
+     [
+      12.29,
+      4.3
+     ],
+     [
+      12.29,
+      5.35
+     ],
+     [
+      8.6354,
+      6.48
+     ],
+     [
+      8.6354,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k6_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     12.39,
+     5.1
+    ],
+    "pad_u": [
+     8.9346,
+     6.78,
+     9.3335,
+     7.28
+    ],
+    "trace_u": [
+     [
+      12.39,
+      5.1
+     ],
+     [
+      12.39,
+      5.35
+     ],
+     [
+      9.134,
+      6.48
+     ],
+     [
+      9.134,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k6_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     13.61,
+     5.1
+    ],
+    "pad_u": [
+     9.4332,
+     6.78,
+     9.8321,
+     7.28
+    ],
+    "trace_u": [
+     [
+      13.61,
+      5.1
+     ],
+     [
+      13.61,
+      5.35
+     ],
+     [
+      9.6326,
+      6.48
+     ],
+     [
+      9.6326,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k4_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     13.71,
+     4.3
+    ],
+    "pad_u": [
+     9.9318,
+     6.78,
+     10.3307,
+     7.28
+    ],
+    "trace_u": [
+     [
+      13.71,
+      4.3
+     ],
+     [
+      13.71,
+      5.35
+     ],
+     [
+      10.1312,
+      6.48
+     ],
+     [
+      10.1312,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k4_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     14.09,
+     4.3
+    ],
+    "pad_u": [
+     10.4304,
+     6.78,
+     10.8293,
+     7.28
+    ],
+    "trace_u": [
+     [
+      14.09,
+      4.3
+     ],
+     [
+      14.09,
+      5.35
+     ],
+     [
+      10.6299,
+      6.48
+     ],
+     [
+      10.6299,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c0_k6_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     14.19,
+     5.1
+    ],
+    "pad_u": [
+     10.929,
+     6.78,
+     11.3279,
+     7.28
+    ],
+    "trace_u": [
+     [
+      14.19,
+      5.1
+     ],
+     [
+      14.19,
+      5.35
+     ],
+     [
+      11.1285,
+      6.48
+     ],
+     [
+      11.1285,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k5_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     15.41,
+     4.7
+    ],
+    "pad_u": [
+     11.4276,
+     6.78,
+     11.8265,
+     7.28
+    ],
+    "trace_u": [
+     [
+      15.41,
+      4.7
+     ],
+     [
+      15.41,
+      5.35
+     ],
+     [
+      11.6271,
+      6.48
+     ],
+     [
+      11.6271,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k3_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     15.51,
+     3.9
+    ],
+    "pad_u": [
+     11.9262,
+     6.78,
+     12.3251,
+     7.28
+    ],
+    "trace_u": [
+     [
+      15.51,
+      3.9
+     ],
+     [
+      15.51,
+      5.35
+     ],
+     [
+      12.1257,
+      6.48
+     ],
+     [
+      12.1257,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k3_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     15.89,
+     3.9
+    ],
+    "pad_u": [
+     12.4249,
+     6.78,
+     12.8237,
+     7.28
+    ],
+    "trace_u": [
+     [
+      15.89,
+      3.9
+     ],
+     [
+      15.89,
+      5.35
+     ],
+     [
+      12.6243,
+      6.48
+     ],
+     [
+      12.6243,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k5_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     15.99,
+     4.7
+    ],
+    "pad_u": [
+     12.9235,
+     6.78,
+     13.3224,
+     7.28
+    ],
+    "trace_u": [
+     [
+      15.99,
+      4.7
+     ],
+     [
+      15.99,
+      5.35
+     ],
+     [
+      13.1229,
+      6.48
+     ],
+     [
+      13.1229,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k5_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     17.21,
+     4.7
+    ],
+    "pad_u": [
+     13.4221,
+     6.78,
+     13.821,
+     7.28
+    ],
+    "trace_u": [
+     [
+      17.21,
+      4.7
+     ],
+     [
+      17.21,
+      5.35
+     ],
+     [
+      13.6215,
+      6.48
+     ],
+     [
+      13.6215,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k3_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     17.31,
+     3.9
+    ],
+    "pad_u": [
+     13.9207,
+     6.78,
+     14.3196,
+     7.28
+    ],
+    "trace_u": [
+     [
+      17.31,
+      3.9
+     ],
+     [
+      17.31,
+      5.35
+     ],
+     [
+      14.1201,
+      6.48
+     ],
+     [
+      14.1201,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k3_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     17.69,
+     3.9
+    ],
+    "pad_u": [
+     14.4193,
+     6.78,
+     14.8182,
+     7.28
+    ],
+    "trace_u": [
+     [
+      17.69,
+      3.9
+     ],
+     [
+      17.69,
+      5.35
+     ],
+     [
+      14.6187,
+      6.48
+     ],
+     [
+      14.6187,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c1_k5_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     17.79,
+     4.7
+    ],
+    "pad_u": [
+     14.9179,
+     6.78,
+     15.3168,
+     7.28
+    ],
+    "trace_u": [
+     [
+      17.79,
+      4.7
+     ],
+     [
+      17.79,
+      5.35
+     ],
+     [
+      15.1174,
+      6.48
+     ],
+     [
+      15.1174,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k6_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     19.01,
+     5.1
+    ],
+    "pad_u": [
+     15.4165,
+     6.78,
+     15.8154,
+     7.28
+    ],
+    "trace_u": [
+     [
+      19.01,
+      5.1
+     ],
+     [
+      19.01,
+      5.35
+     ],
+     [
+      15.616,
+      6.48
+     ],
+     [
+      15.616,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k4_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     19.11,
+     4.3
+    ],
+    "pad_u": [
+     15.9151,
+     6.78,
+     16.314,
+     7.28
+    ],
+    "trace_u": [
+     [
+      19.11,
+      4.3
+     ],
+     [
+      19.11,
+      5.35
+     ],
+     [
+      16.1146,
+      6.48
+     ],
+     [
+      16.1146,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k4_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     19.49,
+     4.3
+    ],
+    "pad_u": [
+     16.4137,
+     6.78,
+     16.8126,
+     7.28
+    ],
+    "trace_u": [
+     [
+      19.49,
+      4.3
+     ],
+     [
+      19.49,
+      5.35
+     ],
+     [
+      16.6132,
+      6.48
+     ],
+     [
+      16.6132,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k6_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     19.59,
+     5.1
+    ],
+    "pad_u": [
+     16.9124,
+     6.78,
+     17.3112,
+     7.28
+    ],
+    "trace_u": [
+     [
+      19.59,
+      5.1
+     ],
+     [
+      19.59,
+      5.35
+     ],
+     [
+      17.1118,
+      6.48
+     ],
+     [
+      17.1118,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k6_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     20.81,
+     5.1
+    ],
+    "pad_u": [
+     17.411,
+     6.78,
+     17.8099,
+     7.28
+    ],
+    "trace_u": [
+     [
+      20.81,
+      5.1
+     ],
+     [
+      20.81,
+      5.35
+     ],
+     [
+      17.6104,
+      6.48
+     ],
+     [
+      17.6104,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k4_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     20.91,
+     4.3
+    ],
+    "pad_u": [
+     17.9096,
+     6.78,
+     18.3085,
+     7.28
+    ],
+    "trace_u": [
+     [
+      20.91,
+      4.3
+     ],
+     [
+      20.91,
+      5.35
+     ],
+     [
+      18.109,
+      6.48
+     ],
+     [
+      18.109,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k4_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     21.29,
+     4.3
+    ],
+    "pad_u": [
+     18.4082,
+     6.78,
+     18.8071,
+     7.28
+    ],
+    "trace_u": [
+     [
+      21.29,
+      4.3
+     ],
+     [
+      21.29,
+      5.35
+     ],
+     [
+      18.6076,
+      6.48
+     ],
+     [
+      18.6076,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c2_k6_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     21.39,
+     5.1
+    ],
+    "pad_u": [
+     18.9068,
+     6.78,
+     19.3057,
+     7.28
+    ],
+    "trace_u": [
+     [
+      21.39,
+      5.1
+     ],
+     [
+      21.39,
+      5.35
+     ],
+     [
+      19.1062,
+      6.48
+     ],
+     [
+      19.1062,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k5_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     22.61,
+     4.7
+    ],
+    "pad_u": [
+     19.4054,
+     6.78,
+     19.8043,
+     7.28
+    ],
+    "trace_u": [
+     [
+      22.61,
+      4.7
+     ],
+     [
+      22.61,
+      5.35
+     ],
+     [
+      19.6049,
+      6.48
+     ],
+     [
+      19.6049,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k3_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     22.71,
+     3.9
+    ],
+    "pad_u": [
+     19.904,
+     6.78,
+     20.3029,
+     7.28
+    ],
+    "trace_u": [
+     [
+      22.71,
+      3.9
+     ],
+     [
+      22.71,
+      5.35
+     ],
+     [
+      20.1035,
+      6.48
+     ],
+     [
+      20.1035,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k3_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     23.09,
+     3.9
+    ],
+    "pad_u": [
+     20.4026,
+     6.78,
+     20.8015,
+     7.28
+    ],
+    "trace_u": [
+     [
+      23.09,
+      3.9
+     ],
+     [
+      23.09,
+      5.35
+     ],
+     [
+      20.6021,
+      6.48
+     ],
+     [
+      20.6021,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k5_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     23.19,
+     4.7
+    ],
+    "pad_u": [
+     20.9012,
+     6.78,
+     21.3001,
+     7.28
+    ],
+    "trace_u": [
+     [
+      23.19,
+      4.7
+     ],
+     [
+      23.19,
+      5.35
+     ],
+     [
+      21.1007,
+      6.48
+     ],
+     [
+      21.1007,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k5_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     24.41,
+     4.7
+    ],
+    "pad_u": [
+     21.3999,
+     6.78,
+     21.7987,
+     7.28
+    ],
+    "trace_u": [
+     [
+      24.41,
+      4.7
+     ],
+     [
+      24.41,
+      5.35
+     ],
+     [
+      21.5993,
+      6.48
+     ],
+     [
+      21.5993,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k3_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     24.51,
+     3.9
+    ],
+    "pad_u": [
+     21.8985,
+     6.78,
+     22.2974,
+     7.28
+    ],
+    "trace_u": [
+     [
+      24.51,
+      3.9
+     ],
+     [
+      24.51,
+      5.35
+     ],
+     [
+      22.0979,
+      6.48
+     ],
+     [
+      22.0979,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k3_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     24.89,
+     3.9
+    ],
+    "pad_u": [
+     22.3971,
+     6.78,
+     22.796,
+     7.28
+    ],
+    "trace_u": [
+     [
+      24.89,
+      3.9
+     ],
+     [
+      24.89,
+      5.35
+     ],
+     [
+      22.5965,
+      6.48
+     ],
+     [
+      22.5965,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c3_k5_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     24.99,
+     4.7
+    ],
+    "pad_u": [
+     22.8957,
+     6.78,
+     23.2946,
+     7.28
+    ],
+    "trace_u": [
+     [
+      24.99,
+      4.7
+     ],
+     [
+      24.99,
+      5.35
+     ],
+     [
+      23.0951,
+      6.48
+     ],
+     [
+      23.0951,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k6_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     26.21,
+     5.1
+    ],
+    "pad_u": [
+     23.3943,
+     6.78,
+     23.7932,
+     7.28
+    ],
+    "trace_u": [
+     [
+      26.21,
+      5.1
+     ],
+     [
+      26.21,
+      5.35
+     ],
+     [
+      23.5937,
+      6.48
+     ],
+     [
+      23.5937,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k4_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     26.31,
+     4.3
+    ],
+    "pad_u": [
+     23.8929,
+     6.78,
+     24.2918,
+     7.28
+    ],
+    "trace_u": [
+     [
+      26.31,
+      4.3
+     ],
+     [
+      26.31,
+      5.35
+     ],
+     [
+      24.0924,
+      6.48
+     ],
+     [
+      24.0924,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k4_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     26.69,
+     4.3
+    ],
+    "pad_u": [
+     24.3915,
+     6.78,
+     24.7904,
+     7.28
+    ],
+    "trace_u": [
+     [
+      26.69,
+      4.3
+     ],
+     [
+      26.69,
+      5.35
+     ],
+     [
+      24.591,
+      6.48
+     ],
+     [
+      24.591,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k6_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     26.79,
+     5.1
+    ],
+    "pad_u": [
+     24.8901,
+     6.78,
+     25.289,
+     7.28
+    ],
+    "trace_u": [
+     [
+      26.79,
+      5.1
+     ],
+     [
+      26.79,
+      5.35
+     ],
+     [
+      25.0896,
+      6.48
+     ],
+     [
+      25.0896,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k6_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     28.01,
+     5.1
+    ],
+    "pad_u": [
+     25.3887,
+     6.78,
+     25.7876,
+     7.28
+    ],
+    "trace_u": [
+     [
+      28.01,
+      5.1
+     ],
+     [
+      28.01,
+      5.35
+     ],
+     [
+      25.5882,
+      6.48
+     ],
+     [
+      25.5882,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k4_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     28.11,
+     4.3
+    ],
+    "pad_u": [
+     25.8874,
+     6.78,
+     26.2862,
+     7.28
+    ],
+    "trace_u": [
+     [
+      28.11,
+      4.3
+     ],
+     [
+      28.11,
+      5.35
+     ],
+     [
+      26.0868,
+      6.48
+     ],
+     [
+      26.0868,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k4_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     28.49,
+     4.3
+    ],
+    "pad_u": [
+     26.386,
+     6.78,
+     26.7849,
+     7.28
+    ],
+    "trace_u": [
+     [
+      28.49,
+      4.3
+     ],
+     [
+      28.49,
+      5.35
+     ],
+     [
+      26.5854,
+      6.48
+     ],
+     [
+      26.5854,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c4_k6_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     28.59,
+     5.1
+    ],
+    "pad_u": [
+     26.8846,
+     6.78,
+     27.2835,
+     7.28
+    ],
+    "trace_u": [
+     [
+      28.59,
+      5.1
+     ],
+     [
+      28.59,
+      5.35
+     ],
+     [
+      27.084,
+      6.48
+     ],
+     [
+      27.084,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k5_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     29.81,
+     4.7
+    ],
+    "pad_u": [
+     27.3832,
+     6.78,
+     27.7821,
+     7.28
+    ],
+    "trace_u": [
+     [
+      29.81,
+      4.7
+     ],
+     [
+      29.81,
+      5.35
+     ],
+     [
+      27.5826,
+      6.48
+     ],
+     [
+      27.5826,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k3_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     29.91,
+     3.9
+    ],
+    "pad_u": [
+     27.8818,
+     6.78,
+     28.2807,
+     7.28
+    ],
+    "trace_u": [
+     [
+      29.91,
+      3.9
+     ],
+     [
+      29.91,
+      5.35
+     ],
+     [
+      28.0812,
+      6.48
+     ],
+     [
+      28.0812,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k3_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     30.29,
+     3.9
+    ],
+    "pad_u": [
+     28.3804,
+     6.78,
+     28.7793,
+     7.28
+    ],
+    "trace_u": [
+     [
+      30.29,
+      3.9
+     ],
+     [
+      30.29,
+      5.35
+     ],
+     [
+      28.5799,
+      6.48
+     ],
+     [
+      28.5799,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k5_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     30.39,
+     4.7
+    ],
+    "pad_u": [
+     28.879,
+     6.78,
+     29.2779,
+     7.28
+    ],
+    "trace_u": [
+     [
+      30.39,
+      4.7
+     ],
+     [
+      30.39,
+      5.35
+     ],
+     [
+      29.0785,
+      6.48
+     ],
+     [
+      29.0785,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k5_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     31.61,
+     4.7
+    ],
+    "pad_u": [
+     29.3776,
+     6.78,
+     29.7765,
+     7.28
+    ],
+    "trace_u": [
+     [
+      31.61,
+      4.7
+     ],
+     [
+      31.61,
+      5.35
+     ],
+     [
+      29.5771,
+      6.48
+     ],
+     [
+      29.5771,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k3_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     31.71,
+     3.9
+    ],
+    "pad_u": [
+     29.8762,
+     6.78,
+     30.2751,
+     7.28
+    ],
+    "trace_u": [
+     [
+      31.71,
+      3.9
+     ],
+     [
+      31.71,
+      5.35
+     ],
+     [
+      30.0757,
+      6.48
+     ],
+     [
+      30.0757,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k3_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     32.09,
+     3.9
+    ],
+    "pad_u": [
+     30.3749,
+     6.78,
+     30.7737,
+     7.28
+    ],
+    "trace_u": [
+     [
+      32.09,
+      3.9
+     ],
+     [
+      32.09,
+      5.35
+     ],
+     [
+      30.5743,
+      6.48
+     ],
+     [
+      30.5743,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c5_k5_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     32.19,
+     4.7
+    ],
+    "pad_u": [
+     30.8735,
+     6.78,
+     31.2724,
+     7.28
+    ],
+    "trace_u": [
+     [
+      32.19,
+      4.7
+     ],
+     [
+      32.19,
+      5.35
+     ],
+     [
+      31.0729,
+      6.48
+     ],
+     [
+      31.0729,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k6_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     33.41,
+     5.1
+    ],
+    "pad_u": [
+     31.3721,
+     6.78,
+     31.771,
+     7.28
+    ],
+    "trace_u": [
+     [
+      33.41,
+      5.1
+     ],
+     [
+      33.41,
+      5.35
+     ],
+     [
+      31.5715,
+      6.48
+     ],
+     [
+      31.5715,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k4_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     33.51,
+     4.3
+    ],
+    "pad_u": [
+     31.8707,
+     6.78,
+     32.2696,
+     7.28
+    ],
+    "trace_u": [
+     [
+      33.51,
+      4.3
+     ],
+     [
+      33.51,
+      5.35
+     ],
+     [
+      32.0701,
+      6.48
+     ],
+     [
+      32.0701,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k4_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     33.89,
+     4.3
+    ],
+    "pad_u": [
+     32.3693,
+     6.78,
+     32.7682,
+     7.28
+    ],
+    "trace_u": [
+     [
+      33.89,
+      4.3
+     ],
+     [
+      33.89,
+      5.35
+     ],
+     [
+      32.5687,
+      6.48
+     ],
+     [
+      32.5687,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k6_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     33.99,
+     5.1
+    ],
+    "pad_u": [
+     32.8679,
+     6.78,
+     33.2668,
+     7.28
+    ],
+    "trace_u": [
+     [
+      33.99,
+      5.1
+     ],
+     [
+      33.99,
+      5.35
+     ],
+     [
+      33.0674,
+      6.48
+     ],
+     [
+      33.0674,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k6_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     35.21,
+     5.1
+    ],
+    "pad_u": [
+     33.3665,
+     6.78,
+     33.7654,
+     7.28
+    ],
+    "trace_u": [
+     [
+      35.21,
+      5.1
+     ],
+     [
+      35.21,
+      5.35
+     ],
+     [
+      33.566,
+      6.48
+     ],
+     [
+      33.566,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k4_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     35.31,
+     4.3
+    ],
+    "pad_u": [
+     33.8651,
+     6.78,
+     34.264,
+     7.28
+    ],
+    "trace_u": [
+     [
+      35.31,
+      4.3
+     ],
+     [
+      35.31,
+      5.35
+     ],
+     [
+      34.0646,
+      6.48
+     ],
+     [
+      34.0646,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k4_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     35.69,
+     4.3
+    ],
+    "pad_u": [
+     34.3637,
+     6.78,
+     34.7626,
+     7.28
+    ],
+    "trace_u": [
+     [
+      35.69,
+      4.3
+     ],
+     [
+      35.69,
+      5.35
+     ],
+     [
+      34.5632,
+      6.48
+     ],
+     [
+      34.5632,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c6_k6_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     35.79,
+     5.1
+    ],
+    "pad_u": [
+     34.8624,
+     6.78,
+     35.2612,
+     7.28
+    ],
+    "trace_u": [
+     [
+      35.79,
+      5.1
+     ],
+     [
+      35.79,
+      5.35
+     ],
+     [
+      35.0618,
+      6.48
+     ],
+     [
+      35.0618,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k5_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     37.01,
+     4.7
+    ],
+    "pad_u": [
+     35.361,
+     6.78,
+     35.7599,
+     7.28
+    ],
+    "trace_u": [
+     [
+      37.01,
+      4.7
+     ],
+     [
+      37.01,
+      5.35
+     ],
+     [
+      35.5604,
+      6.48
+     ],
+     [
+      35.5604,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k3_ps_int.e1",
+    "edge": "top",
+    "terminal_u": [
+     37.11,
+     3.9
+    ],
+    "pad_u": [
+     35.8596,
+     6.78,
+     36.2585,
+     7.28
+    ],
+    "trace_u": [
+     [
+      37.11,
+      3.9
+     ],
+     [
+      37.11,
+      5.35
+     ],
+     [
+      36.059,
+      6.48
+     ],
+     [
+      36.059,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k3_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     37.49,
+     3.9
+    ],
+    "pad_u": [
+     36.3582,
+     6.78,
+     36.7571,
+     7.28
+    ],
+    "trace_u": [
+     [
+      37.49,
+      3.9
+     ],
+     [
+      37.49,
+      5.35
+     ],
+     [
+      36.5576,
+      6.48
+     ],
+     [
+      36.5576,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k5_ps_int.e2",
+    "edge": "top",
+    "terminal_u": [
+     37.59,
+     4.7
+    ],
+    "pad_u": [
+     36.8568,
+     6.78,
+     37.2557,
+     7.28
+    ],
+    "trace_u": [
+     [
+      37.59,
+      4.7
+     ],
+     [
+      37.59,
+      5.35
+     ],
+     [
+      37.0562,
+      6.48
+     ],
+     [
+      37.0562,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k5_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     38.81,
+     4.7
+    ],
+    "pad_u": [
+     37.3554,
+     6.78,
+     37.7543,
+     7.28
+    ],
+    "trace_u": [
+     [
+      38.81,
+      4.7
+     ],
+     [
+      38.81,
+      5.35
+     ],
+     [
+      37.5549,
+      6.48
+     ],
+     [
+      37.5549,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k3_ps_ext.e1",
+    "edge": "top",
+    "terminal_u": [
+     38.91,
+     3.9
+    ],
+    "pad_u": [
+     37.854,
+     6.78,
+     38.2529,
+     7.28
+    ],
+    "trace_u": [
+     [
+      38.91,
+      3.9
+     ],
+     [
+      38.91,
+      5.35
+     ],
+     [
+      38.0535,
+      6.48
+     ],
+     [
+      38.0535,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k3_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     39.29,
+     3.9
+    ],
+    "pad_u": [
+     38.3526,
+     6.78,
+     38.7515,
+     7.28
+    ],
+    "trace_u": [
+     [
+      39.29,
+      3.9
+     ],
+     [
+      39.29,
+      5.35
+     ],
+     [
+      38.5521,
+      6.48
+     ],
+     [
+      38.5521,
+      6.85
+     ]
+    ]
+   },
+   {
+    "net": "mzi_c7_k5_ps_ext.e2",
+    "edge": "top",
+    "terminal_u": [
+     39.39,
+     4.7
+    ],
+    "pad_u": [
+     38.8512,
+     6.78,
+     39.2501,
+     7.28
+    ],
+    "trace_u": [
+     [
+      39.39,
+      4.7
+     ],
+     [
+      39.39,
+      5.35
+     ],
+     [
+      39.0507,
+      6.48
+     ],
+     [
+      39.0507,
+      6.85
+     ]
+    ]
+   }
+  ],
+  "n_heaters": 64,
+  "n_heater_pads": 128,
+  "n_snspd_pads": 16
+ },
+ "outputs": {
+  "snspd_0": 0,
+  "snspd_1": 1,
+  "snspd_2": 2,
+  "snspd_3": 3,
+  "snspd_4": 4,
+  "snspd_5": 5,
+  "snspd_6": 6,
+  "snspd_7": 7
+ }
+}

@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-private struct ThemePalette {
+struct ThemePalette {
     let appBackground: Color
     let panel: Color
     let subpanel: Color
@@ -118,6 +118,12 @@ private struct GlobalTopBarView: View {
                             .keyboardShortcut("s", modifiers: [.command])
                         Button("Save As") { store.saveAsAction() }
                             .keyboardShortcut("s", modifiers: [.command, .shift])
+                        Button("Import Netlist") { store.importNetlistAction() }
+                            .keyboardShortcut("i", modifiers: [.command, .shift])
+                            .help("Import a qpp-netlist as photonic components")
+                        Button("Export Netlist") { store.exportNetlistAction() }
+                            .disabled(!store.canExportNetlist)
+                            .help("Write edited component parameters back into the source netlist")
                     }
                 }
 
@@ -269,6 +275,7 @@ private struct RuntimePhaseIndicatorView: View {
 private struct LeftRailView: View {
     @EnvironmentObject private var store: StudioStore
     @State private var hoveredKind: GateKind?
+    @State private var hoveredComponentText: String?
     private var palette: ThemePalette { .resolve(store.theme) }
     private var iconCoverageText: String {
         let total = GateKind.allCases.count
@@ -414,12 +421,17 @@ private struct LeftRailView: View {
                                     )
                             )
                         }
+
+                        PhotonicPaletteSection { text in
+                            hoveredComponentText = text
+                        }
+                        .environmentObject(store)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 4)
                 }
 
-                Text(hoveredKind?.hoverDisplayName ?? "Hover icons for descriptions")
+                Text(hoveredComponentText ?? hoveredKind?.hoverDisplayName ?? "Hover icons for descriptions")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading)
@@ -652,6 +664,17 @@ private struct CenterWorkspaceView: View {
                             .padding(.trailing, canvasPadding)
                             .padding(.bottom, canvasPadding)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                            PhotonicComponentBlocksOverlay(
+                                laneLabelWidth: laneLabelWidth,
+                                slotWidth: slotWidth,
+                                slotHeight: slotHeight,
+                                rowSpacing: rowSpacing,
+                                columnSpacing: columnSpacing,
+                                leadingInset: canvasPadding,
+                                topInset: laneTopInset
+                            )
+                            .environmentObject(store)
                         }
                         .frame(width: canvasSize.width, height: canvasSize.height, alignment: .topLeading)
                         .scaleEffect(zoom, anchor: .topLeading)
@@ -694,6 +717,7 @@ private struct CenterWorkspaceView: View {
                     modeCount: store.modeCount,
                     slotCount: store.slotCount,
                     nodes: store.nodes,
+                    components: store.photonic.components,
                     theme: store.theme
                 )
                 .frame(height: 70)
@@ -900,6 +924,19 @@ private struct MouseWheelMonitor: NSViewRepresentable {
     }
 }
 
+/// Makes an occupied canvas cell draggable so its gate can be moved to another cell.
+private struct MoveDragModifier: ViewModifier {
+    let payload: String?
+
+    func body(content: Content) -> some View {
+        if let payload {
+            content.draggable(payload)
+        } else {
+            content
+        }
+    }
+}
+
 private struct CircuitSlotCellView: View {
     @EnvironmentObject private var store: StudioStore
     let mode: Int
@@ -986,6 +1023,7 @@ private struct CircuitSlotCellView: View {
         .onTapGesture {
             store.selectNode(node)
         }
+        .modifier(MoveDragModifier(payload: node.map { StudioStore.moveDragPrefix + $0.id.uuidString }))
         .dropDestination(for: String.self) { items, _ in
             guard let first = items.first else { return false }
             store.handleDrop(kindRawValue: first, mode: mode, slot: slot)
@@ -1419,6 +1457,7 @@ private struct MinimapView: View {
     let modeCount: Int
     let slotCount: Int
     let nodes: [CircuitNode]
+    var components: [PhotonicComponent] = []
     let theme: AppTheme
     private var palette: ThemePalette { .resolve(theme) }
 
@@ -1464,6 +1503,22 @@ private struct MinimapView: View {
                     context.fill(
                         Path(roundedRect: rect, cornerRadius: 2),
                         with: .color(Color.accentColor.opacity(0.75))
+                    )
+                }
+
+                for component in components {
+                    guard component.mode >= 0, component.mode < safeModes,
+                          component.slot >= 0, component.slot < safeSlots else { continue }
+                    let lanes = min(component.span, safeModes - component.mode)
+                    let rect = CGRect(
+                        x: CGFloat(component.slot) * cellWidth + 1,
+                        y: CGFloat(component.mode) * cellHeight + 1,
+                        width: max(2, cellWidth - 2),
+                        height: max(2, CGFloat(lanes) * cellHeight - 2)
+                    )
+                    context.fill(
+                        Path(roundedRect: rect, cornerRadius: 2),
+                        with: .color(component.kind.tint.opacity(0.75))
                     )
                 }
             }
@@ -1566,7 +1621,10 @@ private struct SelectionInspectorView: View {
             Text("Selection Panel")
                 .font(.headline)
 
-            if let node = store.selectedNode {
+            if let component = store.selectedComponent {
+                PhotonicComponentInspectorView(component: component)
+                    .environmentObject(store)
+            } else if let node = store.selectedNode {
                 Text("Gate Parameter Form")
                     .font(.subheadline.weight(.semibold))
                 KeyValueRow(title: "Type", value: node.kind.displayName)
@@ -1637,7 +1695,7 @@ private struct SelectionInspectorView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("No selection. Click a node or a mode label.")
+                    Text("No selection. Click a gate, a photonic component, or a mode label.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1726,6 +1784,9 @@ private struct CircuitConfigInspectorView: View {
                 }
             }
 
+            PhotonicProcessInspectorView()
+                .environmentObject(store)
+
             LabeledRuntimeEnginePicker(title: "Runtime Engine", selection: $store.runtimeEngine)
             if let runtimeEngineUnavailableReason = store.runtimeEngineUnavailableReason {
                 Text(runtimeEngineUnavailableReason)
@@ -1762,7 +1823,7 @@ private struct CircuitConfigInspectorView: View {
                 Text("Slot Count")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Stepper(value: $store.slotCount, in: 1...64) {
+                Stepper(value: $store.slotCount, in: 1...StudioStore.maxSlotCount) {
                     Text("\(store.slotCount)")
                 }
             }
@@ -1904,6 +1965,9 @@ private struct QuantumStateInspectorView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Quantum State")
                 .font(.headline)
+
+            PhotonicClickStatisticsView()
+                .environmentObject(store)
 
             if let state {
                 VStack(alignment: .leading, spacing: 4) {
@@ -3944,7 +4008,7 @@ private struct LabeledContentBlock<Content: View>: View {
     }
 }
 
-private struct KeyValueRow: View {
+struct KeyValueRow: View {
     let title: String
     let value: String
 
@@ -4018,7 +4082,7 @@ private struct LabeledRuntimeEnginePicker: View {
     }
 }
 
-private struct NumericParameterEditor: View {
+struct NumericParameterEditor: View {
     let title: String
     @Binding var value: Double
     let suggestedRange: ClosedRange<Double>?
