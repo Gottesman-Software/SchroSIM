@@ -1,5 +1,7 @@
 /* SchroSIM Studio (web): layout, palette and type follow the desktop app (StudioViews.swift ThemePalette). */
 :root, [data-theme="black"] {
+  --chip-bg: #060a13; --chip-die: #0c1322; --chip-edge: #26344f; --chip-wg: #7dd3fc; --chip-glow: rgba(125 211 252 / 0.16);
+  --chip-metal: #e3a83b; --chip-det: #c4b5fd; --chip-text: #94a3b8;
   --app-bg: rgb(18 20 26);          /* 0.07 0.08 0.10 */
   --panel: rgb(26 28 36);           /* 0.10 0.11 0.14 */
   --subpanel: rgb(33 38 48);        /* 0.13 0.15 0.19 */
@@ -22,6 +24,8 @@
   color-scheme: dark;
 }
 [data-theme="white"] {
+  --chip-bg: #e6ebf2; --chip-die: #f8fafc; --chip-edge: #b8c4d6; --chip-wg: #0e7490; --chip-glow: rgba(14 116 144 / 0.14);
+  --chip-metal: #b7791f; --chip-det: #7c3aed; --chip-text: #475569;
   --app-bg: rgb(241 243 246);       /* 0.945 0.952 0.965 */
   --panel: #ffffff;
   --subpanel: rgb(246 248 251);     /* 0.965 0.972 0.985 */
@@ -237,3 +241,45 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 .toast { position: fixed; bottom: 236px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border); padding: 7px 14px; border-radius: 8px; z-index: 30; box-shadow: 0 8px 28px rgba(0 0 0 / 0.35); font-size: 12px; }
 .toast.err { color: var(--red); }
 .embed-note { font-size: 11px; color: var(--secondary); }
+
+/* Icon view tiles */
+.tile-node { position: absolute; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  background: var(--panel); border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0 0 0 / 0.14); cursor: grab; z-index: 1; transition: transform 0.08s ease, border-color 0.12s ease; }
+.tile-node:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--tint) 60%, var(--border)); }
+.tile-node .glyph { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 14%, transparent); }
+.tile-node .glyph.big { width: 44px; height: 44px; border-radius: 12px; }
+.tile-node .name { font: 600 9.5px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--secondary); max-width: calc(100% - 10px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-node.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.tile-node .warn { position: absolute; top: 4px; right: 4px; display: flex; }
+
+/* Chip layout view */
+.chip-viewport { background: var(--chip-bg); }
+.chip-svg { display: block; }
+.chip-wg { fill: none; stroke: var(--chip-wg); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.chip-wg-glow { fill: none; stroke: var(--chip-glow); stroke-width: 8; stroke-linecap: round; }
+.chip-fp { cursor: pointer; }
+.chip-fp:hover rect { stroke-dasharray: none; }
+.chip-label { font: 600 10px ui-monospace, "SF Mono", Menlo, monospace; }
+.chip-small { font: 9.5px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--chip-text); }
+.chip-gate { font: 700 10px ui-monospace, "SF Mono", Menlo, monospace; fill: var(--accent); }
+.chip-title { font: 600 12px -apple-system, "SF Pro Text", system-ui, sans-serif; fill: var(--chip-text); }
+
+/* Hover tooltip for WorkSpace items */
+.ws-tip { position: fixed; transform: translate(-50%, calc(-100% - 8px)); z-index: 40; pointer-events: none; display: flex; flex-direction: column; gap: 2px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 5px 9px; box-shadow: 0 6px 20px rgba(0 0 0 / 0.3);
+  font-size: 11.5px; white-space: nowrap; max-width: 320px; }
+.ws-tip span { font: 10.5px ui-monospace, "SF Mono", Menlo, monospace; color: var(--secondary); overflow: hidden; text-overflow: ellipsis; }
+
+/* Right-click menu */
+.ctx-menu { position: fixed; z-index: 50; min-width: 220px; padding: 5px; border-radius: 9px; background: var(--panel);
+  border: 1px solid var(--border); box-shadow: 0 12px 36px rgba(0 0 0 / 0.38); font-size: 12.5px; }
+.ctx-menu button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 5px 9px; border: 0; background: none; border-radius: 5px; text-align: left; cursor: default; }
+.ctx-menu button:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.ctx-menu button:hover:not(:disabled) kbd { color: rgba(255 255 255 / 0.8); }
+.ctx-menu button:disabled { opacity: 0.4; }
+.ctx-menu kbd { margin-left: auto; font: 11px -apple-system, system-ui, sans-serif; color: var(--secondary); }
+.ctx-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 6px; }
+.ctx-menu .ctx-title { padding: 3px 9px 4px; font-size: 10.5px; font-weight: 600; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; }
