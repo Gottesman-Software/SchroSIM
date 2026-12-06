@@ -369,11 +369,59 @@ describe("CORNERSTONE SiN 300 nm target", () => {
     const imported = importNetlist(qpp8Netlist as Record<string, unknown>);
     const qpp = emptyDoc(imported.modeCount, Math.max(...imported.components.map((c) => c.slot)) + 1);
     qpp.components.push(...imported.components);
+    // QPP-8 is 18.9 mm long in one row: it is folded, and then fits
     const big = layoutOf(qpp, null, CS);
-    const long = big.checks.find((c) => c.name === "Layout long side")!;
+    expect(big.rows).toBe(3);
+    expect(big.checks.filter((c) => !c.ok)).toEqual([]);
+    expect(big.bbox[2] - big.bbox[0]).toBeLessThanOrEqual(15450);
+    expect(big.bbox[3] - big.bbox[1]).toBeLessThanOrEqual(11470);
+    // a circuit too long for any folding still fails, with an upper-limit message
+    const huge = emptyDoc(2, 1);
+    huge.components.push(makeComponent("bragg_filter", 0, 0, { params: { length_um: 20000 } }));
+    const failed = layoutOf(huge, null, CS), long = failed.checks.find((c) => c.name === "Layout long side")!;
+    expect(failed.rows).toBe(1);
     expect(long.ok).toBe(false);
     expect(long.max).toBe(true);
-    expect(big.notes.join(" ")).toMatch(/layout long side is .* above 15.45 mm/);
+    expect(failed.notes.join(" ")).toMatch(/layout long side is .* above 15.45 mm/);
+  });
+
+  it("folds without changing a row, and keeps every lane the same length", () => {
+    const imported = importNetlist(qpp8Netlist as Record<string, unknown>);
+    const qpp = emptyDoc(imported.modeCount, Math.max(...imported.components.map((c) => c.slot)) + 1);
+    qpp.components.push(...imported.components);
+    const folded = layoutOf(qpp, null, CS), flat = layoutOf(qpp, null, "generic");
+    expect(flat.rows).toBe(1); // the generic target has no design area and is never folded
+    // two turns; a lane that goes through both is inner once and outer once
+    const byLane = new Map<number, number[]>();
+    for (const t of folded.turns) byLane.set(t.lane, [...(byLane.get(t.lane) ?? []), t.radiusUm]);
+    const through = [...byLane.values()].filter((r) => r.length === 2);
+    expect(through.length).toBeGreaterThan(1);
+    const sums = through.map((r) => r[0] + r[1]);
+    for (const v of sums) expect(v).toBeCloseTo(sums[0], 6);
+    expect(Math.min(...folded.turns.map((t) => t.radiusUm))).toBeGreaterThanOrEqual(30);
+    // the turns are half circles of the stated radius, drawn as waveguide
+    const arcs = folded.shapes.filter((s) => s.kind === "path" && s.layer === "waveguide" && s.points.length === 121) as { points: [number, number][] }[];
+    expect(arcs).toHaveLength(folded.turns.length);
+    arcs.forEach((arc, i) => {
+      const len = arc.points.slice(1).reduce((acc, q, k) => acc + Math.hypot(q[0] - arc.points[k][0], q[1] - arc.points[k][1]), 0);
+      expect(len / (Math.PI * folded.turns[i].radiusUm)).toBeCloseTo(1, 4);
+      // start and end are one above the other: a 180 degree turn
+      expect(arc.points[120][0]).toBeCloseTo(arc.points[0][0], 6);
+    });
+    // folding moves shapes rigidly: same shapes besides the turns, same sizes
+    const unfolded = layoutOf(qpp, { ...defaultGdsOptions(CS) }, CS).shapes.length - folded.turns.length;
+    const count = (l: typeof folded, layer: string) => l.shapes.filter((s) => s.layer === layer).length;
+    expect(count(folded, "metal")).toBeGreaterThan(0);
+    expect(unfolded).toBeGreaterThan(0);
+    const size = (pts: [number, number][]) => [Math.max(...pts.map((q) => q[0])) - Math.min(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]))];
+    for (const sh of folded.shapes) if (sh.kind === "polygon" && sh.layer === "metal") { const [a, b2] = size(sh.points); expect(a).toBeCloseTo(100, 6); expect(b2).toBeCloseTo(100, 6); }
+    // every footprint lies inside the die
+    for (const f of folded.footprints) {
+      expect(f.bbox[0]).toBeGreaterThanOrEqual(folded.bbox[0]);
+      expect(f.bbox[2]).toBeLessThanOrEqual(folded.bbox[2]);
+      expect(f.bbox[1]).toBeGreaterThanOrEqual(folded.bbox[1]);
+      expect(f.bbox[3]).toBeLessThanOrEqual(folded.bbox[3]);
+    }
   });
 
   it("is read back correctly by gdstk", () => {

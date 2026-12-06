@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CircuitDoc } from "../engine/circuit";
 import { type ProcessId, layoutOf, layoutProcesses } from "../engine/gds";
-import type { ChipScene, SceneOptions } from "./chip3d/scene";
+import type { ChipScene, SceneOptions, ViewState } from "./chip3d/scene";
 
 interface Props { doc: CircuitDoc; process: ProcessId; selected: string | null; onSelect: (id: string | null) => void }
 
@@ -16,6 +16,9 @@ export function Chip3D({ doc, process, selected, onSelect }: Props) {
   const [options, setOptions] = useState<SceneOptions>({ heightScale: 8, light: true, labels: true, cladding: true });
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [hover, setHover] = useState<string | null>(null);
+  const [panning, setPanning] = useState(false);
+  const [details, setDetails] = useState(false);
+  const [viewState, setViewState] = useState<ViewState | null>(null);
   // the layout depends on the components, the lane count and the name only
   const layout = useMemo(() => layoutOf(doc, null, process), [doc.components, doc.gates, doc.modes, doc.name, doc.process, process]); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useRef({ layout, options, selected });
@@ -26,7 +29,7 @@ export function Chip3D({ doc, process, selected, onSelect }: Props) {
     void import("./chip3d/scene").then(({ createChipScene }) => {
       if (!alive || !host.current) return;
       try {
-        const s = createChipScene(host.current, (id) => select.current(id), setHover);
+        const s = createChipScene(host.current, (id) => select.current(id), setHover, setViewState);
         s.setOptions(latest.current.options);
         s.setSelected(latest.current.selected);
         s.setLayout(latest.current.layout);
@@ -39,6 +42,7 @@ export function Chip3D({ doc, process, selected, onSelect }: Props) {
   useEffect(() => { scene.current?.setLayout(layout); }, [layout]);
   useEffect(() => { scene.current?.setOptions(options); }, [options]);
   useEffect(() => { scene.current?.setSelected(selected); }, [selected]);
+  useEffect(() => { scene.current?.setPan(panning); }, [panning, state]);
 
   const [x0, y0, x1, y1] = layout.bbox;
   const mm = (um: number) => (um / 1000).toFixed(2);
@@ -51,27 +55,54 @@ export function Chip3D({ doc, process, selected, onSelect }: Props) {
       <div className="chip3d-bar">
         <button className="btn small" onClick={() => scene.current?.view("perspective")}>3D</button>
         <button className="btn small" onClick={() => scene.current?.view("top")}>Top</button>
+        <button className="btn small" aria-label="Zoom out" title="Zoom out (down to 20% of the fitted view)" disabled={!viewState || viewState.zoom <= 0.2005} onClick={() => scene.current?.zoom(1 / 1.25)}>−</button>
+        <span className="num chip3d-zoom" title="Zoom, relative to the view that fits the whole die">{viewState ? `${Math.round(viewState.zoom * 100)}%` : ""}</span>
+        <button className="btn small" aria-label="Zoom in" title="Zoom in" onClick={() => scene.current?.zoom(1.25)}>+</button>
+        <button className={`btn small${panning ? " on" : ""}`} aria-pressed={panning} title="Move: drag moves the view. Off: drag turns it (right-drag always moves)." onClick={() => setPanning(!panning)}>Move</button>
         <label className="check" title="Layer heights are multiplied by this factor. 1 is true height.">
           Height ×{options.heightScale}
           <input type="range" min={1} max={30} step={1} value={options.heightScale} onChange={(e) => setOptions({ ...options, heightScale: Number(e.target.value) })} />
         </label>
+        <button className={`btn small${details ? " on" : ""}`} aria-pressed={details} title="Show the layer stack, every layout check and the notes" onClick={() => setDetails(!details)}>Details</button>
         {toggle("light", "Light")}{toggle("cladding", "Cladding")}{toggle("labels", "Labels")}
       </div>
       <div className="chip3d-info">
         <div><b>{doc.name}</b> · die {mm(x1 - x0)} × {mm(y1 - y0)} mm · lane pitch {layout.lanePitchUm.toFixed(0)} µm · waveguide {layout.waveguideWidthUm} µm</div>
-        <div>In the plane: to scale, as in the GDS export ({proc.name} layers). Heights: {options.heightScale === 1 ? "true" : `× ${options.heightScale}`}. Stack: {proc.stackNote}.</div>
-        {options.light && <div>The moving light is decoration, not a field simulation.</div>}
-        <div>
-          Layout checks: {layout.checks.map((c) => (
-            <span key={c.name} title={c.detail} style={{ marginRight: 10, color: c.ok ? undefined : "#fca5a5" }}>
-              {c.ok ? "✓" : "✗"} {c.name.toLowerCase()} {c.unit ? `${c.value.toFixed(c.value < 10 ? 2 : 0)} ${c.unit}` : c.value}{c.max && !c.ok ? ` (limit ${c.limit} ${c.unit})` : ""}
-            </span>
-          ))}
-          <span>(this tool's own checks against {proc.source}; not a foundry DRC)</span>
-        </div>
-        {layout.notes.map((n) => <div key={n}>{n}</div>)}
-        <div>{hover ?? "Drag to orbit · right-drag to pan · scroll to zoom · click a device to inspect it"}</div>
+        {!details && (
+          <div>
+            Layout checks: {layout.checks.filter((c) => c.ok).length} of {layout.checks.length} pass
+            {layout.checks.filter((c) => !c.ok).map((c) => <span key={c.name} style={{ marginLeft: 10, color: "#fca5a5" }}>✗ {c.name.toLowerCase()}</span>)}
+            {layout.rows > 1 ? ` · folded into ${layout.rows} rows` : ""} · Details shows the rest
+          </div>
+        )}
+        {details && (
+          <>
+          <div>In the plane: to scale, as in the GDS export ({proc.name} layers). Heights: {options.heightScale === 1 ? "true" : `× ${options.heightScale}`}. Stack: {proc.stackNote}.</div>
+          {options.light && <div>The moving light is decoration, not a field simulation.</div>}
+          <div>
+            Layout checks: {layout.checks.map((c) => (
+              <span key={c.name} title={c.detail} style={{ marginRight: 10, color: c.ok ? undefined : "#fca5a5" }}>
+                {c.ok ? "✓" : "✗"} {c.name.toLowerCase()} {c.unit ? `${c.value.toFixed(c.value < 10 ? 2 : 0)} ${c.unit}` : c.value}{c.max && !c.ok ? ` (limit ${c.limit} ${c.unit})` : ""}
+              </span>
+            ))}
+            <span>(this tool's own checks against {proc.source}; not a foundry DRC)</span>
+          </div>
+          {layout.notes.map((n) => <div key={n}>{n}</div>)}
+          </>
+        )}
+        <div>{hover ?? (panning ? "Drag to move · scroll or − + to zoom · click a device to inspect it" : "Drag to turn · right-drag or Move to move · scroll or − + to zoom · click a device to inspect it")}</div>
       </div>
+      {viewState && state === "ready" && (
+        <svg className="chip3d-axes" viewBox="-50 -50 100 100" role="img" aria-label="Chip axes: x along the circuit, y across the lanes, z height">
+          {[...viewState.axes].sort((a, b) => a.depth - b.depth).map((a) => (
+            <g key={a.name} className={`axis-${a.name}`} opacity={a.depth < -0.2 ? 0.55 : 1}>
+              <line x1={0} y1={0} x2={a.x * 30} y2={a.y * 30} />
+              <text x={a.x * 40} y={a.y * 40}>{a.name}</text>
+            </g>
+          ))}
+          <circle r={2.2} />
+        </svg>
+      )}
       {state !== "ready" && <div className="chip3d-status">{state === "loading" ? "Loading the 3D view…" : "The 3D view needs WebGL, which this browser did not provide. Use the Schematic view."}</div>}
     </div>
   );

@@ -136,6 +136,9 @@ export interface Layout {
   waveguideWidthUm: number;
   /** Optical ports at the die facets. */
   ports: { name: string; lane: number; side: "in" | "out"; at: Point }[];
+  /** Rows the circuit is folded into (1: not folded), and the half-circle turns between them. */
+  rows: number;
+  turns: { lane: number; radiusUm: number }[];
   /** This file's own geometric checks (not a foundry design-rule check). */
   checks: LayoutCheck[];
   /** Things the layout leaves out or only approximates. */
@@ -428,7 +431,81 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   if (doc.components.length === 0) notes.push("The circuit has no photonic components; the layout is empty.");
 
   const top = pitch / 2 + MARGIN, bottom = -(doc.modes - 1) * pitch - pitch / 2 - MARGIN;
-  const bbox: [number, number, number, number] = [-MARGIN, bottom, total + MARGIN, top];
+  let bbox: [number, number, number, number] = [-MARGIN, bottom, total + MARGIN, top];
+
+  // Folding. A circuit longer than the foundry's design area is cut between slots into rows, and
+  // each row is the previous one turned by 180 degrees about a point beside its end, so nothing
+  // inside a row changes. The lanes go round the turn on concentric half circles. Turns alternate
+  // sides, so over two turns every lane travels the same length; an odd number of rows keeps it so.
+  const ROW_GAP = 20, TURN_SEGMENTS = 120;
+  type Rigid = { s: 1 | -1; ax: number; ay: number };
+  const move = (t: Rigid, [px, py]: Point): Point => [t.ax + t.s * px, t.ay + t.s * py];
+  const turns: Layout["turns"] = [];
+  let rows = 1;
+  const fold = (n: number) => {
+    if (slots < n) return null;
+    // rows of nearly equal length: the smallest cap for which a greedy fill needs at most n rows
+    const fill = (cap: number) => { const first = [0]; let acc = 0; widths.forEach((wd, i) => { if (acc + wd > cap + 1e-9 && acc > 0) { first.push(i); acc = 0; } acc += wd; }); return first; };
+    let lo = Math.max(...widths), hi = total;
+    for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (fill(mid).length <= n) hi = mid; else lo = mid; }
+    const first = fill(hi);
+    while (first.length < n) {
+      // split the longest row that has more than one slot
+      const ends = [...first.slice(1), slots];
+      const k = first.map((f, i) => ({ i, slots: ends[i] - f, len: x0s[ends[i] - 1] + widths[ends[i] - 1] - x0s[f] })).filter((r) => r.slots > 1).sort((a, b) => b.len - a.len)[0];
+      if (!k) return null;
+      first.splice(k.i + 1, 0, first[k.i] + Math.ceil(k.slots / 2));
+    }
+    const cutX = first.slice(1).map((f) => x0s[f]);
+    const frames: Rigid[] = [{ s: 1, ax: 0, ay: 0 }];
+    const centres = cutX.map((_, k) => (k % 2 === 0 ? bottom - ROW_GAP / 2 : top + ROW_GAP / 2));
+    cutX.forEach((X, k) => { const t = frames[k]; frames.push({ s: (t.s === 1 ? -1 : 1), ax: t.ax + t.s * 2 * X, ay: t.ay + t.s * 2 * centres[k] }); });
+    const rowOf = (x: number) => { let k = 0; while (k < cutX.length && x >= cutX[k]) k++; return k; };
+    const centreX = (pts: Point[]) => (Math.min(...pts.map((q) => q[0])) + Math.max(...pts.map((q) => q[0]))) / 2;
+    const out: Shape[] = drawn.map((sh) => {
+      if (sh.kind === "text") return { ...sh, at: move(frames[rowOf(sh.at[0])], sh.at) };
+      const t = frames[rowOf(centreX(sh.points))];
+      return { ...sh, points: sh.points.map((q) => move(t, q)) };
+    });
+    const made: Layout["turns"] = [];
+    cutX.forEach((X, k) => {
+      for (let m = 0; m < doc.modes; m++) {
+        if (!used[m] || ended[m] < first[k + 1]) continue;
+        const c = centres[k], dy = y(m) - c;
+        out.push({ kind: "path", layer: "waveguide", width: w, points: Array.from({ length: TURN_SEGMENTS + 1 }, (_, i) => {
+          const phi = (Math.PI * i) / TURN_SEGMENTS;
+          return move(frames[k], [X + Math.abs(dy) * Math.sin(phi), c + dy * Math.cos(phi)]);
+        }) });
+        made.push({ lane: m, radiusUm: Math.abs(dy) });
+      }
+    });
+    const ext: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const sh of out) for (const q of sh.kind === "text" ? [] : sh.points) { ext[0] = Math.min(ext[0], q[0]); ext[1] = Math.min(ext[1], q[1]); ext[2] = Math.max(ext[2], q[0]); ext[3] = Math.max(ext[3], q[1]); }
+    // device outlines count too: they reach half a lane pitch beyond the outer lanes
+    const boxes = footprints.map((fp) => {
+      const t = frames[rowOf((fp.bbox[0] + fp.bbox[2]) / 2)], a = move(t, [fp.bbox[0], fp.bbox[1]]), b = move(t, [fp.bbox[2], fp.bbox[3]]);
+      return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] as [number, number, number, number];
+    });
+    for (const b of boxes) { ext[0] = Math.min(ext[0], b[0]); ext[1] = Math.min(ext[1], b[1]); ext[2] = Math.max(ext[2], b[2]); ext[3] = Math.max(ext[3], b[3]); }
+    const pad = 20;
+    return { out, made, frames, rowOf, boxes, ext: [ext[0] - pad, ext[1] - pad, ext[2] + pad, ext[3] + pad] as [number, number, number, number] };
+  };
+  if (proc.designAreaUm && total + 2 * MARGIN > proc.designAreaUm[0]) {
+    for (const n of [3, 5, 7, 9]) {
+      const f = fold(n);
+      if (!f || f.ext[2] - f.ext[0] > proc.designAreaUm[0] || f.ext[3] - f.ext[1] > proc.designAreaUm[1]) continue;
+      drawn.length = 0;
+      drawn.push(...f.out);
+      footprints.forEach((fp, i) => { fp.bbox = f.boxes[i]; });
+      for (const port of ports) port.at = move(f.frames[f.rowOf(port.at[0])], port.at);
+      turns.push(...f.made);
+      for (const t of f.made) seeRadius(t.radiusUm);
+      rows = n;
+      bbox = f.ext;
+      notes.push(`Folded into ${n} rows to fit the design area. The lanes turn on concentric half circles; the turns alternate sides, so every lane that goes through all of them has the same length.`);
+      break;
+    }
+  }
   // The outline is the foundry's design area when the process has one and the layout fits it (layout in the top-left corner).
   const wide = bbox[2] - bbox[0], high = bbox[3] - bbox[1], area = proc.designAreaUm;
   const fits = area !== undefined && wide <= area[0] && high <= area[1];
@@ -477,7 +554,7 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   }
   for (const c of checks) if (!c.ok && c.unit === "")  notes.push(`Check failed: ${overlaps} pair${overlaps > 1 ? "s" : ""} of contact pads overlap.`);
   for (const c of checks) if (!c.ok && c.unit !== "") notes.push(`Check failed: ${c.name.toLowerCase()} is ${c.value.toFixed(3)} ${c.unit}, ${c.max ? "above" : "below"} ${c.limit} ${c.unit}.`);
-  return { name: doc.name, process: processId, shapes: drawn, bbox, lanePitchUm: pitch, footprints, waveguideWidthUm: w, ports, checks, notes };
+  return { name: doc.name, process: processId, rows, turns, shapes: drawn, bbox, lanePitchUm: pitch, footprints, waveguideWidthUm: w, ports, checks, notes };
 }
 
 // ---------------------------------------------------------------- GDSII stream writer

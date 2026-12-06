@@ -132,6 +132,9 @@ function Minimap({ doc }: { doc: CircuitDoc }) {
   );
 }
 
+/** The schematic views can be zoomed out to 20%. */
+const MIN_ZOOM = 0.2;
+
 export function Workspace({ doc, selected, selectedMode, issues, armed, flags, setFlags, dispatch, onSelectMode, onPlaced, layoutProcess, setLayoutProcess }: Props) {
   const [zoom, setZoom] = useState(1);
   const [chip3d, setChip3d] = useState(true);
@@ -141,6 +144,8 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
   const { SW, SH, X0, Y0, sx, sy, spanH } = view === "cards" ? CARD_GEO : ICON_GEO;
   const [over, setOver] = useState<{ mode: number; slot: number; ok: boolean } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
+  const chipViewport = useRef<HTMLDivElement>(null);
+  const chipPan = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
   const severity = useMemo(() => {
@@ -165,7 +170,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
       const r = el.getBoundingClientRect();
       const cx = e.clientX - r.left + el.scrollLeft, cy = e.clientY - r.top + el.scrollTop;
       setZoom((z) => {
-        const next = Math.min(2.4, Math.max(0.6, z * Math.exp(-e.deltaY * 0.01)));
+        const next = Math.min(2.4, Math.max(MIN_ZOOM, z * Math.exp(-e.deltaY * 0.01)));
         requestAnimationFrame(() => {
           el.scrollLeft = cx * (next / z) - (e.clientX - r.left);
           el.scrollTop = cy * (next / z) - (e.clientY - r.top);
@@ -384,9 +389,9 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
         {!(view === "chip" && chip3d) && (
           <>
         <span className="caption secondary num">Zoom {Math.round(zoom * 100)}%</span>
-        <button className="btn small" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}>−</button>
-        <button className="btn small" onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.1).toFixed(2)))}>+</button>
-        <button className="btn small" onClick={() => { setZoom(1); viewport.current?.scrollTo(0, 0); }}>Reset View</button>
+        <button className="btn small" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, +(z - 0.1).toFixed(2)))} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out" title="Zoom out (down to 20%)">−</button>
+        <button className="btn small" onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.1).toFixed(2)))} disabled={zoom >= 2.4} aria-label="Zoom in" title="Zoom in">+</button>
+        <button className="btn small" onClick={() => { setZoom(1); viewport.current?.scrollTo(0, 0); chipViewport.current?.scrollTo(0, 0); }}>Reset View</button>
           </>
         )}
       </div>
@@ -481,7 +486,23 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
       {view === "chip" && (
         chip3d
           ? <div className="viewport chip-viewport chip3d-viewport"><Chip3D doc={doc} process={layoutProcess} selected={selected} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
-          : <div className="viewport chip-viewport"><ChipLayout doc={doc} selected={selected} zoom={zoom} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
+          : <div
+              ref={chipViewport}
+              className="viewport chip-viewport pannable"
+              title="Drag to move"
+              onMouseDown={(e) => { if (e.button === 0) { const el = chipViewport.current!; chipPan.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false }; } }}
+              onMouseMove={(e) => {
+                const p = chipPan.current;
+                if (!p || (e.buttons & 1) === 0) { chipPan.current = null; return; }
+                if (Math.abs(e.clientX - p.x) > 3 || Math.abs(e.clientY - p.y) > 3) p.moved = true;
+                const el = chipViewport.current!;
+                el.scrollLeft = p.left - (e.clientX - p.x);
+                el.scrollTop = p.top - (e.clientY - p.y);
+              }}
+              // a drag must not select the device under the pointer
+              onClickCapture={(e) => { if (chipPan.current?.moved) { e.stopPropagation(); e.preventDefault(); } chipPan.current = null; }}
+              onMouseLeave={() => { chipPan.current = null; }}
+            ><ChipLayout doc={doc} selected={selected} zoom={zoom} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
       )}
       <Minimap doc={doc} />
     </section>

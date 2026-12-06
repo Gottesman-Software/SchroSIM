@@ -342,3 +342,17 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
   text-shadow: 0 1px 2px #000; }
 .chip3d-info b { color: #e2e8f0; }
 .chip3d-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #94a3b8; pointer-events: none; }
+
+/* chip view: zoom readout, axes and pan */
+.chip3d-zoom { min-width: 42px; text-align: center; font-size: 11px; color: #cbd5e1; }
+.chip3d-bar .btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip3d-axes { position: absolute; right: 10px; bottom: 8px; width: 84px; height: 84px; pointer-events: none; }
+.chip3d-axes line { stroke-width: 2.4; stroke-linecap: round; }
+.chip3d-axes text { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; dominant-baseline: central; }
+.chip3d-axes circle { fill: #94a3b8; }
+.chip3d-axes .axis-x line { stroke: #f87171; } .chip3d-axes .axis-x text { fill: #f87171; }
+.chip3d-axes .axis-y line { stroke: #4ade80; } .chip3d-axes .axis-y text { fill: #4ade80; }
+.chip3d-axes .axis-z line { stroke: #60a5fa; } .chip3d-axes .axis-z text { fill: #60a5fa; }
+.chip3d-info { right: 104px; }
+.viewport.pannable { cursor: grab; }
+.viewport.pannable:active { cursor: grabbing; }
