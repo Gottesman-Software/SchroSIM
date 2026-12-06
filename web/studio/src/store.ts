@@ -32,6 +32,7 @@ export type Action =
   | { type: "updateProcess"; patch: Partial<PhotonicProcess> }
   | { type: "rename"; name: string }
   | { type: "resize"; modes?: number; slots?: number }
+  | { type: "setCutoff"; cutoff: number }
   | { type: "delete"; id: string }
   | { type: "deleteMode"; mode: number }
   | { type: "undo" }
@@ -127,6 +128,8 @@ function reducer(state: EditorState, a: Action): EditorState {
       const slots = Math.min(Math.max(a.slots ?? doc.slots, 1), maxSlots);
       return edit(state, { ...doc, modes, slots });
     }
+    case "setCutoff":
+      return edit(state, { ...doc, cutoff: Math.max(1, Math.round(a.cutoff)) });
     case "delete":
       return edit(state, {
         ...doc,

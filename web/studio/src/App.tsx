@@ -1,6 +1,6 @@
 import { exactShots, shotStatistics } from "./engine/shots";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { type CircuitDoc, type RunResult, emptyDoc, gateInfo, irDocument, materialize, openDocument, run, toSnapshot, validate } from "./engine/circuit";
+import { type CircuitDoc, type RunResult, emptyDoc, fockEdgeTolerance, gateInfo, irDocument, materialize, openDocument, run, toSnapshot, validate } from "./engine/circuit";
 import { detectorsOf } from "./engine/photonic";
 import { examples, pairSource } from "./examples";
 import { decodeShare, encodeShare, shareToken } from "./share";
@@ -68,12 +68,17 @@ const embedded = (() => { try { return window.self !== window.top; } catch { ret
 
 function runLines(doc: CircuitDoc, r: RunResult): string[] {
   const lines = [
-    `schrosim-web 0.1.0 · backend=gaussian · device=browser-cpu · hbar=1`,
+    `schrosim-web 0.1.0 · backend=${r.fock ? `fock · cutoff=${r.fock.cutoff}` : "gaussian"} · device=browser-cpu · hbar=1`,
     `circuit "${doc.name}" · modes=${doc.modes} · ir_gates=${r.gateCount} · components=${doc.components.length}`,
     `status: success · elapsed=${r.elapsedMs.toFixed(2)} ms`,
     `mean_photon_number = ${r.meanPhotonNumber.toFixed(10)}`,
     ...r.perMode.map((p) => `  mode ${String(p.mode).padStart(2)}  <n>=${p.meanPhotons.toFixed(8)}  ${p.measured ? "(measured)" : `purity=${p.purity.toFixed(8)}`}`),
   ];
+  if (r.fock) {
+    lines.push(`fock: parity=${r.fock.parity.toFixed(8)}  <q>=${r.fock.moments.q.toFixed(8)}  <p>=${r.fock.moments.p.toFixed(8)}  edge_population=${r.fock.edge.toExponential(3)}`);
+    lines.push(`  P(n=0..${Math.min(7, r.fock.cutoff - 1)}) = ${r.fock.probabilities.slice(0, 8).map((p) => p.toFixed(6)).join(" ")}`);
+    if (r.fock.edge > fockEdgeTolerance) lines.push("  warning: the state reaches the cutoff; raise the Fock cutoff");
+  }
   if (r.clicks) {
     lines.push(`clicks (${r.clicks.labels.length} SNSPD): p_no_click=${r.clicks.noClickProbability.toFixed(8)}  mean_clicks=${r.clicks.meanClicks.toFixed(8)}  sum_p=${r.clicks.totalProbability.toFixed(8)}`);
     for (const t of r.clicks.topPatterns.slice(0, 4)) lines.push(`  ${t.bits}  ${t.probability.toFixed(8)}`);
@@ -283,7 +288,7 @@ export function App() {
     download(`${slug(doc.name)}.run.json`, {
       format: "schrosim-run-bundle/1",
       created: new Date().toISOString(),
-      engine: { name: "schrosim-web", version: "0.1.0", backend: "gaussian", hbar: 1, quadrature_order: "q0 p0 q1 p1 ..." },
+      engine: { name: "schrosim-web", version: "0.1.0", backend: r.fock ? "fock" : "gaussian", hbar: 1, quadrature_order: "q0 p0 q1 p1 ..." },
       circuit_sha256: irHash,
       seed,
       permalink: await permalink(),
@@ -297,6 +302,12 @@ export function App() {
         feed_forward: r.feedForward,
         // average over all shots, when it can be computed exactly
         shot_statistics: r.measurements.length && exactShots(materialize(seeded)) ? shotStatistics(seeded) : null,
+        // Fock path: the state vector; `mean` and `covariance` below are then its quadrature moments, not the state
+        fock: r.fock ? {
+          representation: "fock_number_basis", cutoff: r.fock.cutoff, probabilities: r.fock.probabilities,
+          amplitudes: r.fock.probabilities.map((_, n) => ({ n, re: r.fock!.state.re[n], im: r.fock!.state.im[n] })),
+          parity: r.fock.parity, edge_population: r.fock.edge,
+        } : undefined,
         mean: Array.from(r.state.mean),
         covariance: r.state.covariance(),
         clicks: r.clicks,

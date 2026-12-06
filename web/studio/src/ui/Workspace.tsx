@@ -1,5 +1,5 @@
 import { type DragEvent, type MouseEvent as RMouseEvent, useEffect, useMemo, useRef, useState } from "react";
-import { type CanvasGate, type CircuitDoc, gateInfo } from "../engine/circuit";
+import { type CanvasGate, type CircuitDoc, fockNumber, gateInfo, gkpDelta } from "../engine/circuit";
 import { type Issue, type PhotonicComponent, amziRouting, dcTheta, kindInfo, lanes, ringSqueezing, value } from "../engine/photonic";
 import { type Action, type Item, canPlace, findItem, newItem } from "../store";
 import { activeDrag, beginDrag, endDrag, readDrop } from "./drag";
@@ -51,6 +51,9 @@ function gateSubtitle(g: CanvasGate): string {
     case "feedback_displace": return `g_q=${f(g.a)} g_p=${f(g.b)}`;
     case "if_then": return `θ=${f(g.a)} ${g.control?.comparator && g.control.comparator !== "always" ? `if y ${({ gt: ">", ge: "≥", lt: "<", le: "≤", eq: "=", ne: "≠" })[g.control.comparator]} ${f(g.control.threshold ?? 0)}` : "always"}`;
     case "measure_heterodyne": return "q and p";
+    case "inject_fock": return `n=${fockNumber(g)}`;
+    case "inject_cat": return `α=${f(g.a)}`;
+    case "inject_gkp": return `δ=${f(gkpDelta(g))}`;
     default: return `θ=${f(g.a)}`;
   }
 }

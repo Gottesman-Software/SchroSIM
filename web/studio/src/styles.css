@@ -314,3 +314,11 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 
 /* gate definition in the inspector */
 .gate-def { line-height: 1.45; font-variant-numeric: tabular-nums; }
+
+/* Wigner function map (Fock path) */
+.wigner-wrap { position: relative; }
+.heatmap.wigner { image-rendering: auto; cursor: crosshair; }
+.wigner-axis { position: absolute; background: color-mix(in srgb, var(--text) 28%, transparent); pointer-events: none; }
+.wigner-axis.h { left: 0; right: 0; top: 50%; height: 1px; }
+.wigner-axis.v { top: 0; bottom: 0; left: 50%; width: 1px; }
+.wigner-tick { position: absolute; font-size: 10px; color: var(--secondary); pointer-events: none; }

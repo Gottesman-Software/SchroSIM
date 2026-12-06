@@ -1,6 +1,6 @@
 import { gateModes } from "../engine/gaussian";
 import { useState } from "react";
-import { type CircuitDoc, type MonteCarloResult, type RunResult, type Stat, materialize } from "../engine/circuit";
+import { type CircuitDoc, type MonteCarloResult, type RunResult, type Stat, isFockPath, materialize } from "../engine/circuit";
 import { detectorsOf } from "../engine/photonic";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
 import { Icon } from "./icons";
@@ -30,6 +30,7 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
   const [etaSigma, setEtaSigma] = useState(0.01);
   const [mc, setMc] = useState<MonteCarloResult | null>(null);
   const job = useJob();
+  const fock = isFockPath(doc);
   const gates = blocked ? 0 : materialize(doc).length;
   const d = blocked ? 0 : depth(doc);
   const detectors = detectorsOf(doc.components).length;
@@ -49,7 +50,7 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
     <div className="backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Circuit Analysis">
         <div className="modal-head">
-          <div><div className="headline">Circuit Analysis</div><div className="caption secondary">{doc.name} · Gaussian backend in the browser</div></div>
+          <div><div className="headline">Circuit Analysis</div><div className="caption secondary">{doc.name} · {fock ? "Fock" : "Gaussian"} backend in the browser</div></div>
           <button className="btn" onClick={onClose} aria-label="Close"><Icon name="xmark" size={12} /> Close</button>
         </div>
         <div className="modal-body">
@@ -67,7 +68,8 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
             <NumericParameterEditor title="Samples" integer value={samples} range={[10, 2000]} onChange={(v) => setSamples(Math.max(1, Math.round(v)))} />
             <NumericParameterEditor title="Phase σ" unit="rad" value={phaseSigma} range={[0, 0.5]} onChange={setPhaseSigma} />
             <NumericParameterEditor title="Transmission σ" value={etaSigma} range={[0, 0.2]} onChange={setEtaSigma} />
-            <div style={{ alignSelf: "flex-start" }}><JobButton job={job} label="Run Monte Carlo" disabled={blocked} onRun={runMc} /></div>
+            <div style={{ alignSelf: "flex-start" }}><JobButton job={job} label="Run Monte Carlo" disabled={blocked || fock} onRun={runMc} /></div>
+            {fock && <div className="caption secondary">Monte Carlo and the wavelength sweep run on the Gaussian engine; they are not available for a circuit with a Fock or cat state. The parameter sweep below works.</div>}
             {job.error && <div className="caption severity-error">{job.error}</div>}
           </div>
           <div className="card panel-box">
@@ -92,7 +94,7 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
             ) : <div className="caption secondary">{blocked ? "Fix validation errors before running analysis." : "Run Monte Carlo to see the spread under fabrication noise."}</div>}
           </div>
           <ParameterSweepPanel doc={doc} blocked={blocked} onLog={onLog} onApply={onApply} />
-          <SweepPanel doc={doc} blocked={blocked} onLog={onLog} />
+          {!fock && <SweepPanel doc={doc} blocked={blocked} onLog={onLog} />}
         </div>
       </div>
     </div>

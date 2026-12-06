@@ -67,6 +67,15 @@ function eprHomodyne(): CircuitDoc {
   return doc;
 }
 
+function catState(): CircuitDoc {
+  const doc = emptyDoc(1, 4);
+  doc.name = "Cat state (Fock path)";
+  // alpha = 2: about 4 photons, so 30 levels hold the state with room to spare
+  doc.cutoff = 30;
+  doc.gates.push(makeGate("inject_cat", 0, 0, { a: 2 }), makeGate("phase", 0, 1, { a: Math.PI / 6 }));
+  return doc;
+}
+
 function teleportation(): CircuitDoc {
   const doc = emptyDoc(3, 9);
   doc.name = "CV teleportation";
@@ -93,6 +102,7 @@ export const examples: Example[] = [
   { id: "mesh", name: "Two sources into an MZI mesh", summary: "2 rings, 3 MZIs, 4 SNSPDs", load: async () => interferometer() },
   { id: "gates", name: "Two-mode squeezer (gates)", summary: "Squeezed sources, a beam splitter and loss", load: async () => gaussianGates() },
   { id: "epr", name: "EPR correlations (homodyne)", summary: "Two-mode squeezing, loss, homodyne on both lanes", load: async () => eprHomodyne() },
+  { id: "cat", name: "Cat state (Fock path)", summary: "One lane: even cat state, rotated; photon numbers and Wigner function", load: async () => catState() },
   { id: "teleport", name: "CV teleportation", summary: "Entangled pair, two homodynes, feed-forward displacement", load: async () => teleportation() },
   {
     id: "qpp8", name: "QPP-8 chip (netlist)", summary: "8 modes, 4 rings, 28-MZI mesh, 8 SNSPDs",

@@ -1,12 +1,13 @@
 import { type FidelityTarget, type ShotStatistics, defaultFidelityTarget, exactShots, shotStatistics } from "../engine/shots";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type CircuitDoc, type RunResult, type CanvasGate, type GateControl, controlSource, gateDerived, gateInfo, isControl, isMeasurement, materialize, orderedGates, spectralSummary } from "../engine/circuit";
+import { type CircuitDoc, type FockRun, type RunResult, type CanvasGate, type GateControl, controlSource, cutoffOf, fockEdgeTolerance, gateDerived, gateInfo, isFockPath, isControl, isMeasurement, materialize, orderedGates, spectralSummary } from "../engine/circuit";
 import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processFields, spectralFields, spectralParams } from "../engine/photonic";
 import { jointSpectralIntensity, schmidtDecomposition } from "../engine/spectral";
 import { examples } from "../examples";
 import { heraldedStatisticsMulti } from "../engine/pnr";
 import { type JointPatterns, defaultMaxPhotons, jointPatterns, maxPatternDetectors, patternCount, patternsCSV } from "../engine/patterns";
 import { plainStates } from "../engine/jobs";
+import { maxCutoff } from "../engine/fock";
 import { JobButton, useJob } from "./useJob";
 import { fileSlug, saveText } from "./LineChart";
 import { type Action, findItem } from "../store";
@@ -177,7 +178,7 @@ function SelectionPanel({ doc, selected, selectedMode, issues, dispatch }: Pick<
             </select>
           </div>
         )}
-        {info.paramA && <NumericParameterEditor title={info.paramA.label} value={g.a} range={[info.paramA.min, info.paramA.max]}
+        {info.paramA && <NumericParameterEditor title={info.paramA.label} integer={info.paramA.integer} value={g.a} range={[info.paramA.min, info.paramA.max]}
           onChange={(a) => dispatch({ type: "updateGate", id: g.id, patch: { a } })} />}
         {info.paramB && <NumericParameterEditor title={info.paramB.label} value={g.b} range={[info.paramB.min, info.paramB.max]}
           onChange={(b) => dispatch({ type: "updateGate", id: g.id, patch: { b } })} />}
@@ -528,6 +529,7 @@ function ShotPanel({ doc, seed }: { doc: CircuitDoc; seed: number }) {
 
 function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: CircuitDoc; seed: number }) {
   if (!result) return <div className="caption secondary">No final state yet. Add components or gates; the circuit runs as you edit (Live), or press Run.</div>;
+  if (result.fock) return <FockPanel result={result} fock={result.fock} />;
   const c = result.clicks;
   const maxN = Math.max(1e-12, ...result.perMode.map((p) => p.meanPhotons));
   return (
@@ -568,6 +570,107 @@ function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: Circ
       <Heatmap result={result} />
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Mode purity (first spectral mode)" : "Mode purity"}</div>
       <Bars max={1} rows={result.perMode.map((p) => (p.measured ? { label: `${p.mode}`, value: 0, text: "measured" } : { label: `${p.mode}`, value: p.purity, text: p.purity.toFixed(4) }))} />
+    </>
+  );
+}
+
+/** Half-width of the phase-space window: a state of mean photon number n lies within about √(2n + 1) of the origin. */
+function wignerExtent(meanPhotons: number): number {
+  const reach = 1.25 * Math.sqrt(2 * Math.max(meanPhotons, 0) + 1) + 1.5;
+  return Math.min(14, Math.max(3, Math.ceil(reach * 2) / 2));
+}
+
+function WignerMap({ fock }: { fock: FockRun }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [probe, setProbe] = useState<{ q: number; p: number; w: number } | null>(null);
+  const grid = useMemo(() => {
+    const n = fock.cutoff > 60 ? 81 : 121, L = wignerExtent(fock.state.meanPhotonNumber());
+    const qs = Array.from({ length: n }, (_, i) => -L + (2 * L * i) / (n - 1));
+    // row 0 is the top of the picture: p runs downwards from +L
+    const ps = [...qs].reverse();
+    const w = fock.state.wigner(qs, ps);
+    let min = Infinity, max = -Infinity;
+    for (const v of w) { min = Math.min(min, v); max = Math.max(max, v); }
+    return { n, L, qs, ps, w, min, max };
+  }, [fock]);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const { n, w, min, max } = grid;
+    cv.width = n; cv.height = n;
+    const ctx = cv.getContext("2d")!;
+    const img = ctx.createImageData(n, n);
+    const scale = Math.max(max, -min, 1e-12);
+    for (let i = 0; i < n * n; i++) {
+      const t = w[i] / scale, a = Math.abs(t), k = i * 4;
+      // blue (+) / orange (−) over neutral grey: the colours of the covariance map
+      const base = 128;
+      img.data[k] = t >= 0 ? base + (10 - base) * a : base + (255 - base) * a;
+      img.data[k + 1] = t >= 0 ? base + (132 - base) * a : base + (159 - base) * a;
+      img.data[k + 2] = t >= 0 ? base + (255 - base) * a : base + (10 - base) * a;
+      img.data[k + 3] = Math.round(40 + 215 * a);
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [grid]);
+  const onMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), { n, qs, ps, w } = grid;
+    const col = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)));
+    const row = Math.min(n - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * n)));
+    setProbe({ q: qs[col], p: ps[row], w: w[row * n + col] });
+  };
+  return (
+    <>
+      <div className="wigner-wrap">
+        <canvas ref={ref} className="heatmap wigner" onMouseMove={onMove} onMouseLeave={() => setProbe(null)} role="img"
+          aria-label={`Wigner function, from ${grid.min.toFixed(4)} to ${grid.max.toFixed(4)}`} />
+        <span className="wigner-axis h" /><span className="wigner-axis v" />
+        <span className="wigner-tick" style={{ right: 4, top: "calc(50% + 2px)" }}>q = {grid.L}</span>
+        <span className="wigner-tick" style={{ left: "calc(50% + 4px)", top: 3 }}>p = {grid.L}</span>
+      </div>
+      <div className="legend">
+        <span className="mono">{probe ? `q ${probe.q.toFixed(2)}  p ${probe.p.toFixed(2)}  W ${probe.w.toFixed(5)}` : `q →, p ↑ · window ±${grid.L}`}</span>
+        <span><span style={{ color: "var(--blue)" }}>■</span> + <span style={{ color: "var(--orange)" }}>■</span> − · max |W|</span>
+      </div>
+      <KeyValueRow title="Largest W" value={grid.max.toFixed(6)} />
+      <KeyValueRow title="Most negative W" value={grid.min < -5e-7 ? grid.min.toFixed(6) : "none (W ≥ 0)"} />
+    </>
+  );
+}
+
+function FockPanel({ result, fock }: { result: RunResult; fock: FockRun }) {
+  const shown = trimmed(fock.probabilities, 40);
+  const m = fock.moments;
+  return (
+    <>
+      <KeyValueRow title="Backend" value="fock (browser)" />
+      <KeyValueRow title="Representation" value="fock_number_basis" />
+      <KeyValueRow title="Modes" value="1" />
+      <KeyValueRow title="Cutoff" value={`${fock.cutoff} (levels 0 … ${fock.cutoff - 1})`} />
+      <KeyValueRow title="Gate count" value={String(result.gateCount)} />
+      <KeyValueRow title="Mean photon number" value={result.meanPhotonNumber.toFixed(6)} />
+      <KeyValueRow title="Parity ⟨(−1)ⁿ⟩" value={fock.parity.toFixed(6)} />
+      <KeyValueRow title="Purity" value="1 (state vector)" />
+      <KeyValueRow title="Run time" value={`${result.elapsedMs.toFixed(2)} ms`} />
+      {fock.edge > fockEdgeTolerance && (
+        <div className="caption severity-warning">
+          The state reaches the top of the number basis: {fock.edge.toExponential(2)} of the population was in the top two levels at some step.
+          The runtime renormalises what is left, so the numbers depend on the cutoff. Raise the Fock Cutoff in Circuit Config.
+        </div>
+      )}
+      <div className="subheadline" style={{ marginTop: 4 }}>Photon-number distribution P(n)</div>
+      <Bars max={Math.max(...shown)} rows={shown.map((p, n) => ({ label: `${n}`, value: p, text: p.toFixed(5) }))} />
+      {shown.length < fock.probabilities.length && <div className="caption2 secondary">Levels {shown.length} … {fock.cutoff - 1} hold {Math.max(0, 1 - shown.reduce((a, p) => a + p, 0)).toExponential(2)} in total.</div>}
+      <div className="subheadline" style={{ marginTop: 4 }}>Wigner function W(q, p)</div>
+      <WignerMap fock={fock} />
+      <KeyValueRow title="W(0, 0) = parity / π" value={(fock.parity / Math.PI).toFixed(6)} />
+      <div className="subheadline" style={{ marginTop: 4 }}>Quadrature moments</div>
+      <KeyValueRow title="⟨q⟩, ⟨p⟩" value={`${m.q.toFixed(5)}, ${m.p.toFixed(5)}`} />
+      <KeyValueRow title="Var(q), Var(p)" value={`${m.cov[0].toFixed(5)}, ${m.cov[2].toFixed(5)}`} />
+      <KeyValueRow title="Cov(q, p)" value={m.cov[1].toFixed(5)} />
+      <div className="caption secondary">
+        The state is not Gaussian, so these moments do not determine it; the distribution and the Wigner function above do.
+        On the Fock path the runtime's phase gate turns the state clockwise (a → e^(−iθ) a), the opposite sense of its Gaussian path. The web Studio reproduces the runtime on both.
+      </div>
     </>
   );
 }
@@ -632,8 +735,8 @@ export function RightInspector(p: Props) {
               </div>
               <div className="labeled"><span>Backend Selector</span>
                 <div className="seg full">
-                  <button className="on">Gaussian</button>
-                  <button disabled title="Desktop Studio only">Fock</button>
+                  <button className={isFockPath(doc) ? "" : "on"} disabled={isFockPath(doc)} title="Chosen from the circuit, as the runtime's auto routing does">Gaussian</button>
+                  <button className={isFockPath(doc) ? "on" : ""} disabled={!isFockPath(doc)} title="A Fock or cat state selects the Fock path (one lane; phase and displacement gates)">Fock</button>
                   <button disabled title="Desktop Studio only">Hybrid</button>
                 </div>
               </div>
@@ -643,6 +746,8 @@ export function RightInspector(p: Props) {
                   <button className="btn" onClick={() => p.setSeed(Math.floor(Math.random() * 2 ** 31))}>Random</button>
                 </div>
               </div>
+              {isFockPath(doc) && <NumericParameterEditor title="Fock Cutoff" integer value={cutoffOf(doc)} range={[2, maxCutoff]} help="Number-basis levels 0 … cutoff − 1 (runtime default 20)"
+                onChange={(cutoff) => dispatch({ type: "setCutoff", cutoff })} />}
               <NumericParameterEditor title="Mode Count" integer value={doc.modes} range={[1, 32]} onChange={(modes) => dispatch({ type: "resize", modes })} />
               <NumericParameterEditor title="Slot Count" integer value={doc.slots} range={[1, 160]} onChange={(slots) => dispatch({ type: "resize", slots })} />
               <KeyValueRow title="Schema Version" value="1" />

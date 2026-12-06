@@ -19,6 +19,11 @@ export type IRGate =
   | { type: "displace"; q: number; p: number; mode: number }
   | { type: "loss"; eta: number; mode: number }
   | { type: "thermal_loss"; eta: number; n_th: number; mode: number }
+  /** The runtime's effective GKP model: Gaussian noise of variance delta^2 added to q and p. Not a grid state. */
+  | { type: "inject_gkp"; delta: number; mode: number }
+  /** Fock-path gates (src/engine/fock.ts); the Gaussian engine refuses them, as the runtime's does. */
+  | { type: "inject_fock"; n: number; mode: number }
+  | { type: "inject_cat"; alpha: number; mode: number }
   | { type: "measure_homodyne"; theta: number; mode: number }
   | { type: "measure_heterodyne"; mode: number }
   /** Displacement set by an earlier outcome y = measurement[on][source_value_index]: q += gain_q y + bias_q, p += gain_p y + bias_p. */
@@ -207,6 +212,13 @@ export class GaussianState {
     this.mean[2 * mode + 1] += p;
   }
 
+  /** V -> V + variance * I on one lane (q and p alike). */
+  additiveNoise(variance: number, mode: number): void {
+    this.checkMode(mode, "inject_gkp");
+    if (!(variance >= 0)) throw new Error(`inject_gkp: the noise variance must be >= 0 (got ${variance})`);
+    for (const i of [2 * mode, 2 * mode + 1]) this.cov[i * this.dim + i] += variance;
+  }
+
   thermalLoss(eta: number, nTh: number, mode: number): void {
     this.checkMode(mode, "loss");
     if (!(eta >= 0 && eta <= 1)) throw new Error(`loss: eta must be in [0, 1] (got ${eta})`);
@@ -333,6 +345,9 @@ export class GaussianState {
       case "displace": return this.displace(gate.q, gate.p, gate.mode);
       case "loss": return this.thermalLoss(gate.eta, 0, gate.mode);
       case "thermal_loss": return this.thermalLoss(gate.eta, gate.n_th, gate.mode);
+      case "inject_gkp": return this.additiveNoise(gate.delta * gate.delta, gate.mode);
+      case "inject_fock":
+      case "inject_cat": throw new Error("a Fock or cat state needs the Fock path (a single lane with phase and displacement gates only)");
       default: {
         const unknown: never = gate;
         throw new Error(`unsupported gate ${JSON.stringify(unknown)}`);
