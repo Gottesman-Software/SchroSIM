@@ -30,9 +30,10 @@ The layout follows the desktop Studio: a two-row top bar (White/Black theme, a F
 
   The exported file is read back with gdstk in the tests (units, layers, element counts, path lengths, ring radius, bounding box).
 - **Reproducibility:** right-click, then **Copy Link to This Circuit** makes a URL that holds the whole circuit and seed (compressed in the fragment; nothing is uploaded). **Export Run Bundle** writes the snapshot, IR, SHA-256, seed, engine version and all results to one JSON file.
+- **Measurements:** homodyne (any quadrature angle) and heterodyne. Each run is one shot: the outcome is drawn with the seed in Circuit Config, and the lanes that were not measured are left in the state conditioned on it. The State tab lists the outcome, the exact mean and σ it was drawn from, and the noise relative to vacuum in dB, and the parameter sweep can plot that noise. The same seed gives the same shot as `schrosim-cli run --seed` (the engine uses the runtime's generator), and the exported IR carries the seed. A measured lane is used up: the engine keeps the runtime's record on it, which is not a physical state, so the State tab shows it as "measured" and anything placed after the measurement on that lane gets a warning. Measurements cannot be combined with **Simulate spectral modes** yet. Monte Carlo draws a new shot for every sample.
 - **Monte Carlo:** per-lane phase and transmission errors on every component and phase/loss gate, with mean ± std of ⟨n⟩, P(no click) and mean clicks.
 - **Files:** opens desktop Studio snapshots, SchroSIM IR circuits and `qpp-netlist/0.x` netlists (button or drop a file on the page). **Save** writes a desktop-compatible snapshot; **Export IR** writes a circuit for `schrosim-cli run`. The work in progress is kept in the browser's local storage.
-- **Examples:** a heralded pair source, two rings into an MZI mesh, a two-mode squeezer built from gates, and the 8-mode QPP-8 chip netlist.
+- **Examples:** a heralded pair source, two rings into an MZI mesh, a two-mode squeezer built from gates, EPR correlations measured by homodyne, and the 8-mode QPP-8 chip netlist.
 - **Background computation:** Monte Carlo, both sweeps and large joint-pattern tables run in a Web Worker, so the page stays responsive; each shows a progress bar and a Cancel button. The live run after every edit stays on the main thread. If a worker cannot be started the same code runs in the page instead.
 
 ## Gate reference
@@ -52,8 +53,12 @@ Convention: ħ = 1, q = (a + a†)/√2, p = (a − a†)/(i√2), vacuum covari
 | D(α) | Displacement | (q, p) → (q + q₀, p + p₀), α = (q₀ + i p₀)/√2 |
 | η | Loss | a → √η a + √(1 − η) v with v in vacuum; V → η V + (1 − η) I/2 |
 | η, n̄ | Thermal loss | As loss, with the environment in a thermal state of n̄ photons; V → η V + (1 − η)(n̄ + ½) I |
+| x(φ) | Homodyne | Samples x = q cos φ + p sin φ from N(⟨x⟩, Var x); other lanes: mean → mean + C (y − ⟨x⟩)/Var x, V → V − C Cᵀ/Var x |
+| q,p | Heterodyne | Samples (q, p) from N(mean, V + I/2); other lanes: mean → mean + C (V + I/2)⁻¹ (y − mean), V → V − C (V + I/2)⁻¹ Cᵀ |
 
-The source tiles are applied as gates at their slot (coherent = displacement, squeezed = squeezer), so they prepare the named state when the lane is still in vacuum. Fock, cat and GKP states, homodyne and heterodyne measurements and classical control are shown greyed out: they need the desktop Studio.
+The source tiles are applied as gates at their slot (coherent = displacement, squeezed = squeezer), so they prepare the named state when the lane is still in vacuum. Fock, cat and GKP states and classical control are shown greyed out: they need the desktop Studio.
+
+The measurements are checked in `tests/measurement.test.ts`: four seeded runs against `schrosim-cli` (final state to 1e-12, goldens from `scripts/make-measurement-goldens.sh`), the closed forms for a two-mode squeezed state (homodyne on one arm leaves the other with variance 1/(2 cosh 2r), heterodyne leaves a coherent state), an independent Schur complement on a three-mode state, and the statistics of 40 000 shots.
 
 ## Physics and parity
 

@@ -98,7 +98,19 @@ export function sweepParameter(doc: CircuitDoc, target: SweepTarget, options: Pa
       put("clicks", "Detector clicks", "Click probability", r.detectors.length === 2 ? "Coincidence" : "All detectors click", r.clicks.distribution[r.detectors.length]);
     }
     dets.forEach((det) => put("photons", "Mean photons", "Mean photons", det.label, det.mean));
-    if (r.detectors.length === 0) put("photons", "Mean photons", "Mean photons", "All lanes", r.meanPhotonNumber);
+    if (r.detectors.length === 0) {
+      put("photons", "Mean photons", "Mean photons", r.measurements.length ? "Lanes not measured" : "All lanes", r.perMode.reduce((acc, p) => acc + (p.measured ? 0 : p.meanPhotons), 0));
+    }
+    // noise of each measured quadrature relative to vacuum (exact, not the sampled outcome)
+    const dB = (v: number, vacuum: number) => 10 * Math.log10(v / vacuum);
+    for (const m of r.measurements.slice(0, MAX_SERIES)) {
+      const group = ["noise", "Measured noise", "Noise relative to vacuum (dB)"] as const;
+      if (m.kind === "homodyne") put(...group, `Lane ${m.mode} homodyne`, dB(m.cov[0], 0.5));
+      else {
+        put(...group, `Lane ${m.mode} heterodyne q`, dB(m.cov[0], 1));
+        put(...group, `Lane ${m.mode} heterodyne p`, dB(m.cov[3], 1));
+      }
+    }
     dets.forEach((det) => put("g2", "g2(0)", "g2(0)", det.label, det.g2));
     if (r.detectors.length > 1) {
       const s = Math.min(options.signal ?? 0, r.detectors.length - 1);

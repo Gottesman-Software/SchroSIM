@@ -365,17 +365,53 @@ function PatternPanel({ result, name }: { result: RunResult; name: string }) {
   );
 }
 
-function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc }) {
+/** Outcomes of the homodyne and heterodyne measurements of this shot, with the distribution each came from. */
+function MeasurementPanel({ result, seed }: { result: RunResult; seed: number }) {
+  const dB = (v: number, vacuum: number) => `${(10 * Math.log10(v / vacuum)).toFixed(2)} dB`;
+  const f = (v: number) => v.toFixed(5);
+  return (
+    <>
+      <div className="subheadline" style={{ marginTop: 4 }}>Measurements (one shot, seed {seed})</div>
+      {result.measurements.map((m) => (
+        <div key={m.index} className="editor">
+          <div className="caption"><strong>Lane {m.mode}</strong> · {m.kind === "homodyne" ? `homodyne, φ = ${(m.theta ?? 0).toFixed(4)} rad` : "heterodyne"}</div>
+          {m.kind === "homodyne" ? (
+            <>
+              <KeyValueRow title="Outcome x" value={f(m.values[0])} />
+              <KeyValueRow title="Expected ⟨x⟩ ± σ" value={`${f(m.mean[0])} ± ${f(Math.sqrt(m.cov[0]))}`} />
+              <KeyValueRow title="Noise relative to vacuum" value={dB(m.cov[0], 0.5)} />
+            </>
+          ) : (
+            <>
+              <KeyValueRow title="Outcome (q, p)" value={`${f(m.values[0])}, ${f(m.values[1])}`} />
+              <KeyValueRow title="Expected q ± σ" value={`${f(m.mean[0])} ± ${f(Math.sqrt(m.cov[0]))}`} />
+              <KeyValueRow title="Expected p ± σ" value={`${f(m.mean[1])} ± ${f(Math.sqrt(m.cov[3]))}`} />
+              <KeyValueRow title="Noise relative to vacuum (q, p)" value={`${dB(m.cov[0], 1)}, ${dB(m.cov[3], 1)}`} />
+            </>
+          )}
+        </div>
+      ))}
+      <div className="caption secondary">
+        The outcome is one random shot; the expected value and σ are exact. The other lanes below are in the state conditioned on these outcomes.
+        Change the seed in Circuit Config for another shot.
+      </div>
+    </>
+  );
+}
+
+function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: CircuitDoc; seed: number }) {
   if (!result) return <div className="caption secondary">No final state yet. Add components or gates; the circuit runs as you edit (Live), or press Run.</div>;
   const c = result.clicks;
-  const maxN = Math.max(1e-12, ...result.perMode.map((p) => p.meanPhotons));
+  const maxN = Math.max(1e-12, ...result.perMode.filter((p) => !p.measured).map((p) => p.meanPhotons));
   return (
     <>
       <KeyValueRow title="Backend" value="gaussian (browser)" />
       <KeyValueRow title="Representation" value="gaussian_phase_space" />
       <KeyValueRow title="Modes" value={String(doc.modes)} />
       <KeyValueRow title="Gate count" value={String(result.gateCount)} />
-      <KeyValueRow title="Mean photon number" value={result.meanPhotonNumber.toFixed(6)} />
+      {result.measurements.length === 0
+        ? <KeyValueRow title="Mean photon number" value={result.meanPhotonNumber.toFixed(6)} />
+        : <KeyValueRow title="Mean photon number (lanes not measured)" value={result.perMode.filter((p) => !p.measured).reduce((a, p) => a + p.meanPhotons, 0).toFixed(6)} />}
       <KeyValueRow title="Run time" value={`${result.elapsedMs.toFixed(2)} ms`} />
       {result.spectral && (
         <>
@@ -383,8 +419,9 @@ function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc
           <KeyValueRow title="Spectral purity" value={result.spectral.purity.toFixed(4)} />
         </>
       )}
+      {result.measurements.length > 0 && <MeasurementPanel result={result} seed={seed} />}
       <div className="subheadline" style={{ marginTop: 4 }}>Mean photon number per mode</div>
-      <Bars max={maxN} rows={result.perMode.map((p) => ({ label: `${p.mode}`, value: p.meanPhotons, text: p.meanPhotons.toFixed(4) }))} />
+      <Bars max={maxN} rows={result.perMode.map((p) => (p.measured ? { label: `${p.mode}`, value: 0, text: "measured" } : { label: `${p.mode}`, value: p.meanPhotons, text: p.meanPhotons.toFixed(4) }))} />
       <div className="subheadline" style={{ marginTop: 4 }}>{c ? `Detector Clicks (${c.labels.length} SNSPDs)` : "Detector Clicks"}</div>
       {c ? (
         <>
@@ -403,7 +440,7 @@ function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Covariance (first spectral mode)" : "Covariance"}</div>
       <Heatmap result={result} />
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Mode purity (first spectral mode)" : "Mode purity"}</div>
-      <Bars max={1} rows={result.perMode.map((p) => ({ label: `${p.mode}`, value: p.purity, text: p.purity.toFixed(4) }))} />
+      <Bars max={1} rows={result.perMode.map((p) => (p.measured ? { label: `${p.mode}`, value: 0, text: "measured" } : { label: `${p.mode}`, value: p.purity, text: p.purity.toFixed(4) }))} />
     </>
   );
 }
@@ -523,7 +560,7 @@ export function RightInspector(p: Props) {
               <KeyValueRow title="Last Save" value={session.lastSave ?? "never"} />
             </>
           )}
-          {tab === "state" && <StatePanel result={p.result} doc={doc} />}
+          {tab === "state" && <StatePanel result={p.result} doc={doc} seed={session.seed} />}
         </div>
         <Provenance session={session} result={p.result} issues={p.issues} doc={doc} />
       </div>

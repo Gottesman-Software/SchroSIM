@@ -3,7 +3,7 @@
 // gates of that slot, both sorted by lane), and the snapshot format is the desktop's
 // `schrosim_circuit_snapshot_v1`, so files move between the two Studios.
 
-import { type IRGate, GaussianState, simulate } from "./gaussian";
+import { type IRGate, type MeasurementRecord, GaussianState, SplitMix64, defaultSeed, simulate } from "./gaussian";
 import {
   type Issue,
   type NoiseSample,
@@ -37,7 +37,9 @@ export type GateKind =
   | "beam_splitter"
   | "displace"
   | "loss"
-  | "thermal_loss";
+  | "thermal_loss"
+  | "measure_homodyne"
+  | "measure_heterodyne";
 
 export type PaletteSection = "source" | "gaussian" | "nonGaussian" | "channels" | "measurements" | "control";
 
@@ -100,6 +102,21 @@ export const gateKinds: GateInfo[] = [
     summary: "Loss into an environment holding n̄ thermal photons",
     paramA: { label: "η (transmission)", default: 0.85, min: 0, max: 1 }, paramB: { label: "n̄ (thermal photons)", default: 0.1, min: 0, max: 5 },
     definition: ["a → √η a + √(1 − η) e, with e in a thermal state of n̄ photons.", "Mean → √η · mean, V → η V + (1 − η)(n̄ + ½) I, ⟨n⟩ → η ⟨n⟩ + (1 − η) n̄."] },
+  { kind: "measure_homodyne", name: "Homodyne Measurement", hoverName: "Homodyne Measurement x(φ)", symbol: "x(φ)", icon: "ps.homodyne", section: "measurements",
+    summary: "Measures one quadrature and conditions the other lanes on the result",
+    paramA: { label: "φ (quadrature angle, rad)", default: 0, min: -Math.PI, max: Math.PI },
+    definition: [
+      "Measures x = q cos φ + p sin φ (φ = 0 is q, φ = π/2 is p). One shot is drawn from N(⟨x⟩, Var x) with the run's seed.",
+      "The other lanes are conditioned on the outcome y: mean → mean + C (y − ⟨x⟩)/Var x, V → V − C Cᵀ/Var x, with C their covariance with x.",
+      "The measured lane is used up: what the engine keeps there is a record of the outcome, not a physical state.",
+    ] },
+  { kind: "measure_heterodyne", name: "Heterodyne Measurement", hoverName: "Heterodyne Measurement (q, p)", symbol: "q,p", icon: "ps.heterodyne", section: "measurements",
+    summary: "Measures both quadratures with one unit of vacuum noise and conditions the other lanes",
+    definition: [
+      "Measures q and p together. One shot is drawn from N(mean, V + I/2): the extra I/2 is the vacuum noise of measuring both.",
+      "The other lanes are conditioned on the outcome y: mean → mean + C (V + I/2)⁻¹ (y − mean), V → V − C (V + I/2)⁻¹ Cᵀ.",
+      "The measured lane is used up: what the engine keeps there is a record of the outcome, not a physical state.",
+    ] },
 ];
 
 /** Numbers that follow from a gate's current parameters, for the inspector. */
@@ -127,6 +144,10 @@ export function gateDerived(g: CanvasGate): { label: string; value: string }[] {
     case "loss": return [{ label: "Loss", value: dB(g.a) }];
     case "thermal_loss":
       return [{ label: "Loss", value: dB(g.a) }, { label: "Photons added (1 − η) n̄", value: f((1 - g.a) * g.b) }];
+    case "measure_homodyne":
+      return [{ label: "Quadrature", value: `${f(Math.cos(g.a))} q ${Math.sin(g.a) < 0 ? "−" : "+"} ${f(Math.abs(Math.sin(g.a)))} p` }, { label: "Vacuum variance", value: "0.5000" }];
+    case "measure_heterodyne":
+      return [{ label: "Vacuum variance of each outcome", value: "1.0000" }];
   }
 }
 
@@ -135,8 +156,6 @@ export const desktopOnlyGates: { kind: string; name: string; symbol: string; ico
   { kind: "inject_fock", name: "Fock State |n⟩", symbol: "|n⟩", icon: "ps.fock", section: "nonGaussian", summary: "Photon-number state with exactly n photons" },
   { kind: "inject_cat", name: "Cat State", symbol: "|cat⟩", icon: "ps.cat", section: "nonGaussian", summary: "Superposition of the coherent states |α⟩ and |−α⟩" },
   { kind: "inject_gkp", name: "GKP State", symbol: "|GKP⟩", icon: "ps.gkp", section: "nonGaussian", summary: "Grid state: a lattice of peaks in phase space" },
-  { kind: "measure_homodyne", name: "Homodyne Measurement", symbol: "x", icon: "ps.homodyne", section: "measurements", summary: "Measures one quadrature" },
-  { kind: "measure_heterodyne", name: "Heterodyne Measurement", symbol: "x,p", icon: "ps.heterodyne", section: "measurements", summary: "Measures both quadratures, with one unit of added vacuum noise" },
   { kind: "if_then", name: "Classical Control", symbol: "if", icon: "ckt.control", section: "control", summary: "Applies a gate conditioned on a measurement result" },
 ];
 
@@ -182,6 +201,8 @@ export interface CircuitDoc {
   components: PhotonicComponent[];
   process: PhotonicProcess;
   notes: string[];
+  /** Seed of the measurement outcomes (set by the app for a run; not stored in snapshots). */
+  seed?: number;
 }
 
 export const emptyDoc = (modes = 4, slots = 10): CircuitDoc => ({
@@ -214,8 +235,13 @@ export function gateToIR(g: CanvasGate): IRGate | null {
     case "displace": return { type: "displace", q: g.a, p: g.b, mode: g.mode };
     case "loss": return { type: "loss", eta: g.a, mode: g.mode };
     case "thermal_loss": return { type: "thermal_loss", eta: g.a, n_th: g.b, mode: g.mode };
+    case "measure_homodyne": return { type: "measure_homodyne", theta: g.a, mode: g.mode };
+    case "measure_heterodyne": return { type: "measure_heterodyne", mode: g.mode };
   }
 }
+
+export const isMeasurement = (g: CanvasGate): boolean => g.kind === "measure_homodyne" || g.kind === "measure_heterodyne";
+export const hasMeasurements = (doc: CircuitDoc): boolean => doc.gates.some(isMeasurement);
 
 /**
  * One spectral (Schmidt) mode of the ring sources: every ring's squeezing is scaled by `ringScale`
@@ -226,7 +252,7 @@ export interface SpectralSlice { ringScale: number; primary: boolean; detuning?:
 
 function sliceGate(g: IRGate, slice: SpectralSlice): IRGate | null {
   if (slice.primary) return g;
-  if (g.type === "squeeze" || g.type === "displace") return null;
+  if (g.type === "squeeze" || g.type === "displace" || g.type === "measure_homodyne" || g.type === "measure_heterodyne") return null;
   if (g.type === "thermal_loss") return { type: "loss", eta: g.eta, mode: g.mode };
   return g;
 }
@@ -251,6 +277,8 @@ export function materialize(doc: CircuitDoc, components = doc.components, slice:
 export function irDocument(doc: CircuitDoc): Record<string, unknown> {
   return {
     schema_version: 1,
+    // the seed fixes the measurement outcomes, so it is written only when there is something to sample
+    ...(hasMeasurements(doc) ? { seed: doc.seed ?? defaultSeed } : {}),
     modes: doc.modes,
     backend: "gaussian",
     initial_state: "vacuum",
@@ -286,6 +314,27 @@ export function validate(doc: CircuitDoc): Issue[] {
     if (g.kind === "thermal_loss" && !(g.b >= 0)) err("GATE_NTH_RANGE", "Thermal loss: n̄ must be ≥ 0.");
     if (!Number.isFinite(g.a) || !Number.isFinite(g.b)) err("GATE_PARAM_NAN", `${info.name}: parameter is not a number.`);
   }
+  // Measurements
+  const measured = new Map<number, CanvasGate>();
+  for (const g of doc.gates) if (isMeasurement(g) && (!measured.has(g.mode) || measured.get(g.mode)!.slot > g.slot)) measured.set(g.mode, g);
+  if (measured.size > 0) {
+    if (doc.process.spectral_modes && doc.components.some((c) => c.kind === "ring_sfwm")) {
+      issues.push({ severity: "error", code: "MEASUREMENT_SPECTRAL_MODES", itemId: [...measured.values()][0].id,
+        message: "Measurements cannot be combined with Simulate spectral modes yet: turn the option off in Circuit Config." });
+    }
+    const late = (lanes: number[], slot: number, id: string, name: string) => {
+      for (const m of lanes) {
+        const first = measured.get(m);
+        if (first && slot > first.slot && first.id !== id) {
+          issues.push({ severity: "warning", code: "AFTER_MEASUREMENT", itemId: id,
+            message: `${name} comes after the measurement of lane ${m} (slot ${first.slot}). A measured lane is used up, so results on it are not physical.` });
+          return;
+        }
+      }
+    };
+    for (const g of doc.gates) late(gateLanes(g), g.slot, g.id, gateInfo(g.kind).name);
+    for (const c of doc.components) late(Array.from({ length: c.span }, (_, i) => c.mode + i), c.slot, c.id, c.label);
+  }
   issues.push(...componentIssues(doc.components, doc.process, doc.modes, (m, s) => gateCells.has(`${m}:${s}`)));
   for (const c of doc.components) {
     if (c.slot >= doc.slots) issues.push({ severity: "error", code: "PHOTONIC_SLOT_OUT_OF_RANGE", message: `${c.label} is past the last slot.`, itemId: c.id });
@@ -316,9 +365,10 @@ export function spectralSummary(doc: CircuitDoc): SpectralSummary | null {
 }
 
 /** Final state of every simulated spectral mode (one state when `spectral` is null). */
-export function simulateModes(doc: CircuitDoc, spectral: SpectralSummary | null, components = doc.components, detuning?: Detuning): GaussianState[] {
-  if (!spectral) return [simulate(doc.modes, materialize(doc, components, { ringScale: 1, primary: true, detuning }))];
-  return spectral.weights.map((w, k) => simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(w), primary: k === 0, detuning })));
+export function simulateModes(doc: CircuitDoc, spectral: SpectralSummary | null, components = doc.components, detuning?: Detuning, generator?: SplitMix64): GaussianState[] {
+  const rng = generator ?? new SplitMix64(doc.seed ?? defaultSeed);
+  if (!spectral) return [simulate(doc.modes, materialize(doc, components, { ringScale: 1, primary: true, detuning }), rng)];
+  return spectral.weights.map((w, k) => simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(w), primary: k === 0, detuning }), rng));
 }
 
 export interface RunResult {
@@ -330,7 +380,10 @@ export interface RunResult {
   spectral: SpectralSummary | null;
   gateCount: number;
   meanPhotonNumber: number;
-  perMode: { mode: number; meanPhotons: number; purity: number }[];
+  /** `measured` lanes are used up: their photon number and purity are not those of a physical state. */
+  perMode: { mode: number; meanPhotons: number; purity: number; measured: boolean }[];
+  /** Homodyne and heterodyne outcomes of this shot, in gate order. */
+  measurements: MeasurementRecord[];
   clicks: ClickStatistics | null;
   clickNote?: string;
   /** Detectors in lane order, as used for `clicks` and `pnr`. */
@@ -361,7 +414,8 @@ export function run(doc: CircuitDoc): RunResult {
     spectral,
     gateCount: gates.length,
     meanPhotonNumber: sum((s) => s.totalMeanPhotonNumber()),
-    perMode: Array.from({ length: doc.modes }, (_, m) => ({ mode: m, meanPhotons: sum((s) => s.meanPhotonNumber(m)), purity: state.modePurity(m) })),
+    perMode: Array.from({ length: doc.modes }, (_, m) => ({ mode: m, meanPhotons: sum((s) => s.meanPhotonNumber(m)), purity: state.modePurity(m), measured: state.measuredModes().includes(m) })),
+    measurements: state.measurements,
     clicks,
     clickNote,
     detectors,
@@ -415,6 +469,8 @@ function stat(xs: number[]): Stat {
 export function monteCarlo(doc: CircuitDoc, opts: MonteCarloOptions, onProgress?: Progress): MonteCarloResult {
   const t0 = performance.now();
   const r = rng(opts.seed);
+  // one stream of measurement outcomes for the whole study, so every sample is a new shot
+  const shots = new SplitMix64(opts.seed);
   const detectors = detectorsOf(doc.components);
   const spectral = spectralSummary(doc);
   const n: number[] = [], p0: number[] = [], clicks: number[] = [];
@@ -430,7 +486,7 @@ export function monteCarlo(doc: CircuitDoc, opts: MonteCarloOptions, onProgress?
       if (g.kind === "loss" || g.kind === "thermal_loss") return { ...g, a: Math.min(Math.max(g.a + noise.eta[g.mode], 0), 1) };
       return g;
     });
-    const states = simulateModes({ ...doc, gates }, spectral, components);
+    const states = simulateModes({ ...doc, gates }, spectral, components, undefined, shots);
     n.push(states.reduce((a, s) => a + s.totalMeanPhotonNumber(), 0));
     if (detectors.length > 0 && detectors.length <= 16) {
       const perturbedDetectors = detectorsOf(components);
@@ -570,6 +626,8 @@ function fromIR(payload: Json): CircuitDoc {
       case "displace": gate = makeGate("displace", mode, 0, { a: num(g.q), b: num(g.p) }); break;
       case "loss": gate = makeGate("loss", mode, 0, { a: num(g.eta, 1) }); break;
       case "thermal_loss": case "thermalloss": gate = makeGate("thermal_loss", mode, 0, { a: num(g.eta, 1), b: num(g.n_th) }); break;
+      case "measure_homodyne": case "homodyne": gate = makeGate("measure_homodyne", mode, 0, { a: num(g.theta) }); break;
+      case "measure_heterodyne": case "heterodyne": gate = makeGate("measure_heterodyne", mode, 0); break;
       default: skipped.add(type);
     }
     if (!gate) return;
@@ -580,6 +638,7 @@ function fromIR(payload: Json): CircuitDoc {
   if (skipped.size > 0) doc.notes.push(`Not supported in the web Studio yet, skipped: ${[...skipped].join(", ")}.`);
   const meta = dict(payload.metadata);
   doc.name = typeof meta.circuit === "string" ? meta.circuit : "IR circuit";
+  if (typeof payload.seed === "number" && Number.isSafeInteger(payload.seed) && payload.seed >= 0) doc.seed = payload.seed;
   fitGrid(doc);
   return doc;
 }

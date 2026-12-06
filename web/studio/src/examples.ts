@@ -50,10 +50,28 @@ function gaussianGates(): CircuitDoc {
   return doc;
 }
 
+function eprHomodyne(): CircuitDoc {
+  const doc = emptyDoc(2, 7);
+  doc.name = "EPR correlations (homodyne)";
+  doc.gates.push(
+    makeGate("source_squeezed", 0, 0, { a: 0.8 }),
+    makeGate("source_squeezed", 1, 0, { a: 0.8 }),
+    makeGate("phase", 1, 1, { a: Math.PI / 2 }),
+    makeGate("beam_splitter", 0, 2, { mode2: 1, a: Math.PI / 4 }),
+    makeGate("loss", 0, 3, { a: 0.95 }),
+    makeGate("loss", 1, 3, { a: 0.95 }),
+    // measuring q on lane 0 squeezes q on lane 1 below vacuum: the second measurement shows it
+    makeGate("measure_homodyne", 0, 4, { a: 0 }),
+    makeGate("measure_homodyne", 1, 5, { a: 0 }),
+  );
+  return doc;
+}
+
 export const examples: Example[] = [
   { id: "pair", name: "Heralded pair source", summary: "Ring, Bragg filter, AMZI demux, 2 SNSPDs", load: async () => pairSource() },
   { id: "mesh", name: "Two sources into an MZI mesh", summary: "2 rings, 3 MZIs, 4 SNSPDs", load: async () => interferometer() },
   { id: "gates", name: "Two-mode squeezer (gates)", summary: "Squeezed sources, a beam splitter and loss", load: async () => gaussianGates() },
+  { id: "epr", name: "EPR correlations (homodyne)", summary: "Two-mode squeezing, loss, homodyne on both lanes", load: async () => eprHomodyne() },
   {
     id: "qpp8", name: "QPP-8 chip (netlist)", summary: "8 modes, 4 rings, 28-MZI mesh, 8 SNSPDs",
     load: async () => {

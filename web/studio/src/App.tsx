@@ -71,12 +71,16 @@ function runLines(doc: CircuitDoc, r: RunResult): string[] {
     `circuit "${doc.name}" · modes=${doc.modes} · ir_gates=${r.gateCount} · components=${doc.components.length}`,
     `status: success · elapsed=${r.elapsedMs.toFixed(2)} ms`,
     `mean_photon_number = ${r.meanPhotonNumber.toFixed(10)}`,
-    ...r.perMode.map((p) => `  mode ${String(p.mode).padStart(2)}  <n>=${p.meanPhotons.toFixed(8)}  purity=${p.purity.toFixed(8)}`),
+    ...r.perMode.map((p) => (p.measured ? `  mode ${String(p.mode).padStart(2)}  measured` : `  mode ${String(p.mode).padStart(2)}  <n>=${p.meanPhotons.toFixed(8)}  purity=${p.purity.toFixed(8)}`)),
   ];
   if (r.clicks) {
     lines.push(`clicks (${r.clicks.labels.length} SNSPD): p_no_click=${r.clicks.noClickProbability.toFixed(8)}  mean_clicks=${r.clicks.meanClicks.toFixed(8)}  sum_p=${r.clicks.totalProbability.toFixed(8)}`);
     for (const t of r.clicks.topPatterns.slice(0, 4)) lines.push(`  ${t.bits}  ${t.probability.toFixed(8)}`);
   } else if (r.clickNote) lines.push(`clicks: ${r.clickNote}`);
+  for (const m of r.measurements) {
+    const what = m.kind === "homodyne" ? `homodyne phi=${(m.theta ?? 0).toFixed(6)}` : "heterodyne";
+    lines.push(`measurement gate ${m.index} · mode ${m.mode} · ${what} · outcome=[${m.values.map((v) => v.toFixed(8)).join(", ")}] · mean=[${m.mean.map((v) => v.toFixed(8)).join(", ")}] · cov=[${m.cov.map((v) => v.toFixed(8)).join(", ")}]`);
+  }
   if (r.spectral) {
     lines.push(`spectral: ${r.spectral.weights.length} Schmidt modes (${(100 * r.spectral.captured).toFixed(2)}% of pairs)  purity=${r.spectral.purity.toFixed(6)}  K=${r.spectral.schmidtNumber.toFixed(4)}`);
   }
@@ -157,13 +161,15 @@ export function App() {
   }, [dispatch, notify]);
 
   const issues = useMemo(() => validate(doc), [doc]);
+  // the circuit with the seed of its measurement outcomes, for exports and background jobs
+  const seeded = useMemo(() => ({ ...doc, seed }), [doc, seed]);
   const blocking = issues.filter((i) => i.severity === "error");
   useEffect(() => {
     let alive = true;
     if (blocking.length) { setIrHash(""); return; }
-    void sha256(JSON.stringify(irDocument(doc))).then((h) => alive && setIrHash(h));
+    void sha256(JSON.stringify(irDocument(seeded))).then((h) => alive && setIrHash(h));
     return () => { alive = false; };
-  }, [doc, blocking.length]);
+  }, [seeded, blocking.length]);
 
   const liveAllowed = live && detectorsOf(doc.components).length <= AUTO_RUN_DETECTOR_LIMIT;
   const deferred = useDeferredValue(doc);
@@ -171,8 +177,8 @@ export function App() {
     const errs = validate(d).filter((i) => i.severity === "error");
     if (d.gates.length === 0 && d.components.length === 0) return { result: null, error: null };
     if (errs.length > 0) return { result: null, error: `Fix ${errs.length} error${errs.length > 1 ? "s" : ""} to run: ${errs[0].message}` };
-    try { return { result: run(d), error: null }; } catch (e) { return { result: null, error: (e as Error).message }; }
-  }, []);
+    try { return { result: run({ ...d, seed }), error: null }; } catch (e) { return { result: null, error: (e as Error).message }; }
+  }, [seed]);
   const liveOutput = useMemo(() => (liveAllowed ? compute(deferred) : null), [liveAllowed, deferred, compute]);
   const output = liveAllowed ? liveOutput : manual;
   const result = output?.result ?? null;
@@ -216,7 +222,7 @@ export function App() {
   };
   const compileNow = () => {
     if (blocking.length) { setBottomTab("validation"); notify("Fix validation errors before compiling", true); return; }
-    const ir = irDocument(doc) as { gates?: unknown[] };
+    const ir = irDocument(seeded) as { gates?: unknown[] };
     setRunLog([`compile: ${doc.name}`, `schema_version=1 · modes=${doc.modes} · ir_gates=${ir.gates?.length ?? 0}`, `sha256=${irHash || "(computing)"}`, "status: compiled (use Export to download the IR)"]);
     setBottomTab("output");
     setPhase("finished");
@@ -232,6 +238,7 @@ export function App() {
   const openFile = async (file: File, expectNetlist = false) => {
     try {
       const loaded = openDocument(JSON.parse(await file.text()));
+      if (loaded.seed !== undefined) setSeed(loaded.seed);
       if (expectNetlist && loaded.notes.length === 0 && loaded.components.length === 0) throw new Error("not a qpp-netlist");
       if (loaded.name === "Imported circuit" || loaded.name === "IR circuit") loaded.name = file.name.replace(/\.json$/i, "");
       load(loaded, file.name);
@@ -277,11 +284,12 @@ export function App() {
       seed,
       permalink: await permalink(),
       snapshot: toSnapshot(doc),
-      ir: irDocument(doc),
+      ir: irDocument(seeded),
       results: {
         gate_count: r.gateCount,
         mean_photon_number: r.meanPhotonNumber,
         per_mode: r.perMode,
+        measurements: r.measurements,
         mean: Array.from(r.state.mean),
         covariance: r.state.covariance(),
         clicks: r.clicks,
@@ -296,7 +304,7 @@ export function App() {
   };
   const exportIR = () => {
     if (blocking.length) { notify("Fix validation errors before exporting IR", true); return; }
-    download(`${slug(doc.name)}.ir.json`, irDocument(doc));
+    download(`${slug(doc.name)}.ir.json`, irDocument(seeded));
   };
   const exportGDS = () => {
     const layout = layoutOf(doc);
@@ -455,7 +463,7 @@ export function App() {
       </div>
       <BottomPanel tab={bottomTab} setTab={setBottomTab} issues={issues} status={statusText} output={shownLog} audit={audit}
         locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }} />
-      {analysis && <AnalysisModal doc={doc} result={result} seed={seed} blocked={blocking.length > 0} onClose={() => setAnalysis(false)}
+      {analysis && <AnalysisModal doc={seeded} result={result} seed={seed} blocked={blocking.length > 0} onClose={() => setAnalysis(false)}
         onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log(`analysis.${line.split(" ")[0]}`, line.split(" (")[0]); }}
         onApply={(target, value) => {
           // one undoable edit: the whole document with that parameter changed
