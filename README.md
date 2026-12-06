@@ -153,7 +153,3 @@ CLion is recommended for contributor workflows (debugging, stepping through code
 | [PennyLane](https://docs.pennylane.ai/) | Differentiable quantum programming and quantum ML framework | Photonics via plugins (not photonic-only core) | Local simulators + hardware integrations via devices/plugins | Hybrid quantum-classical ML workflows, gradient-based circuit research, and QEC prototyping/education workflows |
 | [Qibo](https://qibo.science/qibo/stable/) | General quantum middleware (simulation + hardware control ecosystem) | Not photonic-specific by default | Classical simulation backends + self-hosted hardware control stack | General quantum algorithm development and hardware-control integration |
 | [QuTiP](https://qutip.readthedocs.io/en/latest/) | Open quantum-system dynamics and quantum optics simulation toolkit | Broad quantum optics modeling (not photonic-QPU specific) | Local numerical simulation toolkit | Physics-first quantum optics/open-system simulation and education |
-
-## Citing
-
-If you use SchroSIM in research, please cite it using [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button). The photon statistics of the web Studio are validated against The Walrus: see [Photon Statistics Validation](https://gottesman-software.github.io/SchroSIM/validation/web-studio-pnr/).
