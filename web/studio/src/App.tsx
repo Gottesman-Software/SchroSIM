@@ -330,7 +330,8 @@ export function App() {
     downloadBytes(`${slug(doc.name)}.gds`, bytes, "application/octet-stream");
     const [x0, y0, x1, y1] = layout.bbox;
     log("export.gds", `${slug(doc.name)}.gds  ${(x1 - x0).toFixed(0)} x ${(y1 - y0).toFixed(0)} um, ${layout.shapes.length} shapes, ${bytes.length} bytes`);
-    notify(["Exported GDS layout draft (not DRC checked).", ...layout.notes].join(" "));
+    const failed = layout.checks.filter((c) => !c.ok).length;
+    notify([`Exported GDS layout draft (gdsfactory generic layers; ${layout.checks.length - failed} of ${layout.checks.length} own checks pass; no foundry DRC).`, ...layout.notes].join(" "), failed > 0);
     log("export.ir", `${slug(doc.name)}.ir.json`);
   };
   const deleteSelection = () => {

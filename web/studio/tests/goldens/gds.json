@@ -6,52 +6,92 @@
  "bbox_um": [
   -100.0,
   -457.45,
-  2549.2000000000003,
+  2900.323,
   219.15
  ],
  "layers": {
-  "1/0": {
-   "layer": 1,
+  "34/0": {
+   "layer": 34,
    "datatype": 0,
-   "paths": 13,
-   "polygons": 0,
+   "paths": 11,
+   "polygons": 112,
    "texts": 0,
-   "pathLengthUm": 5850.6725196905445
+   "pathLengthUm": 5260.093113769246
   },
-  "11/0": {
-   "layer": 11,
+  "47/0": {
+   "layer": 47,
    "datatype": 0,
    "paths": 1,
-   "polygons": 0,
-   "texts": 0,
-   "pathLengthUm": 220.0
-  },
-  "12/0": {
-   "layer": 12,
-   "datatype": 0,
-   "paths": 2,
    "polygons": 2,
    "texts": 0,
-   "pathLengthUm": 40.0
+   "pathLengthUm": 287.4469999999999
   },
-  "20/0": {
-   "layer": 20,
+  "300/0": {
+   "layer": 300,
    "datatype": 0,
    "paths": 2,
    "polygons": 4,
    "texts": 0,
-   "pathLengthUm": 208.0
+   "pathLengthUm": 160.8
   },
-  "2/0": {
-   "layer": 2,
+  "68/0": {
+   "layer": 68,
    "datatype": 0,
+   "paths": 0,
+   "polygons": 5,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "49/0": {
+   "layer": 49,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 6,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "46/0": {
+   "layer": 46,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 6,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "44/0": {
+   "layer": 44,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 6,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "45/0": {
+   "layer": 45,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 6,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "43/0": {
+   "layer": 43,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 6,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "1/10": {
+   "layer": 1,
+   "datatype": 10,
    "paths": 0,
    "polygons": 2,
    "texts": 0,
    "pathLengthUm": 0.0
   },
-  "99/0": {
-   "layer": 99,
+  "64/0": {
+   "layer": 64,
    "datatype": 0,
    "paths": 0,
    "polygons": 1,
@@ -63,30 +103,29 @@
    "datatype": 0,
    "paths": 0,
    "polygons": 0,
-   "texts": 6,
+   "texts": 8,
    "pathLengthUm": 0.0
   }
  },
  "path_widths_um": {
-  "1/0": [
+  "34/0": [
    1.0
   ],
-  "11/0": [
-   3.0
+  "47/0": [
+   2.5
   ],
-  "12/0": [
-   6.0
-  ],
-  "20/0": [
-   0.2
+  "300/0": [
+   0.1
   ]
  },
- "ring_radius_um": 112.99991756762711,
+ "ring_radius_um": 112.9999381653981,
  "labels": [
-  "Heralded pair source | SchroSIM layout draft | WG 1 um | not DRC checked",
+  "Heralded pair source | SchroSIM layout draft | gdsfactory generic layers | WGN 1 um | no foundry DRC",
   "bragg",
   "demux",
   "idler",
+  "in0",
+  "in1",
   "ring",
   "signal"
  ]

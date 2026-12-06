@@ -24,7 +24,8 @@ export const stack = {
   core: 0.8, // silicon nitride waveguide core
   topCladding: 3.0, // oxide over the core
   heater: 0.4, // heater filament on the cladding
-  metal: 1.0, // contact pads
+  via: 1.5, // via stack between the heater level and the top metal
+  metal: 1.0, // top metal: contact pads
   detector: 0.05, // nanowire film on the core (drawn thicker than the ~0.01 um film)
 } as const;
 
@@ -169,7 +170,6 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
   const materials = {
     substrate: new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.55, metalness: 0.35 }),
     cladding: new THREE.MeshPhysicalMaterial({ color: 0x9cc4ff, transparent: true, opacity: 0.1, roughness: 0.15, depthWrite: false, side: THREE.DoubleSide }),
-    grating: new THREE.MeshStandardMaterial({ color: 0x5fd0c0, emissive: 0x16443f, transparent: true, opacity: 0.55, depthWrite: false }),
     heater: new THREE.MeshStandardMaterial({ color: 0xc27a2c, roughness: 0.5, metalness: 0.3, emissive: 0x3a1a00 }),
     metal: new THREE.MeshStandardMaterial({ color: 0xe5b64f, roughness: 0.45, metalness: 0.35, emissive: 0x4a3508 }),
     detector: new THREE.MeshStandardMaterial({ color: 0xc4b5fd, emissive: 0x6d4fd6, emissiveIntensity: 0.9, roughness: 0.4 }),
@@ -235,7 +235,10 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
 
     // waveguide cores as one mesh, plus hairlines so that a 1 um core never drops below a pixel
     const positions: number[] = [], along: number[] = [], indices: number[] = [], linePoints: number[] = [];
-    const byLayer: Record<string, THREE.BufferGeometry[]> = { grating: [], heater: [], metal: [], detector: [] };
+    const byLayer: Record<string, THREE.BufferGeometry[]> = { heater: [], metal: [], detector: [] };
+    const corePolygons: THREE.BufferGeometry[] = [];
+    const detectorLeads = layout.shapes.flatMap((s) => (s.kind === "polygon" && s.layer === "detector"
+      ? [[Math.min(...s.points.map((p) => p[0])), Math.min(...s.points.map((p) => p[1])), Math.max(...s.points.map((p) => p[0])), Math.max(...s.points.map((p) => p[1]))]] : []));
     const sweep = (s: Extract<Shape, { kind: "path" }>, z0: number, z1: number) => {
       const p: number[] = [], a: number[] = [], i: number[] = [];
       ribbon(s.points, s.width, z0, z1, p, a, i, 0);
@@ -254,11 +257,27 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
         }
         continue;
       }
-      const [z0, z1] = s.layer === "grating" ? [zBox, zCore + 0.3 * k]
-        : s.layer === "heater" ? [zTop, zTop + stack.heater * k]
-        : s.layer === "metal" ? [zTop, zTop + stack.metal * k]
-        : [zCore, zCore + stack.detector * k];
-      byLayer[s.layer]?.push(s.kind === "path" ? sweep(s, z0, z1) : prism(s.points as P2[], z0, z1));
+      if (s.layer === "waveguide") {
+        // tapers and grating teeth: polygons on the core layer
+        const g = prism(s.points as P2[], zBox, zCore);
+        const x = g.getAttribute("position");
+        g.setAttribute("along", new THREE.Float32BufferAttribute(Array.from({ length: x.count }, (_, i) => x.getX(i)), 1));
+        corePolygons.push(g);
+        continue;
+      }
+      const zPad = zTop + stack.via * k;
+      let range: [number, number] | null = null;
+      if (s.layer === "heater") range = [zTop, zTop + stack.heater * k];
+      else if (s.layer === "metal") range = [zPad, zPad + stack.metal * k];
+      else if (s.layer === "detector") range = [zCore, zCore + stack.detector * k];
+      else if (s.layer === "m2" && s.kind === "polygon") {
+        // the via stack as one pillar; under a detector pad it reaches down to the nanowire film
+        const cx = (s.points[0][0] + s.points[2][0]) / 2, cy = (s.points[0][1] + s.points[2][1]) / 2;
+        range = [detectorLeads.some(([x0, y0, x1, y1]) => cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) ? zCore : zTop, zPad];
+      }
+      if (!range) continue; // openings, outlines and pins have no solid
+      const name = s.layer === "m2" ? "metal" : s.layer;
+      byLayer[name].push(s.kind === "path" ? sweep(s, range[0], range[1]) : prism(s.points as P2[], range[0], range[1]));
     }
     if (positions.length > 0) {
       const g = new THREE.BufferGeometry();
@@ -270,6 +289,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
       lg.setAttribute("position", new THREE.Float32BufferAttribute(linePoints, 3));
       content.add(new THREE.LineSegments(lg, lineMaterial));
     }
+    for (const g of corePolygons) content.add(new THREE.Mesh(g, waveguideMaterial));
     for (const [name, list] of Object.entries(byLayer)) {
       for (const g of list) content.add(new THREE.Mesh(g, materials[name as keyof typeof byLayer & keyof typeof materials] as THREE.Material));
     }
@@ -278,7 +298,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
     const labelHeight = layout.lanePitchUm * 0.2;
     for (const f of layout.footprints) {
       const [fx0, fy0, fx1, fy1] = f.bbox;
-      const g = prism([[fx0, fy0], [fx1, fy0], [fx1, fy1], [fx0, fy1]], 0, zTop + stack.metal * k);
+      const g = prism([[fx0, fy0], [fx1, fy0], [fx1, fy1], [fx0, fy1]], 0, zTop + (stack.via + stack.metal) * k);
       const mesh = new THREE.Mesh(g, materials.footprint);
       mesh.userData = { id: f.id, label: f.label };
       footprints.push(mesh);
@@ -287,7 +307,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
       if (options.labels) {
         const sprite = textSprite(f.label, "#9fb0c8", labelHeight);
         sprite.center.set(0, 0);
-        sprite.position.set(fx0 + labelHeight * 0.3, zTop + stack.metal * k + labelHeight * 0.4, -fy1 + labelHeight * 0.2);
+        sprite.position.set(fx0 + labelHeight * 0.3, zTop + (stack.via + stack.metal) * k + labelHeight * 0.4, -fy1 + labelHeight * 0.2);
         content.add(sprite);
       }
     }
