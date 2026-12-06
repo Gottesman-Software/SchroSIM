@@ -86,3 +86,7 @@ Recommended gate order:
 4. `bash scripts/compute-benchmark-scaling.sh --baseline docs/benchmarks/compute-scaling-baseline.json --max-regression-pct 180`
 
 If step 4 fails on routing mismatch, treat it as a policy/routing regression, not a raw latency fluctuation.
+
+## Photon Statistics Against The Walrus
+
+The web Studio's photon-number statistics (distributions, g2 correlations, heralded statistics) are checked against The Walrus and closed-form results in CI. See [Photon Statistics Validation](validation/web-studio-pnr.md) for the error table, the method and how to reproduce it.

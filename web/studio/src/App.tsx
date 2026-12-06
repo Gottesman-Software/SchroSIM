@@ -2,6 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { type CircuitDoc, type RunResult, emptyDoc, gateInfo, irDocument, openDocument, run, toSnapshot, validate } from "./engine/circuit";
 import { detectorsOf } from "./engine/photonic";
 import { examples, pairSource } from "./examples";
+import { decodeShare, encodeShare, shareToken } from "./share";
 import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
 import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
@@ -65,6 +66,11 @@ function runLines(doc: CircuitDoc, r: RunResult): string[] {
     lines.push(`clicks (${r.clicks.labels.length} SNSPD): p_no_click=${r.clicks.noClickProbability.toFixed(8)}  mean_clicks=${r.clicks.meanClicks.toFixed(8)}  sum_p=${r.clicks.totalProbability.toFixed(8)}`);
     for (const t of r.clicks.topPatterns.slice(0, 4)) lines.push(`  ${t.bits}  ${t.probability.toFixed(8)}`);
   } else if (r.clickNote) lines.push(`clicks: ${r.clickNote}`);
+  if (r.pnr) {
+    const t = r.pnr.total;
+    lines.push(`pnr (${r.pnr.detectors.length} detectors): <N>=${t.mean.toFixed(8)}  var(N)=${t.variance.toFixed(8)}  P(N=0..3)=${t.probabilities.slice(0, 4).map((p) => p.toFixed(6)).join(" ")}`);
+    for (const d of r.pnr.detectors) lines.push(`  ${d.label.padEnd(10)} mode ${String(d.mode).padStart(2)}  <n>=${d.mean.toFixed(8)}  g2(0)=${d.g2 === null ? "n/a" : d.g2.toFixed(6)}`);
+  }
   return lines;
 }
 
@@ -91,7 +97,7 @@ export function App() {
   const [lastRunAt, setLastRunAt] = useState<string | null>(null);
   const [irHash, setIrHash] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const openMenu = (x: number, y: number) => setMenu({ x: Math.max(4, Math.min(x, window.innerWidth - 244)), y: Math.max(4, Math.min(y, window.innerHeight - 380)) });
+  const openMenu = (x: number, y: number) => setMenu({ x: Math.max(4, Math.min(x, window.innerWidth - 244)), y: Math.max(4, Math.min(y, window.innerHeight - 440)) });
   const fileRef = useRef<HTMLInputElement>(null);
   const netlistRef = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
@@ -114,6 +120,27 @@ export function App() {
   }, [doc]);
   useEffect(() => { if (selectedMode !== null && selectedMode >= doc.modes) setSelectedMode(null); }, [doc.modes, selectedMode]);
   useEffect(() => { if (selected) { setSelectedMode(null); setInspectorTab("selection"); } }, [selected]);
+
+  useEffect(() => {
+    const fromHash = async () => {
+      const token = shareToken(window.location.hash);
+      if (!token) return;
+      try {
+        const shared = await decodeShare(token);
+        const loaded = openDocument(shared.snapshot);
+        dispatch({ type: "load", doc: loaded });
+        if (typeof shared.seed === "number") setSeed(shared.seed);
+        notify(`Opened "${loaded.name}" from the link.`);
+      } catch (e) {
+        notify(`Could not open the link: ${(e as Error).message}`, true);
+      }
+      // Drop the fragment so a reload keeps later edits instead of reopening the link.
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    };
+    void fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, [dispatch, notify]);
 
   const issues = useMemo(() => validate(doc), [doc]);
   const blocking = issues.filter((i) => i.severity === "error");
@@ -211,6 +238,43 @@ export function App() {
     setLastSave(clock());
     setSavedDoc(doc);
     log("document.save", `${slug(name)}.studio.json`);
+  };
+  const permalink = async () => {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    return `${base}#c=${await encodeShare({ snapshot: toSnapshot(doc), seed })}`;
+  };
+  const copyLink = async () => {
+    try {
+      const link = await permalink();
+      try { await navigator.clipboard.writeText(link); notify(`Link copied (${link.length} characters). It reproduces this circuit and seed.`); }
+      catch { window.prompt("Copy this link", link); }
+      log("share.link", `${link.length} characters`);
+    } catch (e) { notify(`Could not make a link: ${(e as Error).message}`, true); }
+  };
+  const exportBundle = async () => {
+    if (blocking.length) { notify("Fix validation errors before exporting a run bundle", true); return; }
+    const r = result ?? compute(doc).result;
+    if (!r) { notify("Nothing to export: the circuit is empty", true); return; }
+    download(`${slug(doc.name)}.run.json`, {
+      format: "schrosim-run-bundle/1",
+      created: new Date().toISOString(),
+      engine: { name: "schrosim-web", version: "0.1.0", backend: "gaussian", hbar: 1, quadrature_order: "q0 p0 q1 p1 ..." },
+      circuit_sha256: irHash,
+      seed,
+      permalink: await permalink(),
+      snapshot: toSnapshot(doc),
+      ir: irDocument(doc),
+      results: {
+        gate_count: r.gateCount,
+        mean_photon_number: r.meanPhotonNumber,
+        per_mode: r.perMode,
+        mean: Array.from(r.state.mean),
+        covariance: r.state.covariance(),
+        clicks: r.clicks,
+        photon_numbers: r.pnr,
+      },
+    });
+    log("export.bundle", `${slug(doc.name)}.run.json`);
   };
   const exportIR = () => {
     if (blocking.length) { notify("Fix validation errors before exporting IR", true); return; }
@@ -382,6 +446,8 @@ export function App() {
             <button role="menuitem" onClick={() => save(false)}>Save<kbd>⌘S</kbd></button>
             <button role="menuitem" onClick={() => save(true)}>Save As…<kbd>⇧⌘S</kbd></button>
             <button role="menuitem" disabled={blocking.length > 0} onClick={exportIR}>Export IR<kbd>schrosim-cli</kbd></button>
+            <button role="menuitem" disabled={blocking.length > 0} onClick={() => void exportBundle()}>Export Run Bundle<kbd>circuit + results</kbd></button>
+            <button role="menuitem" onClick={() => void copyLink()}>Copy Link to This Circuit</button>
             <hr />
             <div className="ctx-title">Edit</div>
             <button role="menuitem" disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })}>Undo<kbd>⌘Z</kbd></button>
