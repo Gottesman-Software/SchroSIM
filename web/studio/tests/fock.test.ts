@@ -70,9 +70,12 @@ describe("Fock path physics", () => {
     expect(s.wigner([0], [0])[0]).toBeCloseTo(-1 / Math.PI, 12);
   });
 
-  it("rotates a coherent state clockwise, the runtime's Fock-path sense", () => {
-    const m = simulateFock([{ type: "displace", q: 1, p: 0, mode: 0 }, { type: "phase", theta: 0.5, mode: 0 }], 30).moments();
-    expect(m.q).toBeCloseTo(Math.cos(0.5), 9); expect(m.p).toBeCloseTo(-Math.sin(0.5), 9);
+  it("rotates a coherent state the same way as the Gaussian engine", () => {
+    const gates = [{ type: "displace" as const, q: 0.9, p: -0.4, mode: 0 }, { type: "phase" as const, theta: 0.5, mode: 0 }];
+    const m = simulateFock(gates, 40).moments(), g = simulate(1, gates);
+    expect(m.q).toBeCloseTo(g.mean[0], 10); expect(m.p).toBeCloseTo(g.mean[1], 10);
+    // counter-clockwise
+    expect(simulateFock([{ type: "displace", q: 1, p: 0, mode: 0 }, { type: "phase", theta: 0.5, mode: 0 }], 30).moments().p).toBeCloseTo(Math.sin(0.5), 9);
   });
 
   it("refuses a Fock number at or above the cutoff", () => {

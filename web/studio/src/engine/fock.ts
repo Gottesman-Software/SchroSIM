@@ -2,9 +2,8 @@
 // basis up to a cutoff. Gates, as the runtime has them:
 //   inject_fock(n): the state becomes |n>;  inject_cat(alpha): the even cat |alpha> + |-alpha>, alpha real;
 //   displace(q, p): D(alpha) with alpha = (q + i p)/sqrt 2, as exp(alpha a† - alpha* a) by a 60-term Taylor series;
-//   phase(theta): psi_n -> exp(-i theta n) psi_n.
-// The state is renormalised after every gate. Note the phase: on this path the runtime rotates
-// a -> exp(-i theta) a, the opposite sense of its Gaussian path (a -> exp(+i theta) a).
+//   phase(theta): psi_n -> exp(i theta n) psi_n, so a -> exp(i theta) a, the sense of the Gaussian path.
+// The state is renormalised after every gate.
 
 export type FockGate =
   | { type: "phase"; theta: number; mode: number }
@@ -51,7 +50,7 @@ export class FockState {
   phase(theta: number): void {
     const re = new Float64Array(this.cutoff), im = new Float64Array(this.cutoff);
     for (let n = 0; n < this.cutoff; n++) {
-      const c = Math.cos(-theta * n), s = Math.sin(-theta * n);
+      const c = Math.cos(theta * n), s = Math.sin(theta * n);
       re[n] = this.re[n] * c - this.im[n] * s;
       im[n] = this.re[n] * s + this.im[n] * c;
     }
