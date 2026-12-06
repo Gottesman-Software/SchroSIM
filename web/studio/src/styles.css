@@ -306,3 +306,8 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 .sweep-tick { fill: var(--secondary); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .sweep-tip { position: absolute; top: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 11.5px; pointer-events: none; box-shadow: 0 6px 20px rgba(0 0 0 / 0.25); display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
 .sweep-tip-row { display: flex; align-items: center; gap: 7px; }
+
+/* job progress */
+.job { display: inline-flex; align-items: center; gap: 8px; }
+.job-track { width: 140px; height: 6px; border-radius: 3px; background: var(--input); overflow: hidden; display: inline-block; }
+.job-fill { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 80ms linear; }

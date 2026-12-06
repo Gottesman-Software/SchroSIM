@@ -3,7 +3,7 @@
 // Every point is a normal run of the circuit with that one value changed, so the sweep carries no
 // approximation of its own.
 
-import { type CanvasGate, type CircuitDoc, gateInfo, run, validate } from "./circuit";
+import { type CanvasGate, type CircuitDoc, type Progress, gateInfo, run, validate } from "./circuit";
 import { type PhotonicProcess, kindInfo, processFields, spectralFields } from "./photonic";
 import { heraldedStatisticsMulti } from "./pnr";
 
@@ -72,7 +72,7 @@ export interface ParameterSweepOptions { from: number; to: number; points: numbe
 
 const MAX_SERIES = 8;
 
-export function sweepParameter(doc: CircuitDoc, target: SweepTarget, options: ParameterSweepOptions): ParameterSweepResult {
+export function sweepParameter(doc: CircuitDoc, target: SweepTarget, options: ParameterSweepOptions, onProgress?: Progress): ParameterSweepResult {
   const t0 = performance.now();
   const n = Math.max(2, Math.round(options.points));
   const values = Array.from({ length: n }, (_, i) => options.from + ((options.to - options.from) * i) / (n - 1));
@@ -86,6 +86,7 @@ export function sweepParameter(doc: CircuitDoc, target: SweepTarget, options: Pa
   };
   let invalid = 0;
   values.forEach((v, i) => {
+    onProgress?.(i, n);
     const d = target.apply(doc, v);
     if (validate(d).some((issue) => issue.severity === "error")) { invalid++; return; }
     const r = run(d);

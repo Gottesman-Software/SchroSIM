@@ -340,6 +340,9 @@ export function rng(seed: number): { uniform: () => number; normal: () => number
   return { uniform, normal };
 }
 
+/** Called before each step of a long computation with the number of steps done and the total. */
+export type Progress = (done: number, total: number) => void;
+
 export interface MonteCarloOptions { samples: number; phaseSigma: number; etaSigma: number; seed: number }
 
 export interface Stat { mean: number; std: number; min: number; max: number }
@@ -360,13 +363,14 @@ function stat(xs: number[]): Stat {
 
 /** Per-lane phase and transmission errors perturb components (as in the desktop Studio) and the
  * phase and loss gates on the same lane. */
-export function monteCarlo(doc: CircuitDoc, opts: MonteCarloOptions): MonteCarloResult {
+export function monteCarlo(doc: CircuitDoc, opts: MonteCarloOptions, onProgress?: Progress): MonteCarloResult {
   const t0 = performance.now();
   const r = rng(opts.seed);
   const detectors = detectorsOf(doc.components);
   const spectral = spectralSummary(doc);
   const n: number[] = [], p0: number[] = [], clicks: number[] = [];
   for (let s = 0; s < opts.samples; s++) {
+    onProgress?.(s, opts.samples);
     const noise: NoiseSample = {
       phase: Array.from({ length: doc.modes }, () => r.normal() * opts.phaseSigma),
       eta: Array.from({ length: doc.modes }, () => r.normal() * opts.etaSigma),

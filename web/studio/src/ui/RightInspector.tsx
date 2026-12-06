@@ -4,7 +4,9 @@ import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processField
 import { jointSpectralIntensity, schmidtDecomposition } from "../engine/spectral";
 import { examples } from "../examples";
 import { heraldedStatisticsMulti } from "../engine/pnr";
-import { defaultMaxPhotons, jointPatterns, maxPatternDetectors, patternCount, patternsCSV } from "../engine/patterns";
+import { type JointPatterns, defaultMaxPhotons, jointPatterns, maxPatternDetectors, patternCount, patternsCSV } from "../engine/patterns";
+import { plainStates } from "../engine/jobs";
+import { useJob } from "./useJob";
 import { fileSlug, saveText } from "./LineChart";
 import { type Action, findItem } from "../store";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
@@ -311,20 +313,42 @@ function PatternPanel({ result, name }: { result: RunResult; name: string }) {
   while (quick < limit && patternCount(k, quick + 1) ** 2 <= 2.5e5) quick++;
   const [choice, setChoice] = useState<number | null>(null);
   const n = Math.min(choice ?? Math.max(quick, 1), limit);
-  const joint = useMemo(() => (k > 0 && k <= maxPatternDetectors ? jointPatterns(result.states, result.detectors, n) : null), [result, k, n]);
+  // Small tables are rebuilt in place; larger ones go to the worker so typing and dragging stay smooth.
+  const small = patternCount(k, n) ** 2 <= 2.5e5;
+  const direct = useMemo(() => (small && k > 0 && k <= maxPatternDetectors ? jointPatterns(result.states, result.detectors, n) : null), [result, k, n, small]);
+  const [remote, setRemote] = useState<{ result: RunResult; n: number; joint: JointPatterns | null } | null>(null);
+  const job = useJob();
+  const { run: runJob, cancel: cancelJob } = job;
+  useEffect(() => {
+    if (small || k === 0 || k > maxPatternDetectors) return;
+    runJob({ kind: "patterns", states: plainStates(result.states), detectors: result.detectors, maxPhotons: n }, (joint) => setRemote({ result, n, joint }));
+    return cancelJob;
+  }, [result, k, n, small, runJob, cancelJob]);
   if (k === 0) return null;
   if (k > maxPatternDetectors) return <div className="caption secondary">Joint patterns need at most {maxPatternDetectors} detectors (this circuit has {k}).</div>;
-  if (!joint) return <div className="caption secondary">Joint patterns could not be computed for this state.</div>;
+  const fresh = remote && remote.result === result && remote.n === n;
+  const joint = small ? direct : fresh ? remote.joint : null;
+  const picker = (
+    <div className="kv" style={{ alignItems: "center" }}>
+      <span>Photons in total, up to</span>
+      <select className="select" value={n} onChange={(e) => setChoice(Number(e.target.value))} aria-label="Largest total photon number">
+        {Array.from({ length: limit }, (_, i) => i + 1).map((v) => <option key={v} value={v}>{v} ({patternCount(k, v)} patterns)</option>)}
+      </select>
+    </div>
+  );
+  if (!joint) {
+    return (
+      <>
+        {picker}
+        <div className="caption secondary">{!small && !fresh ? (job.error ?? `Computing ${patternCount(k, n)} patterns…`) : "Joint patterns could not be computed for this state."}</div>
+      </>
+    );
+  }
   const top = joint.patterns.slice(0, 10);
   return (
     <>
       <div className="caption secondary">Probability of each photon-number pattern (one count per detector, in the order {joint.labels.join(", ")}). Exact; checked against The Walrus.</div>
-      <div className="kv" style={{ alignItems: "center" }}>
-        <span>Photons in total, up to</span>
-        <select className="select" value={n} onChange={(e) => setChoice(Number(e.target.value))} aria-label="Largest total photon number">
-          {Array.from({ length: limit }, (_, i) => i + 1).map((v) => <option key={v} value={v}>{v} ({patternCount(k, v)} patterns)</option>)}
-        </select>
-      </div>
+      {picker}
       <KeyValueRow title={`P(total ≤ ${joint.maxPhotons})`} value={joint.captured.toFixed(5)} />
       <Bars labelWidth={Math.max(22, (k > 6 ? k : 2 * k - 1) * 7 + 4)} max={Math.max(top[0]?.probability ?? 0, 1e-12)} rows={top.map((p) => ({ label: p.counts.join(k > 6 ? "" : " "), value: p.probability, text: p.probability.toFixed(5) }))} />
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

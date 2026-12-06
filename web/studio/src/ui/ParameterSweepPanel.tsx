@@ -2,7 +2,8 @@
 // range, plot a figure of merit, read off the best value and (optionally) apply it to the circuit.
 import { useMemo, useState } from "react";
 import type { CircuitDoc } from "../engine/circuit";
-import { type ParameterSweepResult, type SweepTarget, extrema, parameterSweepCSV, sweepParameter, sweepTargets } from "../engine/paramsweep";
+import { type ParameterSweepResult, type SweepTarget, extrema, parameterSweepCSV, sweepTargets } from "../engine/paramsweep";
+import { JobButton, useJob } from "./useJob";
 import { NumericParameterEditor } from "./Editor";
 import { LineChart, fileSlug, saveText } from "./LineChart";
 
@@ -23,17 +24,15 @@ export function ParameterSweepPanel({ doc, blocked, onLog, onApply }: Props) {
   const [groupId, setGroupId] = useState("clicks");
   const [seriesName, setSeriesName] = useState("");
   const [result, setResult] = useState<ParameterSweepResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const job = useJob();
   if (!target) return null;
 
   const groups = [...new Set(targets.map((t) => t.group))];
   const runSweep = () => {
-    setBusy(true);
-    setTimeout(() => {
-      const r = sweepParameter(doc, target, { from, to, points });
-      setResult(r); setBusy(false);
+    job.run({ kind: "parameterSweep", doc, targetId: target.id, options: { from, to, points } }, (r) => {
+      setResult(r);
       onLog(`parameter_sweep "${target.group}: ${target.label}" from=${num(from)} to=${num(to)} points=${r.values.length} (${r.elapsedMs.toFixed(0)} ms)`);
-    }, 20);
+    });
   };
   const group = result?.groups.find((g) => g.id === groupId) ?? result?.groups[0];
   const pick = group?.series.find((s) => s.name === seriesName) ?? group?.series[0];
@@ -67,7 +66,7 @@ export function ParameterSweepPanel({ doc, blocked, onLog, onApply }: Props) {
         <NumericParameterEditor title="Points" integer value={points} range={[11, 501]} onChange={(v) => setPoints(Math.min(Math.max(Math.round(v), 2), 2001))} />
       </div>
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <button className="btn prominent" disabled={blocked || busy || from === to} onClick={runSweep}>{busy ? "Running…" : "Run Sweep"}</button>
+        <JobButton job={job} label="Run Sweep" disabled={blocked || from === to} onRun={runSweep} />
         <button className="btn" disabled={!result} onClick={() => result && saveText(`${fileSlug(doc.name)}.parameter-sweep.csv`, parameterSweepCSV(result))}>Export CSV</button>
         {result && result.groups.length > 0 && (
           <div className="seg">

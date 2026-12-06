@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { type CircuitDoc, type MonteCarloResult, type RunResult, type Stat, materialize, monteCarlo } from "../engine/circuit";
+import { type CircuitDoc, type MonteCarloResult, type RunResult, type Stat, materialize } from "../engine/circuit";
 import { detectorsOf } from "../engine/photonic";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
 import { Icon } from "./icons";
 import { SweepPanel } from "./SweepPanel";
+import { JobButton, useJob } from "./useJob";
 import { ParameterSweepPanel } from "./ParameterSweepPanel";
 import type { SweepTarget } from "../engine/paramsweep";
 
@@ -27,17 +28,15 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
   const [phaseSigma, setPhaseSigma] = useState(0.02);
   const [etaSigma, setEtaSigma] = useState(0.01);
   const [mc, setMc] = useState<MonteCarloResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const job = useJob();
   const gates = blocked ? 0 : materialize(doc).length;
   const d = blocked ? 0 : depth(doc);
   const detectors = detectorsOf(doc.components).length;
   const runMc = () => {
-    setBusy(true);
-    setTimeout(() => {
-      const r = monteCarlo(doc, { samples, phaseSigma, etaSigma, seed });
-      setMc(r); setBusy(false);
+    job.run({ kind: "monteCarlo", doc, options: { samples, phaseSigma, etaSigma, seed } }, (r) => {
+      setMc(r);
       onLog(`monte_carlo samples=${r.samples} seed=${seed} sigma_phase=${phaseSigma} sigma_eta=${etaSigma} <n>=${fmtStat(r.meanPhotonNumber)} (${r.elapsedMs.toFixed(0)} ms)`);
-    }, 20);
+    });
   };
   const metrics: [string, string, string][] = [
     ["Gate Count", String(gates), "function"],
@@ -67,7 +66,8 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
             <NumericParameterEditor title="Samples" integer value={samples} range={[10, 2000]} onChange={(v) => setSamples(Math.max(1, Math.round(v)))} />
             <NumericParameterEditor title="Phase σ" unit="rad" value={phaseSigma} range={[0, 0.5]} onChange={setPhaseSigma} />
             <NumericParameterEditor title="Transmission σ" value={etaSigma} range={[0, 0.2]} onChange={setEtaSigma} />
-            <button className="btn prominent" style={{ alignSelf: "flex-start" }} disabled={blocked || busy} onClick={runMc}>{busy ? "Running…" : "Run Monte Carlo"}</button>
+            <div style={{ alignSelf: "flex-start" }}><JobButton job={job} label="Run Monte Carlo" disabled={blocked} onRun={runMc} /></div>
+            {job.error && <div className="caption severity-error">{job.error}</div>}
           </div>
           <div className="card panel-box">
             <div className="headline">Results</div>
