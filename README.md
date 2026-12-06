@@ -35,6 +35,8 @@ SchroSIM Studio is focused on:
 3. analysis views for simulation and QEC outcomes,
 4. photonic component design: drag ring sources, couplers, MZIs, filters, demuxes and SNSPDs onto the canvas, edit their device parameters, and get threshold click statistics after a run.
 
+**Try it in the browser:** [SchroSIM Studio (web)](https://gottesman-software.github.io/SchroSIM/studio/). Drag components onto a circuit, edit them, and it simulates live in the page (results match the CLI to 1e-12).
+
 Studio imports and exports `qpp-netlist` files. An imported netlist becomes components you can edit, add or delete, and **Export Netlist** writes the changes (parameters, instances, connections) back to a netlist. See [docs/14-schrosim-studio.md](docs/14-schrosim-studio.md).
 
 Status: open-source studio active development.

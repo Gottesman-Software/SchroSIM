@@ -21,7 +21,7 @@ Public integration should occur through stable interfaces so enterprise features
 2. Compiler and backend-policy validation.
 3. Runtime diagnostics and failure explainability.
 4. Example circuits, benchmark baselines, and documentation quality.
-5. SchroSIM Studio: photonic components, netlist round trips, and UI tests.
+5. SchroSIM Studio: photonic components, netlist round trips, and UI tests (desktop in `core-swift/Sources/schrosim-studio/`, web in `web/studio/`). Physics changes in the Swift photonic layer need the web goldens regenerated (`bash web/studio/scripts/make-goldens.sh`).
 
 ## Development Prerequisites
 - macOS 13+ (current repo workflow target)

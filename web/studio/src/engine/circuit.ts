@@ -1,0 +1,480 @@
+// Circuit document for the web Studio: canvas gates plus photonic components on a lane x slot grid.
+// `materialize` emits IR gates in the desktop Studio's order (components of a slot go before the
+// gates of that slot, both sorted by lane), and the snapshot format is the desktop's
+// `schrosim_circuit_snapshot_v1`, so files move between the two Studios.
+
+import { type IRGate, GaussianState, simulate } from "./gaussian";
+import {
+  type Issue,
+  type NoiseSample,
+  type PhotonicComponent,
+  type PhotonicProcess,
+  componentGates,
+  componentIssues,
+  defaultProcess,
+  detectorsOf,
+  isComponentKind,
+  kindInfo,
+  lanes,
+  makeComponent,
+  newId,
+  perturbComponents,
+} from "./photonic";
+import { type ClickStatistics, clickStatistics } from "./clicks";
+import { importNetlist, isNetlist } from "./netlist";
+
+export type GateKind =
+  | "source_coherent"
+  | "source_squeezed"
+  | "phase"
+  | "squeeze"
+  | "beam_splitter"
+  | "displace"
+  | "loss"
+  | "thermal_loss";
+
+export interface GateInfo {
+  kind: GateKind;
+  name: string;
+  symbol: string;
+  color: string;
+  paramA: { label: string; default: number; min: number; max: number };
+  paramB?: { label: string; default: number; min: number; max: number };
+  summary: string;
+}
+
+export const gateKinds: GateInfo[] = [
+  { kind: "source_coherent", name: "Coherent Source", symbol: "α", color: "#34d399", summary: "Displaced vacuum (coherent state)",
+    paramA: { label: "q", default: 0.3, min: -10, max: 10 }, paramB: { label: "p", default: 0, min: -10, max: 10 } },
+  { kind: "source_squeezed", name: "Squeezed Source", symbol: "r", color: "#34d399", summary: "Squeezed vacuum",
+    paramA: { label: "r", default: 0.6, min: -3, max: 3 } },
+  { kind: "phase", name: "Phase (Rz)", symbol: "Rz", color: "#fb923c", summary: "Phase rotation of one mode",
+    paramA: { label: "theta [rad]", default: 0, min: -2 * Math.PI, max: 2 * Math.PI } },
+  { kind: "squeeze", name: "Squeeze", symbol: "S", color: "#a78bfa", summary: "Single-mode squeezing",
+    paramA: { label: "r", default: 0.8, min: -3, max: 3 } },
+  { kind: "beam_splitter", name: "Beam Splitter", symbol: "BS", color: "#60a5fa", summary: "Mixes two lanes; theta = pi/4 is 50:50",
+    paramA: { label: "theta [rad]", default: 0.25, min: -2 * Math.PI, max: 2 * Math.PI } },
+  { kind: "displace", name: "Displace", symbol: "D", color: "#34d399", summary: "Phase-space displacement",
+    paramA: { label: "q", default: 0.35, min: -10, max: 10 }, paramB: { label: "p", default: 0.2, min: -10, max: 10 } },
+  { kind: "loss", name: "Loss", symbol: "η", color: "#f87171", summary: "Pure loss channel",
+    paramA: { label: "eta", default: 0.9, min: 0, max: 1 } },
+  { kind: "thermal_loss", name: "Thermal Loss", symbol: "ηT", color: "#f87171", summary: "Loss with a thermal environment",
+    paramA: { label: "eta", default: 0.85, min: 0, max: 1 }, paramB: { label: "n_th", default: 0.1, min: 0, max: 10 } },
+];
+
+const gateMap = new Map(gateKinds.map((g) => [g.kind, g]));
+export const gateInfo = (k: GateKind): GateInfo => gateMap.get(k)!;
+export const isGateKind = (k: string): k is GateKind => gateMap.has(k as GateKind);
+
+export interface CanvasGate {
+  id: string;
+  kind: GateKind;
+  mode: number;
+  /** Second lane of a beam splitter (any other lane). */
+  mode2?: number;
+  slot: number;
+  a: number;
+  b: number;
+}
+
+export function makeGate(kind: GateKind, mode: number, slot: number, opts: Partial<CanvasGate> = {}): CanvasGate {
+  const info = gateInfo(kind);
+  return {
+    id: opts.id ?? newId(),
+    kind,
+    mode,
+    slot,
+    mode2: kind === "beam_splitter" ? (opts.mode2 ?? mode + 1) : undefined,
+    a: opts.a ?? info.paramA.default,
+    b: opts.b ?? info.paramB?.default ?? 0,
+  };
+}
+
+export function gateLanes(g: CanvasGate): number[] {
+  if (g.kind !== "beam_splitter" || g.mode2 === undefined) return [g.mode];
+  const lo = Math.min(g.mode, g.mode2), hi = Math.max(g.mode, g.mode2);
+  return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+}
+
+export interface CircuitDoc {
+  name: string;
+  modes: number;
+  slots: number;
+  gates: CanvasGate[];
+  components: PhotonicComponent[];
+  process: PhotonicProcess;
+  notes: string[];
+}
+
+export const emptyDoc = (modes = 4, slots = 10): CircuitDoc => ({
+  name: "Untitled circuit",
+  modes,
+  slots,
+  gates: [],
+  components: [],
+  process: defaultProcess(),
+  notes: [],
+});
+
+export const maxModes = 32;
+export const maxSlots = 160;
+
+// ---------------------------------------------------------------- materialize
+
+export function gateToIR(g: CanvasGate): IRGate | null {
+  switch (g.kind) {
+    case "source_coherent": return { type: "displace", q: g.a, p: g.b, mode: g.mode };
+    case "source_squeezed": return { type: "squeeze", r: g.a, mode: g.mode };
+    case "phase": return { type: "phase", theta: g.a, mode: g.mode };
+    case "squeeze": return { type: "squeeze", r: g.a, mode: g.mode };
+    case "beam_splitter": {
+      const other = g.mode2 ?? g.mode + 1;
+      // Desktop convention: mode_a is the lower lane index.
+      return { type: "beam_splitter", theta: g.a, mode_a: Math.min(g.mode, other), mode_b: Math.max(g.mode, other) };
+    }
+    case "displace": return { type: "displace", q: g.a, p: g.b, mode: g.mode };
+    case "loss": return { type: "loss", eta: g.a, mode: g.mode };
+    case "thermal_loss": return { type: "thermal_loss", eta: g.a, n_th: g.b, mode: g.mode };
+  }
+}
+
+export function materialize(doc: CircuitDoc, components = doc.components): IRGate[] {
+  const out: IRGate[] = [];
+  const nodes = [...doc.gates].sort((x, y) => (x.slot === y.slot ? Math.min(...gateLanes(x)) - Math.min(...gateLanes(y)) : x.slot - y.slot));
+  const pending = [...components].sort((x, y) => (x.slot === y.slot ? x.mode - y.mode : x.slot - y.slot));
+  const flush = (slot: number) => {
+    while (pending.length > 0 && pending[0].slot <= slot) out.push(...componentGates(pending.shift()!, doc.process));
+  };
+  for (const g of nodes) {
+    flush(g.slot);
+    const ir = gateToIR(g);
+    if (ir) out.push(ir);
+  }
+  flush(Number.POSITIVE_INFINITY);
+  return out;
+}
+
+export function irDocument(doc: CircuitDoc): Record<string, unknown> {
+  return {
+    schema_version: 1,
+    modes: doc.modes,
+    backend: "gaussian",
+    initial_state: "vacuum",
+    foundry: {
+      name: "web-studio",
+      max_modes: Math.max(doc.modes, 1),
+      max_squeezing_r: 3,
+      allow_non_gaussian: false,
+      allow_measurements: true,
+      inject_mode_loss: false,
+    },
+    metadata: { source: "schrosim-web-studio", circuit: doc.name },
+    gates: materialize(doc),
+  };
+}
+
+// ---------------------------------------------------------------- validation
+
+export function validate(doc: CircuitDoc): Issue[] {
+  const issues: Issue[] = [];
+  const gateCells = new Map<string, string>();
+  for (const g of doc.gates) {
+    const info = gateInfo(g.kind);
+    const err = (code: string, message: string, severity: Issue["severity"] = "error") => issues.push({ severity, code, message, itemId: g.id });
+    for (const m of gateLanes(g)) {
+      if (m < 0 || m >= doc.modes) err("GATE_MODE_OUT_OF_RANGE", `${info.name} on lane ${m} is outside the ${doc.modes} lanes.`);
+      const key = `${m}:${g.slot}`;
+      if (gateCells.has(key)) err("GATE_OVERLAP", `${info.name} overlaps another gate at lane ${m}, slot ${g.slot}.`);
+      gateCells.set(key, g.id);
+    }
+    if (g.kind === "beam_splitter" && (g.mode2 === undefined || g.mode2 === g.mode)) err("GATE_BS_LANES", "Beam splitter needs two different lanes.");
+    if ((g.kind === "loss" || g.kind === "thermal_loss") && !(g.a >= 0 && g.a <= 1)) err("GATE_ETA_RANGE", `${info.name}: eta must be in [0, 1].`);
+    if (g.kind === "thermal_loss" && !(g.b >= 0)) err("GATE_NTH_RANGE", "Thermal loss: n_th must be >= 0.");
+    if (!Number.isFinite(g.a) || !Number.isFinite(g.b)) err("GATE_PARAM_NAN", `${info.name}: parameter is not a number.`);
+  }
+  issues.push(...componentIssues(doc.components, doc.process, doc.modes, (m, s) => gateCells.has(`${m}:${s}`)));
+  for (const c of doc.components) {
+    if (c.slot >= doc.slots) issues.push({ severity: "error", code: "PHOTONIC_SLOT_OUT_OF_RANGE", message: `${c.label} is past the last slot.`, itemId: c.id });
+  }
+  return issues;
+}
+
+// ---------------------------------------------------------------- run
+
+export interface RunResult {
+  state: GaussianState;
+  gateCount: number;
+  meanPhotonNumber: number;
+  perMode: { mode: number; meanPhotons: number; purity: number }[];
+  clicks: ClickStatistics | null;
+  clickNote?: string;
+  elapsedMs: number;
+}
+
+export function run(doc: CircuitDoc): RunResult {
+  const t0 = performance.now();
+  const gates = materialize(doc);
+  const state = simulate(doc.modes, gates);
+  const detectors = detectorsOf(doc.components);
+  let clicks: ClickStatistics | null = null;
+  let clickNote: string | undefined;
+  if (detectors.length > 16) clickNote = `Click statistics need at most 16 detectors (this circuit has ${detectors.length}).`;
+  else if (detectors.length > 0) {
+    clicks = clickStatistics(state.cov, state.mean, state.dim, detectors);
+    if (!clicks) clickNote = "Click statistics could not be computed (covariance not positive definite).";
+  }
+  return {
+    state,
+    gateCount: gates.length,
+    meanPhotonNumber: state.totalMeanPhotonNumber(),
+    perMode: Array.from({ length: doc.modes }, (_, m) => ({ mode: m, meanPhotons: state.meanPhotonNumber(m), purity: state.modePurity(m) })),
+    clicks,
+    clickNote,
+    elapsedMs: performance.now() - t0,
+  };
+}
+
+// ---------------------------------------------------------------- Monte Carlo
+
+/** Small seeded PRNG (mulberry32) with Box-Muller normals, so runs are reproducible. */
+export function rng(seed: number): { uniform: () => number; normal: () => number } {
+  let a = seed >>> 0;
+  const uniform = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const normal = () => {
+    const u = Math.max(uniform(), 1e-300), v = uniform();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+  return { uniform, normal };
+}
+
+export interface MonteCarloOptions { samples: number; phaseSigma: number; etaSigma: number; seed: number }
+
+export interface Stat { mean: number; std: number; min: number; max: number }
+
+export interface MonteCarloResult {
+  samples: number;
+  meanPhotonNumber: Stat;
+  noClickProbability: Stat | null;
+  meanClicks: Stat | null;
+  elapsedMs: number;
+}
+
+function stat(xs: number[]): Stat {
+  const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const variance = xs.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(xs.length - 1, 1);
+  return { mean, std: Math.sqrt(variance), min: Math.min(...xs), max: Math.max(...xs) };
+}
+
+/** Per-lane phase and transmission errors perturb components (as in the desktop Studio) and the
+ * phase and loss gates on the same lane. */
+export function monteCarlo(doc: CircuitDoc, opts: MonteCarloOptions): MonteCarloResult {
+  const t0 = performance.now();
+  const r = rng(opts.seed);
+  const detectors = detectorsOf(doc.components);
+  const n: number[] = [], p0: number[] = [], clicks: number[] = [];
+  for (let s = 0; s < opts.samples; s++) {
+    const noise: NoiseSample = {
+      phase: Array.from({ length: doc.modes }, () => r.normal() * opts.phaseSigma),
+      eta: Array.from({ length: doc.modes }, () => r.normal() * opts.etaSigma),
+    };
+    const components = perturbComponents(doc.components, doc.process, noise);
+    const gates = doc.gates.map((g) => {
+      if (g.kind === "phase") return { ...g, a: g.a + noise.phase[g.mode] };
+      if (g.kind === "loss" || g.kind === "thermal_loss") return { ...g, a: Math.min(Math.max(g.a + noise.eta[g.mode], 0), 1) };
+      return g;
+    });
+    const state = simulate(doc.modes, materialize({ ...doc, gates }, components));
+    n.push(state.totalMeanPhotonNumber());
+    if (detectors.length > 0 && detectors.length <= 16) {
+      const perturbedDetectors = detectorsOf(components);
+      const c = clickStatistics(state.cov, state.mean, state.dim, perturbedDetectors);
+      if (c) {
+        p0.push(c.noClickProbability);
+        clicks.push(c.meanClicks);
+      }
+    }
+  }
+  return {
+    samples: opts.samples,
+    meanPhotonNumber: stat(n),
+    noClickProbability: p0.length ? stat(p0) : null,
+    meanClicks: clicks.length ? stat(clicks) : null,
+    elapsedMs: performance.now() - t0,
+  };
+}
+
+// ---------------------------------------------------------------- files
+
+type Json = Record<string, unknown>;
+const dict = (x: unknown): Json => (x && typeof x === "object" && !Array.isArray(x) ? (x as Json) : {});
+const num = (x: unknown, d = 0): number => (typeof x === "number" && Number.isFinite(x) ? x : typeof x === "string" && x.trim() !== "" && Number.isFinite(Number(x)) ? Number(x) : d);
+
+/** Desktop-compatible snapshot (`schrosim_circuit_snapshot_v1`). A beam splitter becomes two nodes in one slot. */
+export function toSnapshot(doc: CircuitDoc): Json {
+  const nodes: Json[] = [];
+  for (const g of doc.gates) {
+    if (g.kind === "beam_splitter") {
+      const other = g.mode2 ?? g.mode + 1;
+      for (const [i, m] of [Math.min(g.mode, other), Math.max(g.mode, other)].entries()) {
+        nodes.push({ id: i === 0 ? g.id : newId(), kind: g.kind, mode: m, slot: g.slot, param_a: g.a, param_b: 0 });
+      }
+    } else {
+      nodes.push({ id: g.id, kind: g.kind, mode: g.mode, slot: g.slot, param_a: g.a, param_b: g.b });
+    }
+  }
+  return {
+    document_type: "schrosim_circuit_snapshot_v1",
+    saved_at: new Date().toISOString(),
+    schema_version: "1",
+    runtime_engine: "web",
+    backend: "gaussian",
+    seed: "123456789",
+    cutoff: 20,
+    foundry_profile: "studio-default-v1",
+    mode_count: doc.modes,
+    slot_count: doc.slots,
+    nodes,
+    photonic: { process: doc.process, components: doc.components, netlist_name: doc.name },
+    context: { project: doc.name },
+  };
+}
+
+export class FileFormatError extends Error {}
+
+function fromSnapshot(payload: Json): CircuitDoc {
+  const doc = emptyDoc(Math.max(1, Math.round(num(payload.mode_count, 4))), Math.max(1, Math.round(num(payload.slot_count, 10))));
+  const notes: string[] = [];
+  const nodes = (Array.isArray(payload.nodes) ? payload.nodes : []).map(dict);
+  const skipped = new Set<string>();
+  const bsBySlot = new Map<number, Json[]>();
+  for (const n of nodes) {
+    const kind = String(n.kind ?? "");
+    const mode = Math.round(num(n.mode)), slot = Math.round(num(n.slot));
+    if (kind === "source_vacuum") continue;
+    if (kind === "beam_splitter") {
+      const list = bsBySlot.get(slot) ?? [];
+      list.push(n);
+      bsBySlot.set(slot, list);
+      continue;
+    }
+    if (!isGateKind(kind)) {
+      skipped.add(kind);
+      continue;
+    }
+    doc.gates.push(makeGate(kind, mode, slot, { id: typeof n.id === "string" ? n.id : undefined, a: num(n.param_a), b: num(n.param_b) }));
+  }
+  for (const [slot, list] of bsBySlot) {
+    list.sort((x, y) => num(x.mode) - num(y.mode));
+    for (let i = 0; i + 1 < list.length; i += 2) {
+      doc.gates.push(makeGate("beam_splitter", Math.round(num(list[i].mode)), slot, {
+        mode2: Math.round(num(list[i + 1].mode)), a: num(list[i].param_a),
+        id: typeof list[i].id === "string" ? (list[i].id as string) : undefined,
+      }));
+    }
+    if (list.length % 2 === 1) notes.push(`Unpaired beam splitter in slot ${slot} was dropped.`);
+  }
+  const photonic = dict(payload.photonic);
+  doc.process = { ...defaultProcess(), ...(dict(photonic.process) as Partial<PhotonicProcess>) };
+  for (const raw of Array.isArray(photonic.components) ? photonic.components : []) {
+    const c = dict(raw);
+    const kind = String(c.kind ?? "");
+    if (!isComponentKind(kind)) {
+      skipped.add(kind);
+      continue;
+    }
+    doc.components.push(makeComponent(kind, Math.round(num(c.mode)), Math.round(num(c.slot)), {
+      id: typeof c.id === "string" ? c.id : undefined,
+      span: c.span === undefined ? undefined : Math.round(num(c.span)),
+      params: Object.fromEntries(Object.entries(dict(c.params)).filter(([, v]) => typeof v === "number")) as Record<string, number>,
+      label: typeof c.label === "string" ? c.label : undefined,
+      sources: Array.isArray(c.source_instances) ? c.source_instances.map(String) : [],
+    }));
+  }
+  if (skipped.size > 0) notes.push(`Not supported in the web Studio yet, skipped: ${[...skipped].join(", ")}.`);
+  const context = dict(payload.context);
+  doc.name = typeof context.project === "string" && context.project ? context.project : typeof photonic.netlist_name === "string" ? photonic.netlist_name : "Imported circuit";
+  fitGrid(doc);
+  doc.notes = notes;
+  return doc;
+}
+
+function fromIR(payload: Json): CircuitDoc {
+  const gates = Array.isArray(payload.gates) ? payload.gates.map(dict) : [];
+  const doc = emptyDoc(Math.max(1, Math.round(num(payload.modes, 1))), 1);
+  const last = new Map<number, number>();
+  const slotFor = (ls: number[]) => Math.max(...ls.map((m) => last.get(m) ?? -1)) + 1;
+  const skipped = new Set<string>();
+  gates.forEach((g, i) => {
+    const type = String(g.type ?? "");
+    if (type === "beam_splitter" || type === "beamsplitter") {
+      const a = Math.round(num(g.mode_a)), b = Math.round(num(g.mode_b));
+      if (a === b) throw new FileFormatError(`gate ${i}: beam splitter on one mode`);
+      const theta = num(g.theta) * (a < b ? 1 : -1);
+      const ls = Array.from({ length: Math.abs(a - b) + 1 }, (_, k) => Math.min(a, b) + k);
+      const slot = slotFor(ls);
+      doc.gates.push(makeGate("beam_splitter", Math.min(a, b), slot, { mode2: Math.max(a, b), a: theta }));
+      for (const m of ls) last.set(m, slot);
+      return;
+    }
+    const mode = Math.round(num(g.mode));
+    let gate: CanvasGate | null = null;
+    switch (type) {
+      case "phase": gate = makeGate("phase", mode, 0, { a: num(g.theta) }); break;
+      case "squeeze": gate = makeGate("squeeze", mode, 0, { a: num(g.r) }); break;
+      case "displace": gate = makeGate("displace", mode, 0, { a: num(g.q), b: num(g.p) }); break;
+      case "loss": gate = makeGate("loss", mode, 0, { a: num(g.eta, 1) }); break;
+      case "thermal_loss": case "thermalloss": gate = makeGate("thermal_loss", mode, 0, { a: num(g.eta, 1), b: num(g.n_th) }); break;
+      default: skipped.add(type);
+    }
+    if (!gate) return;
+    gate.slot = slotFor([mode]);
+    last.set(mode, gate.slot);
+    doc.gates.push(gate);
+  });
+  if (skipped.size > 0) doc.notes.push(`Not supported in the web Studio yet, skipped: ${[...skipped].join(", ")}.`);
+  const meta = dict(payload.metadata);
+  doc.name = typeof meta.circuit === "string" ? meta.circuit : "IR circuit";
+  fitGrid(doc);
+  return doc;
+}
+
+/** Grow the grid to cover every item, plus a free column to drop into. */
+export function fitGrid(doc: CircuitDoc): void {
+  let modes = doc.modes, slots = 1;
+  for (const g of doc.gates) {
+    modes = Math.max(modes, ...gateLanes(g).map((m) => m + 1));
+    slots = Math.max(slots, g.slot + 1);
+  }
+  for (const c of doc.components) {
+    modes = Math.max(modes, ...lanes(c).map((m) => m + 1));
+    slots = Math.max(slots, c.slot + 1);
+  }
+  doc.modes = Math.min(Math.max(modes, 1), maxModes);
+  doc.slots = Math.min(Math.max(doc.slots, slots + 1), maxSlots);
+}
+
+/** Open a snapshot, an IR circuit or a qpp-netlist. */
+export function openDocument(payload: unknown): CircuitDoc {
+  const d = dict(payload);
+  if (isNetlist(d)) {
+    const imported = importNetlist(d);
+    const doc = emptyDoc(imported.modeCount, imported.slotCount + 1);
+    doc.name = imported.name ?? "Imported netlist";
+    doc.process = imported.process;
+    doc.components = imported.components;
+    doc.notes = imported.notes;
+    fitGrid(doc);
+    return doc;
+  }
+  if (d.document_type === "schrosim_circuit_snapshot_v1" || Array.isArray(d.nodes) || d.photonic !== undefined) return fromSnapshot(d);
+  if (Array.isArray(d.gates)) return fromIR(d);
+  throw new FileFormatError("Not a SchroSIM snapshot, IR circuit or qpp-netlist.");
+}
+
+export { kindInfo };
