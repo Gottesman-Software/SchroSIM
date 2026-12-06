@@ -95,7 +95,7 @@ export function LeftRail({ armed, onArm }: Props) {
         {groups.length === 0 && <div className="secondary caption">No palette items match “{search}”.</div>}
       </div>
       <div className="hover-desc">{hover ?? (armed ? "Click a slot to place it · Esc to cancel" : "Hover icons for descriptions · drag onto a slot, or click then click a slot")}</div>
-      <div className="caption2 secondary">Icons {enabledCount}/{total} available in the browser · {desktopOnlyGates.length} desktop-only</div>
+      <div className="caption2 secondary">{desktopOnlyGates.length === 0 ? `All ${total} icons run in the browser` : `Icons ${enabledCount}/${total} available in the browser · ${desktopOnlyGates.length} desktop-only`}</div>
     </aside>
   );
 }

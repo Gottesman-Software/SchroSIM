@@ -52,3 +52,36 @@ for name, modes, seed, gates in cases:
 json.dump({"source": "schrosim-cli run --compute-backend cpu --seed <seed>", "cases": result}, open(out, "w"), indent=1)
 print(f"wrote {out} ({len(result)} cases)")
 PY
+
+# Fock path and the effective GKP model: tests/goldens/nongaussian.json
+python3 - "$cli" "$web/tests/goldens/nongaussian.json" <<'PY'
+import json, subprocess, sys, tempfile, os
+cli, out = sys.argv[1], sys.argv[2]
+foundry = {"name": "golden", "max_modes": 32, "max_squeezing_r": 5, "allow_non_gaussian": True, "allow_measurements": True, "inject_mode_loss": False}
+def run(doc):
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump({"schema_version": 1, "foundry": foundry, **doc}, f)
+    d = json.loads(subprocess.run([cli, "run", f.name, "--compute-backend", "cpu"], capture_output=True, text=True, check=True).stdout)
+    os.unlink(f.name)
+    assert d["status"] == "success", d
+    return d
+fock_cases = [
+    ("Fock state, displaced and rotated", 20, [{"type": "inject_fock", "n": 3, "mode": 0}, {"type": "displace", "q": 0.6, "p": -0.4, "mode": 0}, {"type": "phase", "theta": 0.7, "mode": 0}]),
+    ("even cat, rotated and displaced", 30, [{"type": "inject_cat", "alpha": 1.5, "mode": 0}, {"type": "phase", "theta": 0.9, "mode": 0}, {"type": "displace", "q": -0.3, "p": 0.8, "mode": 0}]),
+    ("coherent state by displacement, then a rotation", 8, [{"type": "displace", "q": 1.0, "p": 0.0, "mode": 0}, {"type": "phase", "theta": 0.5, "mode": 0}]),
+    ("displacement up to the editor's range", 40, [{"type": "inject_fock", "n": 1, "mode": 0}, {"type": "displace", "q": 2.0, "p": -2.0, "mode": 0}, {"type": "inject_cat", "alpha": -2.0, "mode": 0}, {"type": "displace", "q": 0.5, "p": 0.5, "mode": 0}]),
+]
+fock = []
+for name, cutoff, gates in fock_cases:
+    d = run({"modes": 1, "backend": "fock", "cutoff": cutoff, "gates": gates})
+    assert d["backend"] == "fock", d["backend"]
+    s = d["final_state"]
+    fock.append({"name": name, "cutoff": cutoff, "gates": gates, "probabilities": s["probabilities"], "top": s["top_probabilities"], "mean_photon_number": d["mean_photon_number"]})
+gkp_gates = [{"type": "squeeze", "r": 0.6, "mode": 0}, {"type": "inject_gkp", "delta": 0.35, "mode": 0}, {"type": "beam_splitter", "theta": 0.7, "mode_a": 0, "mode_b": 1},
+             {"type": "inject_gkp", "delta": 0.2, "mode": 1}, {"type": "loss", "eta": 0.9, "mode": 0}]
+d = run({"modes": 2, "backend": "auto", "gates": gkp_gates})
+assert d["backend"] == "gaussian", d["backend"]
+gkp = {"name": "effective GKP noise in a Gaussian circuit", "modes": 2, "gates": gkp_gates, "mean": d["final_state"]["mean"], "covariance": d["final_state"]["covariance"], "mean_photon_number": d["mean_photon_number"]}
+json.dump({"source": "schrosim-cli run --compute-backend cpu", "fock": fock, "gkp": gkp}, open(out, "w"), indent=1)
+print(f"wrote {out} ({len(fock)} Fock cases, 1 GKP case)")
+PY

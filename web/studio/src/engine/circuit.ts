@@ -3,6 +3,7 @@
 // gates of that slot, both sorted by lane), and the snapshot format is the desktop's
 // `schrosim_circuit_snapshot_v1`, so files move between the two Studios.
 
+import { type FockGate, FockState, defaultCutoff, maxCutoff } from "./fock";
 import { type Comparator, type FeedForwardRecord, type IRGate, type MeasurementRecord, GaussianState, SplitMix64, defaultSeed, simulate } from "./gaussian";
 import {
   type Issue,
@@ -38,6 +39,9 @@ export type GateKind =
   | "displace"
   | "loss"
   | "thermal_loss"
+  | "inject_fock"
+  | "inject_cat"
+  | "inject_gkp"
   | "measure_homodyne"
   | "measure_heterodyne"
   | "feedback_displace"
@@ -45,7 +49,7 @@ export type GateKind =
 
 export type PaletteSection = "source" | "gaussian" | "nonGaussian" | "channels" | "measurements" | "control";
 
-export interface ParamInfo { label: string; default: number; min: number; max: number }
+export interface ParamInfo { label: string; default: number; min: number; max: number; integer?: boolean }
 
 export interface GateInfo {
   kind: GateKind;
@@ -100,6 +104,32 @@ export const gateKinds: GateInfo[] = [
     summary: "Pure loss: a beam splitter of transmission η to vacuum",
     paramA: { label: "η (transmission)", default: 0.9, min: 0, max: 1 },
     definition: ["a → √η a + √(1 − η) v, with v in vacuum.", "Mean → √η · mean, V → η V + (1 − η) I/2, ⟨n⟩ → η ⟨n⟩."] },
+  { kind: "inject_fock", name: "Fock State", hoverName: "Fock State |n⟩", symbol: "|n⟩", icon: "ps.fock", section: "nonGaussian",
+    summary: "Photon-number state with exactly n photons (Fock path: one lane)",
+    paramA: { label: "n (photons)", default: 1, min: 1, max: 30, integer: true },
+    definition: [
+      "Sets the lane to the number state |n⟩, replacing whatever came before. n is rounded to a whole number ≥ 1.",
+      "P(n) = 1, ⟨n⟩ = n, Var(q) = Var(p) = n + ½. The Wigner function at the origin is (−1)ⁿ/π, negative for odd n.",
+      "Runs on the runtime's Fock path: a single lane as a state vector in the number basis up to the cutoff, with only phase rotation and displacement gates.",
+      "On this path the runtime rotates the other way: R(θ) takes a → e^(−iθ) a (clockwise), opposite to its Gaussian path.",
+    ] },
+  { kind: "inject_cat", name: "Cat State", hoverName: "Even Cat State |α⟩ + |−α⟩", symbol: "|cat⟩", icon: "ps.cat", section: "nonGaussian",
+    summary: "Even superposition of the coherent states |α⟩ and |−α⟩ (Fock path: one lane)",
+    paramA: { label: "α (real amplitude)", default: 1.5, min: -4, max: 4 },
+    definition: [
+      "Sets the lane to the even cat state (|α⟩ + |−α⟩)/N with α real, replacing whatever came before. The two blobs sit at q = ±√2 α.",
+      "Only even photon numbers occur: parity ⟨(−1)ⁿ⟩ = 1, ⟨n⟩ = α² tanh α².",
+      "Runs on the runtime's Fock path: a single lane as a state vector in the number basis up to the cutoff, with only phase rotation and displacement gates.",
+      "On this path the runtime rotates the other way: R(θ) takes a → e^(−iθ) a (clockwise), opposite to its Gaussian path.",
+    ] },
+  { kind: "inject_gkp", name: "GKP Noise Model", hoverName: "GKP State, effective noise model δ", symbol: "GKP δ", icon: "ps.gkp", section: "nonGaussian",
+    summary: "The runtime's effective GKP model: Gaussian noise of variance δ² on q and p. Not a grid state.",
+    paramA: { label: "δ (noise standard deviation)", default: 0.3, min: 0.001, max: 2 },
+    definition: [
+      "Adds Gaussian noise of variance δ² to both quadratures of the lane: V → V + δ² I. The mean is unchanged and ⟨n⟩ grows by δ².",
+      "This is how the runtime's Gaussian simulator treats a GKP injection: the finite-energy noise of a GKP state, without the state. No grid of peaks and no Wigner negativity is simulated.",
+      "It does not replace the lane's state, and it works with any number of lanes and every Gaussian gate.",
+    ] },
   { kind: "thermal_loss", name: "Thermal Loss", hoverName: "Thermal Loss η, n̄", symbol: "η,n̄", icon: "opt.thermal", section: "channels",
     summary: "Loss into an environment holding n̄ thermal photons",
     paramA: { label: "η (transmission)", default: 0.85, min: 0, max: 1 }, paramB: { label: "n̄ (thermal photons)", default: 0.1, min: 0, max: 5 },
@@ -160,6 +190,18 @@ export function gateDerived(g: CanvasGate): { label: string; value: string }[] {
     case "loss": return [{ label: "Loss", value: dB(g.a) }];
     case "thermal_loss":
       return [{ label: "Loss", value: dB(g.a) }, { label: "Photons added (1 − η) n̄", value: f((1 - g.a) * g.b) }];
+    case "inject_fock": {
+      const n = fockNumber(g);
+      return [{ label: "Photons", value: String(n) }, { label: "Var(q) = Var(p)", value: f(n + 0.5) }, { label: "Wigner function at the origin", value: f((n % 2 ? -1 : 1) / Math.PI) }];
+    }
+    case "inject_cat": {
+      const a2 = g.a * g.a;
+      return [{ label: "⟨n⟩ = α² tanh α²", value: f(a2 * Math.tanh(a2)) }, { label: "Blob centres q", value: `± ${f(Math.SQRT2 * Math.abs(g.a))}` }, { label: "Overlap ⟨α|−α⟩", value: Math.exp(-2 * a2).toExponential(3) }];
+    }
+    case "inject_gkp": {
+      const d = gkpDelta(g);
+      return [{ label: "Added variance δ²", value: f(d * d) }, { label: "Relative to vacuum (½)", value: `${f(10 * Math.log10((0.5 + d * d) / 0.5), 3)} dB` }, { label: "Photons added", value: f(d * d) }];
+    }
     case "measure_homodyne":
       return [{ label: "Quadrature", value: `${f(Math.cos(g.a))} q ${Math.sin(g.a) < 0 ? "−" : "+"} ${f(Math.abs(Math.sin(g.a)))} p` }, { label: "Vacuum variance", value: "0.5000" }];
     case "measure_heterodyne":
@@ -170,12 +212,13 @@ export function gateDerived(g: CanvasGate): { label: string; value: string }[] {
   }
 }
 
-/** Desktop gates the web Studio cannot run yet (shown disabled in the palette). */
-export const desktopOnlyGates: { kind: string; name: string; symbol: string; icon: string; section: PaletteSection; summary: string }[] = [
-  { kind: "inject_fock", name: "Fock State |n⟩", symbol: "|n⟩", icon: "ps.fock", section: "nonGaussian", summary: "Photon-number state with exactly n photons" },
-  { kind: "inject_cat", name: "Cat State", symbol: "|cat⟩", icon: "ps.cat", section: "nonGaussian", summary: "Superposition of the coherent states |α⟩ and |−α⟩" },
-  { kind: "inject_gkp", name: "GKP State", symbol: "|GKP⟩", icon: "ps.gkp", section: "nonGaussian", summary: "Grid state: a lattice of peaks in phase space" },
-];
+/** Desktop gates the web Studio cannot run (none at present). */
+export const desktopOnlyGates: { kind: string; name: string; symbol: string; icon: string; section: PaletteSection; summary: string }[] = [];
+
+/** Photon number of a Fock tile, as the desktop Studio emits it: rounded, at least 1. */
+export const fockNumber = (g: CanvasGate): number => Math.max(1, Math.round(g.a));
+/** Noise standard deviation of a GKP tile, as the desktop Studio emits it. */
+export const gkpDelta = (g: CanvasGate): number => Math.max(0.001, Math.abs(g.a));
 
 const gateMap = new Map(gateKinds.map((g) => [g.kind, g]));
 export const gateInfo = (k: GateKind): GateInfo => gateMap.get(k)!;
@@ -237,7 +280,14 @@ export interface CircuitDoc {
   notes: string[];
   /** Seed of the measurement outcomes (set by the app for a run; not stored in snapshots). */
   seed?: number;
+  /** Size of the number basis on the Fock path (levels 0 ... cutoff − 1); the runtime's default of 20 when not set. */
+  cutoff?: number;
 }
+
+/** A circuit with a Fock or cat state runs on the Fock path (the runtime routes it the same way). */
+export const isFockPath = (doc: CircuitDoc): boolean => doc.gates.some((g) => g.kind === "inject_fock" || g.kind === "inject_cat");
+export const cutoffOf = (doc: CircuitDoc): number => doc.cutoff ?? defaultCutoff;
+const fockTypes: readonly string[] = ["phase", "displace", "inject_fock", "inject_cat"];
 
 export const emptyDoc = (modes = 4, slots = 10): CircuitDoc => ({
   name: "Untitled circuit",
@@ -293,6 +343,9 @@ export function gateToIR(g: CanvasGate, on = -1): IRGate | null {
     case "displace": return { type: "displace", q: g.a, p: g.b, mode: g.mode };
     case "loss": return { type: "loss", eta: g.a, mode: g.mode };
     case "thermal_loss": return { type: "thermal_loss", eta: g.a, n_th: g.b, mode: g.mode };
+    case "inject_fock": return { type: "inject_fock", n: fockNumber(g), mode: g.mode };
+    case "inject_cat": return { type: "inject_cat", alpha: g.a, mode: g.mode };
+    case "inject_gkp": return { type: "inject_gkp", delta: gkpDelta(g), mode: g.mode };
     case "measure_homodyne": return { type: "measure_homodyne", theta: g.a, mode: g.mode };
     case "measure_heterodyne": return { type: "measure_heterodyne", mode: g.mode };
   }
@@ -322,6 +375,8 @@ function sliceGate(g: IRGate, slice: SpectralSlice): IRGate | null {
   if (g.type === "squeeze" || g.type === "displace" || g.type === "measure_homodyne" || g.type === "measure_heterodyne") return null;
   if (g.type === "feedback_displace" || g.type === "if_then" || g.type === "classical_control") return null;
   if (g.type === "thermal_loss") return { type: "loss", eta: g.eta, mode: g.mode };
+  // added noise, like the thermal photons, is counted once
+  if (g.type === "inject_gkp") return null;
   return g;
 }
 
@@ -354,13 +409,14 @@ export function irDocument(doc: CircuitDoc): Record<string, unknown> {
     // the seed fixes the measurement outcomes, so it is written only when there is something to sample
     ...(hasMeasurements(doc) ? { seed: doc.seed ?? defaultSeed } : {}),
     modes: doc.modes,
-    backend: "gaussian",
+    backend: isFockPath(doc) ? "fock" : "gaussian",
+    ...(isFockPath(doc) ? { cutoff: cutoffOf(doc) } : {}),
     initial_state: "vacuum",
     foundry: {
       name: "web-studio",
       max_modes: Math.max(doc.modes, 1),
       max_squeezing_r: 3,
-      allow_non_gaussian: false,
+      allow_non_gaussian: doc.gates.some((g) => gateInfo(g.kind).section === "nonGaussian"),
       allow_measurements: true,
       inject_mode_loss: false,
     },
@@ -387,6 +443,35 @@ export function validate(doc: CircuitDoc): Issue[] {
     if ((g.kind === "loss" || g.kind === "thermal_loss") && !(g.a >= 0 && g.a <= 1)) err("GATE_ETA_RANGE", `${info.name}: η must be in [0, 1].`);
     if (g.kind === "thermal_loss" && !(g.b >= 0)) err("GATE_NTH_RANGE", "Thermal loss: n̄ must be ≥ 0.");
     if (!Number.isFinite(g.a) || !Number.isFinite(g.b)) err("GATE_PARAM_NAN", `${info.name}: parameter is not a number.`);
+  }
+  // Fock path: what the runtime's router accepts
+  if (isFockPath(doc)) {
+    const first = doc.gates.find((g) => g.kind === "inject_fock" || g.kind === "inject_cat")!;
+    const cutoff = cutoffOf(doc);
+    if (doc.modes !== 1) {
+      issues.push({ severity: "error", code: "FOCK_SINGLE_MODE", itemId: first.id,
+        message: `Fock and cat states run on the Fock path, which has a single lane (this circuit has ${doc.modes}). Set Mode Count to 1, or remove the state.` });
+    }
+    if (!Number.isInteger(cutoff) || cutoff < 1 || cutoff > maxCutoff) {
+      issues.push({ severity: "error", code: "FOCK_CUTOFF", itemId: first.id, message: `The Fock cutoff must be a whole number from 1 to ${maxCutoff}.` });
+    }
+    for (const g of doc.gates) {
+      const ir = gateToIR(g);
+      if (ir && !fockTypes.includes(ir.type)) {
+        issues.push({ severity: "error", code: "FOCK_UNSUPPORTED_GATE", itemId: g.id,
+          message: `${gateInfo(g.kind).name} is not available on the Fock path. It supports phase rotation, displacement, Fock and cat states.` });
+      }
+      if (g.kind === "inject_fock" && fockNumber(g) >= cutoff) {
+        issues.push({ severity: "error", code: "FOCK_CUTOFF", itemId: g.id, message: `|${fockNumber(g)}⟩ needs a cutoff above ${fockNumber(g)} (the cutoff is ${cutoff}).` });
+      }
+    }
+    for (const c of doc.components) {
+      const types = [...new Set(componentGates(c, doc.process).map((g) => g.type))].filter((t) => !fockTypes.includes(t));
+      if (types.length > 0) {
+        issues.push({ severity: "error", code: "FOCK_UNSUPPORTED_GATE", itemId: c.id,
+          message: `${c.label} is not available on the Fock path (it needs ${types.join(", ")}). The Fock path supports phase rotation and displacement only.` });
+      }
+    }
   }
   // Measurements
   const measured = new Map<number, CanvasGate>();
@@ -459,6 +544,7 @@ export function spectralSummary(doc: CircuitDoc): SpectralSummary | null {
 
 /** Final state of every simulated spectral mode (one state when `spectral` is null). */
 export function simulateModes(doc: CircuitDoc, spectral: SpectralSummary | null, components = doc.components, detuning?: Detuning, generator?: SplitMix64): GaussianState[] {
+  if (isFockPath(doc)) throw new Error("This analysis runs on the Gaussian engine and is not available for a circuit with a Fock or cat state.");
   const rng = generator ?? new SplitMix64(doc.seed ?? defaultSeed);
   if (!spectral) return [simulate(doc.modes, materialize(doc, components, { ringScale: 1, primary: true, detuning }), rng)];
   // Measurements and feed-forward displacements act on the first spectral mode: that is the mode the
@@ -468,7 +554,54 @@ export function simulateModes(doc: CircuitDoc, spectral: SpectralSummary | null,
   return [first, ...spectral.weights.slice(1).map((w) => simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(w), primary: false, detuning, decisions }), rng))];
 }
 
+/** Result of the Fock path: the state vector of the single lane. */
+export interface FockRun {
+  cutoff: number;
+  state: FockState;
+  /** P(n) for n = 0 ... cutoff − 1. */
+  probabilities: number[];
+  /** ⟨(−1)ⁿ⟩ = π W(0, 0). */
+  parity: number;
+  /** Quadrature mean and covariance [Vqq, Vqp, Vpp]. They do not determine the state: it is not Gaussian. */
+  moments: { q: number; p: number; cov: [number, number, number] };
+  /**
+   * Largest population found in the top two levels after any gate. The runtime renormalises the
+   * truncated state, so this is the only sign that the cutoff is too small.
+   */
+  edge: number;
+}
+
+/** Above this population at the top of the number basis the result depends on the cutoff. */
+export const fockEdgeTolerance = 1e-6;
+
+function runFock(doc: CircuitDoc, gates: IRGate[], t0: number): RunResult {
+  const cutoff = cutoffOf(doc);
+  const fock = new FockState(cutoff);
+  let edge = 0;
+  gates.forEach((g, i) => {
+    if (!fockTypes.includes(g.type)) throw new Error(`gate ${i} (${g.type}) is not available on the Fock path`);
+    try { fock.apply(g as FockGate); } catch (e) { throw new Error(`gate ${i} (${g.type}): ${(e as Error).message}`); }
+    const p = fock.probabilities();
+    edge = Math.max(edge, p[cutoff - 1] + (cutoff > 2 ? p[cutoff - 2] : 0));
+  });
+  const moments = fock.moments(), nbar = fock.meanPhotonNumber();
+  // the Gaussian state with the same first and second moments, for the parts of the app that read `state`
+  const state = new GaussianState(1);
+  state.mean[0] = moments.q; state.mean[1] = moments.p;
+  state.cov[0] = moments.cov[0]; state.cov[1] = state.cov[2] = moments.cov[1]; state.cov[3] = moments.cov[2];
+  return {
+    state, states: [state], spectral: null, gateCount: gates.length, meanPhotonNumber: nbar,
+    // a state vector is pure
+    perMode: [{ mode: 0, meanPhotons: nbar, purity: 1, measured: false }],
+    measurements: [], feedForward: [], clicks: null, detectors: [], pnr: null,
+    fock: { cutoff, state: fock, probabilities: fock.probabilities(), parity: fock.parity(), moments, edge },
+    elapsedMs: performance.now() - t0,
+  };
+}
+
 export interface RunResult {
+  /** Set when the circuit ran on the Fock path; `state` is then only the Gaussian state with the same first and second moments. */
+  fock: FockRun | null;
   /** Final state; with spectral modes on, the state of the first (strongest) Schmidt mode. */
   state: GaussianState;
   /** One state per simulated spectral mode (`states[0] === state`). */
@@ -495,6 +628,7 @@ export interface RunResult {
 export function run(doc: CircuitDoc): RunResult {
   const t0 = performance.now();
   const gates = materialize(doc);
+  if (isFockPath(doc)) return runFock(doc, gates, t0);
   const spectral = spectralSummary(doc);
   const states = simulateModes(doc, spectral);
   const state = states[0];
@@ -508,6 +642,7 @@ export function run(doc: CircuitDoc): RunResult {
     if (!clicks) clickNote = "Click statistics could not be computed (covariance not positive definite).";
   }
   return {
+    fock: null,
     state,
     states,
     spectral,
@@ -630,9 +765,9 @@ export function toSnapshot(doc: CircuitDoc): Json {
     saved_at: new Date().toISOString(),
     schema_version: "1",
     runtime_engine: "web",
-    backend: "gaussian",
+    backend: isFockPath(doc) ? "fock" : "gaussian",
     seed: "123456789",
-    cutoff: 20,
+    cutoff: cutoffOf(doc),
     foundry_profile: "studio-default-v1",
     mode_count: doc.modes,
     slot_count: doc.slots,
@@ -711,9 +846,16 @@ function fromSnapshot(payload: Json): CircuitDoc {
   if (skipped.size > 0) notes.push(`Not supported in the web Studio yet, skipped: ${[...skipped].join(", ")}.`);
   const context = dict(payload.context);
   doc.name = typeof context.project === "string" && context.project ? context.project : typeof photonic.netlist_name === "string" ? photonic.netlist_name : "Imported circuit";
+  readCutoff(doc, payload.cutoff);
   fitGrid(doc);
   doc.notes = notes;
   return doc;
+}
+
+/** Keeps a cutoff other than the default (the desktop Studio writes 20 into every snapshot). */
+function readCutoff(doc: CircuitDoc, x: unknown): void {
+  const c = Math.round(num(x, defaultCutoff));
+  if (c >= 1 && c !== defaultCutoff) doc.cutoff = c;
 }
 
 function fromIR(payload: Json): CircuitDoc {
@@ -762,6 +904,9 @@ function fromIR(payload: Json): CircuitDoc {
       case "displace": gate = makeGate("displace", mode, 0, { a: num(g.q), b: num(g.p) }); break;
       case "loss": gate = makeGate("loss", mode, 0, { a: num(g.eta, 1) }); break;
       case "thermal_loss": case "thermalloss": gate = makeGate("thermal_loss", mode, 0, { a: num(g.eta, 1), b: num(g.n_th) }); break;
+      case "inject_fock": gate = makeGate("inject_fock", mode, 0, { a: num(g.n, 1) }); break;
+      case "inject_cat": gate = makeGate("inject_cat", mode, 0, { a: num(g.alpha, 1) }); break;
+      case "inject_gkp": gate = makeGate("inject_gkp", mode, 0, { a: num(g.delta, 0.3) }); break;
       case "measure_homodyne": case "homodyne": gate = makeGate("measure_homodyne", mode, 0, { a: num(g.theta) }); break;
       case "measure_heterodyne": case "heterodyne": gate = makeGate("measure_heterodyne", mode, 0); break;
       default: skipped.add(type);
@@ -778,6 +923,7 @@ function fromIR(payload: Json): CircuitDoc {
   const meta = dict(payload.metadata);
   doc.name = typeof meta.circuit === "string" ? meta.circuit : "IR circuit";
   if (typeof payload.seed === "number" && Number.isSafeInteger(payload.seed) && payload.seed >= 0) doc.seed = payload.seed;
+  readCutoff(doc, payload.cutoff);
   fitGrid(doc);
   return doc;
 }
