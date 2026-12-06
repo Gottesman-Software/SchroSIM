@@ -7,6 +7,7 @@ import { decodeShare, encodeShare, shareToken } from "./share";
 import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
 import { type ProcessId, layoutOf, layoutProcesses, writeGDS } from "./engine/gds";
+import { calibrationChip, structuresCsv } from "./engine/testchip";
 import { jointPatterns } from "./engine/patterns";
 import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
 import { Icon } from "./ui/icons";
@@ -337,6 +338,13 @@ export function App() {
     notify([`Exported GDS layout draft (${layoutProcesses[layoutProcess].name} layers; ${layout.checks.length - failed} of ${layout.checks.length} own checks pass; no foundry DRC).`, ...layout.notes].join(" "), failed > 0);
     log("export.ir", `${slug(doc.name)}.ir.json`);
   };
+  const exportCalibration = () => {
+    const chip = calibrationChip(), bytes = writeGDS(chip.layout), [x0, y0, x1, y1] = chip.layout.bbox;
+    downloadBytes("calibration-chip-cornerstone-sin300.gds", bytes, "application/octet-stream");
+    downloadBytes("calibration-chip-structures.csv", new TextEncoder().encode(structuresCsv(chip)), "text/csv");
+    log("export.gds", `calibration-chip-cornerstone-sin300.gds  ${chip.structures.length} structures, ${(x1 - x0).toFixed(0)} x ${(y1 - y0).toFixed(0)} um, ${bytes.length} bytes; calibration-chip-structures.csv`);
+    notify(`Exported the calibration chip (${chip.structures.length} test structures, CORNERSTONE SiN 300 nm layers) and the list of its structures. It is a draft: parameter ranges are a first guess, and the foundry runs its own DRC.`);
+  };
   const deleteSelection = () => {
     if (selected) {
       const item = findItem(doc, selected);
@@ -491,6 +499,7 @@ export function App() {
             <button role="menuitem" disabled={blocking.length > 0} onClick={exportIR}>Export IR<kbd>schrosim-cli</kbd></button>
             <button role="menuitem" disabled={blocking.length > 0} onClick={() => void exportBundle()}>Export Run Bundle<kbd>circuit + results</kbd></button>
             <button role="menuitem" disabled={doc.components.length === 0} onClick={exportGDS}>Export GDS Layout<kbd>.gds</kbd></button>
+            <button role="menuitem" onClick={exportCalibration}>Export Calibration Chip<kbd>.gds .csv</kbd></button>
             <button role="menuitem" onClick={() => void copyLink()}>Copy Link to This Circuit</button>
             <hr />
             <div className="ctx-title">Edit</div>

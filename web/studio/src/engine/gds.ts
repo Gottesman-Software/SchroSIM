@@ -148,8 +148,8 @@ export interface Layout {
 const HEATER_WIDTH = 2.5, PAD = 100, PAD_OPEN_INSET = 5, VIA = 11, PAD_CLEAR = 12, MIN_PITCH = 127, LABEL = 10;
 const WIRE = 0.1, WIRE_PITCH = 0.4, WIRE_LENGTH = 40, PIN = 0.1;
 // grating coupler, as the cspdk.sin300 cell grating_coupler_rectangular_nc: trenches on the etch layer in a nitride slab
-const GC = { period: 1.32, periods: 22, fill: 0.5, width: 11, taper: 200 };
-const GC_LENGTH = GC.taper + GC.periods * GC.period + 1;
+export const GC = { period: 1.32, periods: 22, fill: 0.5, width: 11, taper: 200 };
+export const GC_LENGTH = GC.taper + GC.periods * GC.period + 1;
 
 /** Sine S-bend from (x0, y0) to (x1, y1), excluding the first point. Its smallest radius is 2 L^2 / (pi^2 |dy|), at the two ends. */
 function sbend(x0: number, y0: number, x1: number, y1: number, n = 48): Point[] {

@@ -19,6 +19,27 @@
   "22 width < 20 um": 0,
   "22 gap < 20 um": 0
  },
+ "calibration_chip": {
+  "fixture": "calibration-chip.gds",
+  "rules": {
+   "grid (1 nm)": 0,
+   "design area (99/0 is 15450 x 11470 um)": 0,
+   "203 width < 350 nm, long": 0,
+   "203 width < 250 nm": 0,
+   "204 width < 250 nm": 0,
+   "204 gap < 350 nm, long": 0,
+   "204 gap < 250 nm": 0,
+   "203 gap < 250 nm": 0,
+   "39 width < 600 nm": 0,
+   "39 gap < 10 um": 0,
+   "41 width < 2 um": 0,
+   "41 gap < 10 um": 0,
+   "100 width < 250 nm": 0,
+   "100 gap < 250 nm": 0,
+   "22 width < 20 um": 0,
+   "22 gap < 20 um": 0
+  }
+ },
  "self_test": {
   "gap_200nm_flagged": true
  }
