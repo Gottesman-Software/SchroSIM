@@ -5,6 +5,7 @@ import { type Action, type Item, canPlace, findItem, newItem } from "../store";
 import { activeDrag, beginDrag, endDrag, readDrop } from "./drag";
 import { Icon, componentIcon } from "./icons";
 import { ChipLayout } from "./ChipLayout";
+import { Chip3D } from "./Chip3D";
 import { componentTint } from "./theme";
 
 // Desktop CenterWorkspaceView geometry (cards); the icon view uses narrower slots.
@@ -129,6 +130,7 @@ function Minimap({ doc }: { doc: CircuitDoc }) {
 
 export function Workspace({ doc, selected, selectedMode, issues, armed, flags, setFlags, dispatch, onSelectMode, onPlaced }: Props) {
   const [zoom, setZoom] = useState(1);
+  const [chip3d, setChip3d] = useState(true);
   const [tip, setTip] = useState<{ x: number; y: number; title: string; sub: string } | null>(null);
   const [view, setViewState] = useState<WorkspaceView>(() => (localStorage.getItem(VIEW_KEY) as WorkspaceView) || "icons");
   const setView = (v: WorkspaceView) => { setViewState(v); localStorage.setItem(VIEW_KEY, v); };
@@ -359,12 +361,24 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
         {view !== "chip" && ([["grid", "Grid"], ["connector", "Connector"], ["photon", "Photon Live"], ["selection", "Selection"], ["validation", "Validation"]] as const).map(([k, label]) => (
           <label key={k} className="check"><input type="checkbox" checked={flags[k]} onChange={(e) => setFlags({ ...flags, [k]: e.target.checked })} />{label}</label>
         ))}
-        {view === "chip" && <span className="caption secondary">Click a device to inspect it. Drag and drop in Icons or Cards view.</span>}
+        {view === "chip" && (
+          <>
+            <div className="seg" role="group" aria-label="Chip view">
+              <button className={chip3d ? "on" : ""} onClick={() => setChip3d(true)}>3D, to scale</button>
+              <button className={chip3d ? "" : "on"} onClick={() => setChip3d(false)}>Schematic</button>
+            </div>
+            <span className="caption secondary">Click a device to inspect it. Edit in Icons or Cards view.</span>
+          </>
+        )}
         <span className="spacer" />
+        {!(view === "chip" && chip3d) && (
+          <>
         <span className="caption secondary num">Zoom {Math.round(zoom * 100)}%</span>
         <button className="btn small" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}>−</button>
         <button className="btn small" onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.1).toFixed(2)))}>+</button>
         <button className="btn small" onClick={() => { setZoom(1); viewport.current?.scrollTo(0, 0); }}>Reset View</button>
+          </>
+        )}
       </div>
       <div
         ref={viewport}
@@ -455,9 +469,9 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
         </div>
       </div>
       {view === "chip" && (
-        <div className="viewport chip-viewport">
-          <ChipLayout doc={doc} selected={selected} zoom={zoom} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} />
-        </div>
+        chip3d
+          ? <div className="viewport chip-viewport chip3d-viewport"><Chip3D doc={doc} selected={selected} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
+          : <div className="viewport chip-viewport"><ChipLayout doc={doc} selected={selected} zoom={zoom} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
       )}
       <Minimap doc={doc} />
     </section>
