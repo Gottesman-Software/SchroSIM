@@ -1,5 +1,6 @@
+import { exactShots, shotStatistics } from "./engine/shots";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { type CircuitDoc, type RunResult, emptyDoc, gateInfo, irDocument, openDocument, run, toSnapshot, validate } from "./engine/circuit";
+import { type CircuitDoc, type RunResult, emptyDoc, gateInfo, irDocument, materialize, openDocument, run, toSnapshot, validate } from "./engine/circuit";
 import { detectorsOf } from "./engine/photonic";
 import { examples, pairSource } from "./examples";
 import { decodeShare, encodeShare, shareToken } from "./share";
@@ -294,6 +295,8 @@ export function App() {
         per_mode: r.perMode,
         measurements: r.measurements,
         feed_forward: r.feedForward,
+        // average over all shots, when it can be computed exactly
+        shot_statistics: r.measurements.length && exactShots(materialize(seeded)) ? shotStatistics(seeded) : null,
         mean: Array.from(r.state.mean),
         covariance: r.state.covariance(),
         clicks: r.clicks,

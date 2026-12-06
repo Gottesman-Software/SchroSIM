@@ -1,12 +1,13 @@
+import { type FidelityTarget, type ShotStatistics, defaultFidelityTarget, exactShots, shotStatistics } from "../engine/shots";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type CircuitDoc, type RunResult, type CanvasGate, type GateControl, controlSource, gateDerived, gateInfo, isControl, isMeasurement, orderedGates } from "../engine/circuit";
+import { type CircuitDoc, type RunResult, type CanvasGate, type GateControl, controlSource, gateDerived, gateInfo, isControl, isMeasurement, materialize, orderedGates, spectralSummary } from "../engine/circuit";
 import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processFields, spectralFields, spectralParams } from "../engine/photonic";
 import { jointSpectralIntensity, schmidtDecomposition } from "../engine/spectral";
 import { examples } from "../examples";
 import { heraldedStatisticsMulti } from "../engine/pnr";
 import { type JointPatterns, defaultMaxPhotons, jointPatterns, maxPatternDetectors, patternCount, patternsCSV } from "../engine/patterns";
 import { plainStates } from "../engine/jobs";
-import { useJob } from "./useJob";
+import { JobButton, useJob } from "./useJob";
 import { fileSlug, saveText } from "./LineChart";
 import { type Action, findItem } from "../store";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
@@ -453,6 +454,78 @@ function MeasurementPanel({ result, seed }: { result: RunResult; seed: number })
   );
 }
 
+const SAMPLED_SHOTS = 2000;
+
+/** The circuit averaged over all shots: state of each lane, outcome distributions and a fidelity. */
+function ShotPanel({ doc, seed }: { doc: CircuitDoc; seed: number }) {
+  const exact = useMemo(() => { try { return exactShots(materialize(doc)); } catch { return false; } }, [doc]);
+  const spectral = useMemo(() => spectralSummary(doc) !== null, [doc]);
+  const fallback = useMemo(() => defaultFidelityTarget(doc), [doc]);
+  const [chosen, setChosen] = useState<FidelityTarget | null>(null);
+  const target = chosen && chosen.mode < doc.modes ? chosen : fallback;
+  const direct = useMemo(() => { try { return exact && !spectral ? shotStatistics(doc, { target }) : null; } catch { return null; } }, [doc, exact, spectral, target]);
+  const job = useJob();
+  const [sampled, setSampled] = useState<{ doc: CircuitDoc; seed: number; target: FidelityTarget | null; stats: ShotStatistics | null } | null>(null);
+  const fresh = sampled && sampled.doc === doc && sampled.seed === seed && sampled.target === target ? sampled.stats : null;
+  const stats = exact ? direct : fresh;
+  const f = (v: number) => v.toFixed(4);
+  const edit = (patch: Partial<FidelityTarget>) => target && setChosen({ ...target, ...patch });
+  return (
+    <>
+      <div className="subheadline" style={{ marginTop: 4 }}>Average over shots</div>
+      {spectral ? <div className="caption secondary">Not available while Simulate spectral modes is on.</div> : (
+        <>
+          <div className="caption secondary">
+            {exact
+              ? "Exact: every outcome is Gaussian and the feed-forward is linear, so the average over all shots is computed in closed form."
+              : `A gate applied on a condition makes the average a mixture, so it is estimated from ${SAMPLED_SHOTS} sampled shots.`}
+          </div>
+          {!exact && (
+            <JobButton job={job} label={fresh ? `Sample ${SAMPLED_SHOTS} shots again` : `Sample ${SAMPLED_SHOTS} shots`}
+              onRun={() => job.run({ kind: "shotStatistics", doc: { ...doc, seed }, options: { shots: SAMPLED_SHOTS, seed, target } }, (r) => setSampled({ doc, seed, target, stats: r }))} />
+          )}
+          {job.error && <div className="caption" style={{ color: "var(--red)" }}>{job.error}</div>}
+          {target && (
+            <div className="editor">
+              <div className="kv" style={{ alignItems: "center" }}>
+                <span>Fidelity of lane</span>
+                <select className="select" aria-label="Lane for the fidelity" value={target.mode} onChange={(e) => edit({ mode: Number(e.target.value) })}>
+                  {Array.from({ length: doc.modes }, (_, m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+              <div className="kv" style={{ alignItems: "center" }}>
+                <span>with the coherent state (q, p)</span>
+                <span style={{ display: "flex", gap: 6 }}>
+                  <input className="field-input mono" type="number" step="0.1" aria-label="Target q" value={target.q} onChange={(e) => edit({ q: Number(e.target.value) || 0 })} style={{ width: 76 }} />
+                  <input className="field-input mono" type="number" step="0.1" aria-label="Target p" value={target.p} onChange={(e) => edit({ p: Number(e.target.value) || 0 })} style={{ width: 76 }} />
+                </span>
+              </div>
+              {stats?.fidelity && <KeyValueRow title="Fidelity" value={`${stats.fidelity.value.toFixed(5)}${stats.fidelity.stderr !== null ? ` ± ${stats.fidelity.stderr.toFixed(5)}` : ""}`} />}
+            </div>
+          )}
+          {stats && (
+            <>
+              {stats.perMode.filter((p) => !p.measured).map((p) => (
+                <div key={p.mode} className="editor">
+                  <div className="caption"><strong>Lane {p.mode}</strong> over all shots</div>
+                  <KeyValueRow title="⟨q⟩, ⟨p⟩" value={`${f(p.q)}, ${f(p.p)}`} />
+                  <KeyValueRow title="Var q, Var p" value={`${f(p.varQ)}, ${f(p.varP)}`} />
+                  <KeyValueRow title="Mean photons" value={f(p.meanPhotons)} />
+                  {p.purity !== null && <KeyValueRow title="Purity" value={f(p.purity)} />}
+                </div>
+              ))}
+              {stats.outcomes.map((o) => (
+                <KeyValueRow key={o.index} title={`Outcome on lane ${o.mode} (${o.kind})`}
+                  value={o.kind === "homodyne" ? `${f(o.mean[0])} ± ${f(Math.sqrt(o.cov[0]))}` : `q ${f(o.mean[0])} ± ${f(Math.sqrt(o.cov[0]))}, p ${f(o.mean[1])} ± ${f(Math.sqrt(o.cov[3]))}`} />
+              ))}
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: CircuitDoc; seed: number }) {
   if (!result) return <div className="caption secondary">No final state yet. Add components or gates; the circuit runs as you edit (Live), or press Run.</div>;
   const c = result.clicks;
@@ -473,6 +546,7 @@ function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: Circ
         </>
       )}
       {result.measurements.length > 0 && <MeasurementPanel result={result} seed={seed} />}
+      {result.measurements.length > 0 && <ShotPanel doc={doc} seed={seed} />}
       <div className="subheadline" style={{ marginTop: 4 }}>Mean photon number per mode</div>
       <Bars max={maxN} rows={result.perMode.map((p) => ({ label: `${p.mode}`, value: Math.max(p.meanPhotons, 0), text: `${p.meanPhotons.toFixed(4)}${p.measured ? " · measured" : ""}` }))} />
       <div className="subheadline" style={{ marginTop: 4 }}>{c ? `Detector Clicks (${c.labels.length} SNSPDs)` : "Detector Clicks"}</div>

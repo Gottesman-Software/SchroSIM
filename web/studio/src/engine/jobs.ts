@@ -7,6 +7,7 @@ import type { PhaseSpaceState } from "./clicks";
 import { type ParameterSweepOptions, type ParameterSweepResult, sweepParameter, sweepTargets } from "./paramsweep";
 import { type JointPatterns, jointPatterns } from "./patterns";
 import type { Detector } from "./photonic";
+import { type ShotOptions, type ShotStatistics, shotStatistics } from "./shots";
 import { type SweepOptions, type SweepResult, sweep } from "./sweep";
 
 export type JobRequest =
@@ -14,6 +15,7 @@ export type JobRequest =
   | { kind: "wavelengthSweep"; doc: CircuitDoc; options: SweepOptions }
   /** The parameter is named by its target id (functions cannot be sent to a worker). */
   | { kind: "parameterSweep"; doc: CircuitDoc; targetId: string; options: ParameterSweepOptions }
+  | { kind: "shotStatistics"; doc: CircuitDoc; options: ShotOptions }
   | { kind: "patterns"; states: PhaseSpaceState[]; detectors: Detector[]; maxPhotons: number };
 
 export interface JobResults {
@@ -21,6 +23,7 @@ export interface JobResults {
   wavelengthSweep: SweepResult;
   parameterSweep: ParameterSweepResult;
   patterns: JointPatterns | null;
+  shotStatistics: ShotStatistics | null;
 }
 export type JobResult<R extends JobRequest> = JobResults[R["kind"]];
 
@@ -34,6 +37,7 @@ export function execute<R extends JobRequest>(request: R, onProgress?: Progress)
       if (!target) throw new Error(`unknown sweep parameter '${r.targetId}'`);
       return sweepParameter(r.doc, target, r.options, onProgress) as JobResult<R>;
     }
+    case "shotStatistics": return shotStatistics(r.doc, r.options, onProgress) as JobResult<R>;
     case "patterns": return jointPatterns(r.states, r.detectors, r.maxPhotons) as JobResult<R>;
   }
 }
