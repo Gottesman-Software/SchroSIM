@@ -88,6 +88,9 @@ enum CLIService {
         let userRole: UserRoleBadge?
         let kpiPolicyID: String?
         let kpiPolicyVersion: Int?
+        var photonic: PhotonicLayout? = nil
+        /// How the file was interpreted (netlist import, IR import), for the run log.
+        var importNotes: [String] = []
     }
 
     static func runCircuit(
@@ -187,13 +190,14 @@ enum CLIService {
         foundryProfile: String,
         environment: EnvironmentBadge,
         foundryProfileID: String?,
-        foundryProfileVersion: Int?
+        foundryProfileVersion: Int?,
+        photonic: PhotonicLayout? = nil
     ) throws -> URL {
         let resolvedModeCount = max(modeCount, 1)
         let resolvedSchemaVersion = max(1, Int(schemaVersion.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 1)
         let resolvedCutoff = max(1, cutoff)
         let resolvedSeed = UInt64(seed.trimmingCharacters(in: .whitespacesAndNewlines))
-        let gatePayload = try runtimeGatePayload(nodes: nodes, modeCount: resolvedModeCount)
+        let gatePayload = try runtimeGatePayload(nodes: nodes, modeCount: resolvedModeCount, photonic: photonic)
 
         var payload: [String: Any] = [
             "schema_version": resolvedSchemaVersion,
@@ -245,10 +249,17 @@ enum CLIService {
     static func validateRuntimeCircuit(
         nodes: [CircuitNode],
         modeCount: Int,
-        backend: BackendSelection
+        backend: BackendSelection,
+        photonic: PhotonicLayout? = nil
     ) throws {
         let resolvedModeCount = max(modeCount, 1)
-        _ = try runtimeGatePayload(nodes: nodes, modeCount: resolvedModeCount)
+        _ = try runtimeGatePayload(nodes: nodes, modeCount: resolvedModeCount, photonic: photonic)
+
+        if backend == .fock, let photonic, !photonic.isEmpty {
+            throw CLIRunnerError.invalidRuntimeCircuit(
+                "Photonic components expand to Gaussian gates; use the gaussian or hybrid backend."
+            )
+        }
 
         let requiresFockPath = nodes.contains { node in
             node.kind == .injectFock || node.kind == .injectCat
@@ -353,7 +364,7 @@ enum CLIService {
     static func promptForCircuitOpenURL(existingURL: URL? = nil) -> URL? {
         let panel = NSOpenPanel()
         panel.title = "Open Circuit"
-        panel.message = "Open a .pdk or .json circuit snapshot."
+        panel.message = "Open a .pdk or .json circuit snapshot, a SchroSIM IR circuit, or a qpp-netlist."
         panel.prompt = "Open"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
@@ -413,7 +424,8 @@ enum CLIService {
         slotCount: Int,
         metadata: [String: String],
         to requestedURL: URL,
-        format selectedFormat: CircuitSaveFormat? = nil
+        format selectedFormat: CircuitSaveFormat? = nil,
+        photonic: PhotonicLayout? = nil
     ) throws -> URL {
         let explicitFormat = CircuitSaveFormat.fromFileExtension(requestedURL.pathExtension)
         let selectedContentType = UTType(filenameExtension: requestedURL.pathExtension, conformingTo: .data)
@@ -441,7 +453,8 @@ enum CLIService {
                 nodes: nodes,
                 modeCount: modeCount,
                 slotCount: slotCount,
-                metadata: metadata
+                metadata: metadata,
+                photonic: photonic
             )
             let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
             try data.write(to: targetURL, options: [.atomic])
@@ -463,6 +476,54 @@ enum CLIService {
         let object = try JSONSerialization.jsonObject(with: data, options: [])
         guard let payload = object as? [String: Any] else {
             throw CLIRunnerError.invalidCircuitDocument("Expected a JSON object at top-level.")
+        }
+
+        if PhotonicNetlist.isNetlist(payload) {
+            let imported = try PhotonicNetlist.importNetlist(payload, path: url.path)
+            return CircuitSnapshotDocument(
+                nodes: [],
+                modeCount: imported.modeCount,
+                slotCount: imported.slotCount,
+                schemaVersion: "1",
+                runtimeEngine: nil,
+                backend: .gaussian,
+                seed: nil,
+                cutoff: nil,
+                foundryProfile: nil,
+                workspace: nil,
+                project: nil,
+                environment: nil,
+                userRole: nil,
+                kpiPolicyID: nil,
+                kpiPolicyVersion: nil,
+                photonic: imported.layout,
+                importNotes: ["Imported netlist \(imported.layout.netlistName ?? url.lastPathComponent): "
+                    + "\(imported.layout.components.count) components on \(imported.modeCount) modes x \(imported.slotCount) columns."]
+                    + imported.notes
+            )
+        }
+
+        if PhotonicIRImport.isIRCircuit(payload) {
+            let imported = try PhotonicIRImport.nodes(from: payload)
+            return CircuitSnapshotDocument(
+                nodes: imported.nodes,
+                modeCount: imported.modeCount,
+                slotCount: imported.slotCount,
+                schemaVersion: stringValue(from: payload["schema_version"]) ?? "1",
+                runtimeEngine: nil,
+                backend: stringValue(from: payload["backend"]).flatMap(BackendSelection.init(rawValue:)),
+                seed: stringValue(from: payload["seed"]),
+                cutoff: intValue(from: payload["cutoff"]),
+                foundryProfile: nil,
+                workspace: nil,
+                project: nil,
+                environment: nil,
+                userRole: nil,
+                kpiPolicyID: nil,
+                kpiPolicyVersion: nil,
+                importNotes: ["Imported IR circuit: \(imported.nodes.count) canvas gates on "
+                    + "\(imported.modeCount) modes x \(imported.slotCount) columns."]
+            )
         }
 
         guard let nodeEntries = payload["nodes"] as? [Any] else {
@@ -534,8 +595,61 @@ enum CLIService {
             environment: environmentRaw.flatMap(EnvironmentBadge.init(rawValue:)),
             userRole: userRoleRaw.flatMap(UserRoleBadge.init(rawValue:)),
             kpiPolicyID: stringValue(from: context["kpi_policy_id"]) ?? stringValue(from: payload["kpi_policy_id"]),
-            kpiPolicyVersion: intValue(from: context["kpi_policy_version"]) ?? intValue(from: payload["kpi_policy_version"])
+            kpiPolicyVersion: intValue(from: context["kpi_policy_version"]) ?? intValue(from: payload["kpi_policy_version"]),
+            photonic: try photonicLayout(from: payload["photonic"])
         )
+    }
+
+    private static func photonicLayout(from raw: Any?) throws -> PhotonicLayout? {
+        guard let raw, !(raw is NSNull) else { return nil }
+        do {
+            let data = try JSONSerialization.data(withJSONObject: raw)
+            return try JSONDecoder().decode(PhotonicLayout.self, from: data)
+        } catch {
+            throw CLIRunnerError.invalidCircuitDocument("'photonic' block: \(error.localizedDescription)")
+        }
+    }
+
+    /// Write edited component parameters back into the netlist the layout was imported from.
+    static func exportNetlist(_ layout: PhotonicLayout, to url: URL) throws -> [String] {
+        guard let sourcePath = layout.netlistPath else {
+            throw CLIRunnerError.invalidCircuitDocument("This canvas was not imported from a netlist.")
+        }
+        let data = try Data(contentsOf: URL(fileURLWithPath: sourcePath))
+        guard let original = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw CLIRunnerError.invalidCircuitDocument("Source netlist \(sourcePath) is not a JSON object.")
+        }
+        let (netlist, notes) = try PhotonicNetlist.exportNetlist(layout, into: original)
+        let out = try JSONSerialization.data(withJSONObject: netlist, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try out.write(to: url, options: [.atomic])
+        return notes
+    }
+
+    @MainActor
+    static func promptForNetlistOpenURL() -> URL? {
+        let panel = NSOpenPanel()
+        panel.title = "Import Photonic Netlist"
+        panel.message = "Choose a qpp-netlist JSON file (for example qpp8.netlist.json)."
+        panel.prompt = "Import"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.json]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    @MainActor
+    static func promptForNetlistSaveURL(suggested: URL?) -> URL? {
+        let panel = NSSavePanel()
+        panel.title = "Export Photonic Netlist"
+        panel.message = "Writes the edited parameters into a copy of the source netlist."
+        panel.allowedContentTypes = [.json]
+        if let suggested {
+            panel.directoryURL = suggested.deletingLastPathComponent()
+            let base = suggested.deletingPathExtension().deletingPathExtension().lastPathComponent
+            panel.nameFieldStringValue = "\(base).edited.netlist.json"
+        }
+        return panel.runModal() == .OK ? panel.url : nil
     }
 
     private struct CalibratedNoiseProfileEnvelope: Decodable {
@@ -624,7 +738,11 @@ enum CLIService {
         return exportURL
     }
 
-    private static func runtimeGatePayload(nodes: [CircuitNode], modeCount: Int) throws -> [[String: Any]] {
+    private static func runtimeGatePayload(
+        nodes: [CircuitNode],
+        modeCount: Int,
+        photonic: PhotonicLayout? = nil
+    ) throws -> [[String: Any]] {
         let sortedNodes = nodes.sorted {
             if $0.slot == $1.slot {
                 return $0.mode < $1.mode
@@ -633,6 +751,24 @@ enum CLIService {
         }
 
         var payload: [[String: Any]] = []
+
+        // Photonic components expand in place, column by column, ahead of the gates in the same
+        // column (a component and a gate never share a cell, so same-column operations commute).
+        var pendingComponents = (photonic?.components ?? []).sorted {
+            $0.slot == $1.slot ? $0.mode < $1.mode : $0.slot < $1.slot
+        }
+        for component in pendingComponents where component.mode < 0 || component.mode + component.span > modeCount {
+            throw CLIRunnerError.invalidRuntimeCircuit(
+                "\(component.label) (\(component.kind.displayName)) covers modes outside 0...\(max(0, modeCount - 1))."
+            )
+        }
+        func flushComponents(through slot: Int) {
+            guard let photonic else { return }
+            while let next = pendingComponents.first, next.slot <= slot {
+                payload.append(contentsOf: photonic.gates(for: next))
+                pendingComponents.removeFirst()
+            }
+        }
         var consumedBeamSplitters = Set<UUID>()
         var emittedMeasurementCount = 0
 
@@ -646,6 +782,7 @@ enum CLIService {
         }
 
         for node in sortedNodes {
+            flushComponents(through: node.slot)
             if let reason = node.kind.runtimeUnsupportedReason {
                 throw CLIRunnerError.invalidRuntimeCircuit("\(node.kind.displayName): \(reason)")
             }
@@ -747,6 +884,7 @@ enum CLIService {
                 ])
             }
         }
+        flushComponents(through: Int.max)
 
         return payload
     }
@@ -755,7 +893,8 @@ enum CLIService {
         nodes: [CircuitNode],
         modeCount: Int,
         slotCount: Int,
-        metadata: [String: String]
+        metadata: [String: String],
+        photonic: PhotonicLayout? = nil
     ) -> [String: Any] {
         var payload: [String: Any] = [
             "document_type": "schrosim_circuit_snapshot_v1",
@@ -781,6 +920,11 @@ enum CLIService {
         ]
 
         var context: [String: Any] = [:]
+        if let photonic, !photonic.isEmpty || photonic.netlistPath != nil,
+           let data = try? JSONEncoder().encode(photonic),
+           let object = try? JSONSerialization.jsonObject(with: data) {
+            payload["photonic"] = object
+        }
         if let workspace = metadata["workspace"], !workspace.isEmpty {
             context["workspace"] = workspace
         }
@@ -845,10 +989,24 @@ enum CLIService {
         process.standardError = stderrPipe
 
         try process.run()
-        process.waitUntilExit()
 
-        let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-        let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+        // Drain both pipes while the process runs: a child that writes more than the pipe buffer
+        // (64 KB, e.g. the trace of a few hundred gates) would otherwise block forever.
+        var stdoutData = Data()
+        var stderrData = Data()
+        let group = DispatchGroup()
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+            group.leave()
+        }
+        group.enter()
+        DispatchQueue.global(qos: .userInitiated).async {
+            stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+            group.leave()
+        }
+        process.waitUntilExit()
+        group.wait()
         let stdout = String(decoding: stdoutData, as: UTF8.self)
         let stderr = String(decoding: stderrData, as: UTF8.self)
 

@@ -10,17 +10,18 @@ Thanks for contributing to SchroSIM. This project spans CV photonic simulation, 
 5. For security-sensitive issues, follow [SECURITY.md](SECURITY.md) instead of opening a public bug.
 
 ## Public/Private Boundary
-This public repository is for CLI/core/docs workflows.
+This public repository is for the CLI, core, docs and the open-source SchroSIM Studio app (`core-swift/Sources/schrosim-studio/`). Studio contributions are welcome, including the photonic component layer and netlist import/export.
 
-Enterprise GUI implementation is intentionally kept private and is excluded from public contributions. Enterprise-only files must live under `enterprise/`.
-If a change depends on enterprise GUI internals, capture the interface need in public (API/contracts/docs) and implement the GUI side in the private repository.
-Public integration should occur through stable interfaces so the GUI can later be consumed as a private dependency.
+Enterprise-only features are kept private and are excluded from public contributions. Enterprise-only files must live under `enterprise/`.
+If a change depends on enterprise internals, capture the interface need in public (API/contracts/docs) and implement the private side in the private repository.
+Public integration should occur through stable interfaces so enterprise features can later be consumed as a private dependency.
 
 ## Where Contributions Help Most
 1. CV simulation accuracy and performance.
 2. Compiler and backend-policy validation.
 3. Runtime diagnostics and failure explainability.
 4. Example circuits, benchmark baselines, and documentation quality.
+5. SchroSIM Studio: photonic components, netlist round trips, and UI tests.
 
 ## Development Prerequisites
 - macOS 13+ (current repo workflow target)

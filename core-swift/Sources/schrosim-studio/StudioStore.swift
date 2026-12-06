@@ -66,6 +66,7 @@ final class StudioStore: ObservableObject {
         let runtimeEngine: RuntimeEngineSelection
         let noiseModel: MonteCarloNoiseModel
         let calibratedProfile: CalibratedNoiseTensorProfile?
+        var photonic: PhotonicLayout = PhotonicLayout()
     }
 
     private struct KPIPolicyCatalogDocument: Decodable {
@@ -490,6 +491,9 @@ final class StudioStore: ObservableObject {
         }
     }
     @Published var nodes: [CircuitNode] = []
+    @Published var photonic = PhotonicLayout()
+    @Published var selectedComponentID: UUID?
+    @Published var clickStatistics: PhotonicClickStatistics?
     @Published var selectedNodeID: UUID?
     @Published var selectedModeIndex: Int?
 
@@ -527,6 +531,7 @@ final class StudioStore: ObservableObject {
 
     private var isApplyingContext = false
     private var lastSavedDocumentURL: URL?
+    private var didHandleLaunchArgument = false
     private var approvedProdFoundryProfiles: Set<String> = []
     private var foundryProfileRefsByName: [String: FoundryProfileRef] = [:]
 
@@ -620,7 +625,7 @@ final class StudioStore: ObservableObject {
     }
 
     var canDeleteSelection: Bool {
-        selectedNodeID != nil || validSelectedModeIndex != nil
+        selectedNodeID != nil || selectedComponentID != nil || validSelectedModeIndex != nil
     }
 
     private func handleWorkspaceOrProjectChange(triggerReason: String) {
@@ -658,7 +663,7 @@ final class StudioStore: ObservableObject {
     }
 
     private func handleSlotCountChange(oldValue: Int) {
-        let clamped = max(1, min(slotCount, 64))
+        let clamped = max(1, min(slotCount, Self.maxSlotCount))
         if slotCount != clamped {
             slotCount = clamped
             return
@@ -669,6 +674,10 @@ final class StudioStore: ObservableObject {
 
         if slotCount < oldValue {
             nodes.removeAll { $0.slot >= slotCount }
+            photonic.components.removeAll { $0.slot >= slotCount }
+            if let selectedComponentID, !photonic.components.contains(where: { $0.id == selectedComponentID }) {
+                self.selectedComponentID = nil
+            }
             if let selectedNodeID, !nodes.contains(where: { $0.id == selectedNodeID }) {
                 self.selectedNodeID = nodes.first?.id
                 self.selectedModeIndex = nodes.first?.mode
@@ -842,6 +851,7 @@ final class StudioStore: ObservableObject {
 
     func selectNode(_ node: CircuitNode?) {
         selectedNodeID = node?.id
+        selectedComponentID = nil
         selectedModeIndex = node?.mode
     }
 
@@ -853,11 +863,28 @@ final class StudioStore: ObservableObject {
         guard mode >= 0, mode < modeCount else { return }
         selectedModeIndex = mode
         selectedNodeID = nil
+        selectedComponentID = nil
     }
 
     func handleDrop(kindRawValue: String, mode: Int, slot: Int) {
+        if kindRawValue.hasPrefix(PhotonicComponentKind.dragPrefix) {
+            let raw = String(kindRawValue.dropFirst(PhotonicComponentKind.dragPrefix.count))
+            if let kind = PhotonicComponentKind(rawValue: raw) {
+                addComponent(kind, mode: mode, slot: slot)
+            }
+            return
+        }
+        if kindRawValue.hasPrefix(Self.moveDragPrefix),
+           let id = UUID(uuidString: String(kindRawValue.dropFirst(Self.moveDragPrefix.count))) {
+            moveItem(id, toMode: mode, slot: slot)
+            return
+        }
         guard let kind = GateKind(rawValue: kindRawValue) else { return }
         guard disabledReason(for: kind) == nil else { return }
+        if let component = photonic.component(at: mode, slot: slot) {
+            statusText = "Cell is part of \(component.label); move or delete the component first."
+            return
+        }
 
         if let index = nodes.firstIndex(where: { $0.mode == mode && $0.slot == slot }) {
             nodes[index].kind = kind
@@ -881,8 +908,8 @@ final class StudioStore: ObservableObject {
     }
 
     func addSlotColumn() {
-        guard slotCount < 64 else {
-            statusText = "Slot count already at maximum (64)."
+        guard slotCount < Self.maxSlotCount else {
+            statusText = "Slot count already at maximum (\(Self.maxSlotCount))."
             return
         }
         slotCount += 1
@@ -908,6 +935,14 @@ final class StudioStore: ObservableObject {
             }
         }
 
+        photonic.components.removeAll { $0.modes.contains(mode) }
+        for index in photonic.components.indices where photonic.components[index].mode > mode {
+            photonic.components[index].mode -= 1
+        }
+        if let selectedComponentID, !photonic.components.contains(where: { $0.id == selectedComponentID }) {
+            self.selectedComponentID = nil
+        }
+
         modeCount -= 1
 
         if let selectedNodeID, !nodes.contains(where: { $0.id == selectedNodeID }) {
@@ -927,6 +962,15 @@ final class StudioStore: ObservableObject {
     }
 
     func deleteSelection() {
+        if let selectedComponentID, let index = photonic.components.firstIndex(where: { $0.id == selectedComponentID }) {
+            let removed = photonic.components.remove(at: index)
+            self.selectedComponentID = nil
+            self.selectedModeIndex = removed.mode
+            markDirty("Deleted \(removed.label) (\(removed.kind.displayName)) at mode \(removed.mode), slot \(removed.slot)")
+            validateAction()
+            return
+        }
+
         if let selectedNodeID, let index = nodes.firstIndex(where: { $0.id == selectedNodeID }) {
             let removed = nodes.remove(at: index)
             self.selectedNodeID = nil
@@ -978,6 +1022,9 @@ final class StudioStore: ObservableObject {
         modeCount = max(1, preset.modeCount)
         slotCount = max(1, preset.slotCount)
         nodes = preset.nodes
+        photonic = PhotonicLayout()
+        selectedComponentID = nil
+        clickStatistics = nil
         selectedNodeID = nodes.first?.id
         selectedModeIndex = nodes.first?.mode
         backend = preset.recommendedBackend
@@ -1097,6 +1144,7 @@ final class StudioStore: ObservableObject {
         let profileID = profileRef?.profileID
         let profileVersion = profileRef?.version
         let activeCalibration = useCalibratedNoiseProfile ? calibratedNoiseProfile : nil
+        let photonicValue = photonic
 
         isMonteCarloRunning = true
         runtimePhase = .running
@@ -1125,6 +1173,14 @@ final class StudioStore: ObservableObject {
                     rng: &rng
                 )
                 let sampleSeed = monteCarloSeed(baseSeed: seedValue, sampleIndex: sampleIndex, rng: &rng)
+                let perturbedPhotonic = perturbPhotonicForMonteCarlo(
+                    photonicValue,
+                    noiseModel: noiseModel,
+                    calibratedProfile: activeCalibration,
+                    sampleIndex: sampleIndex,
+                    modeCount: modeCountValue,
+                    rng: &rng
+                )
 
                 let runtimeURL = try CLIService.materializeRuntimeCircuitInput(
                     nodes: perturbed,
@@ -1136,7 +1192,8 @@ final class StudioStore: ObservableObject {
                     foundryProfile: foundryProfileValue,
                     environment: environmentValue,
                     foundryProfileID: profileID,
-                    foundryProfileVersion: profileVersion
+                    foundryProfileVersion: profileVersion,
+                    photonic: perturbedPhotonic
                 )
                 let jsonPath = runtimeURL.path
 
@@ -1344,7 +1401,8 @@ final class StudioStore: ObservableObject {
             try CLIService.validateRuntimeCircuit(
                 nodes: nodes,
                 modeCount: modeCount,
-                backend: backend
+                backend: backend,
+                photonic: photonic
             )
         } catch {
             issues.append(
@@ -1395,6 +1453,8 @@ final class StudioStore: ObservableObject {
             )
         }
 
+        issues.append(contentsOf: photonicValidationIssues())
+
         validationIssues = issues
         statusText = "Validation complete"
         appendAudit("Validate action")
@@ -1418,7 +1478,7 @@ final class StudioStore: ObservableObject {
             )
             appendRunOutput("Compile runtime engine: \(runtimeEngineForExecution.rawValue)")
             appendRunOutput(
-                "Compile: backend=\(backend.rawValue) gates=\(nodes.count) schema=\(schemaVersion) foundry_profile=\(foundryProfile) profile_ref=\(profileRefText)"
+                "Compile: backend=\(backend.rawValue) gates=\(nodes.count) components=\(photonic.components.count) schema=\(schemaVersion) foundry_profile=\(foundryProfile) profile_ref=\(profileRefText)"
             )
             appendRunOutput("Compile input ready: \(inputPath)")
             statusText = "Compile completed"
@@ -1527,6 +1587,7 @@ final class StudioStore: ObservableObject {
             if let representation = runResponse.finalState?.representation {
                 appendRunOutput("State: representation=\(representation)")
             }
+            updateClickStatistics(from: runResponse)
 
             switch alternateRunResult {
             case .success(let alternateRunResponse):
@@ -1567,7 +1628,8 @@ final class StudioStore: ObservableObject {
                 foundryProfileVersion: profileRef?.version,
                 runtimeEngine: runtimeEngineForExecution,
                 noiseModel: noiseModelValue,
-                calibratedProfile: activeCalibration
+                calibratedProfile: activeCalibration,
+                photonic: photonic
             )
             let kpiPolicy = selectedKPIPolicy
 
@@ -1632,6 +1694,9 @@ final class StudioStore: ObservableObject {
         modeCount = 4
         slotCount = 6
         nodes = []
+        photonic = PhotonicLayout()
+        selectedComponentID = nil
+        clickStatistics = nil
         selectedNodeID = nil
         selectedModeIndex = nil
         isApplyingContext = false
@@ -1657,17 +1722,48 @@ final class StudioStore: ObservableObject {
             runtimePhase = .standby
             return
         }
+        openDocument(at: sourceURL)
+    }
 
+    /// Open the file named on the command line (`schrosim-studio <file>`), if any.
+    func openLaunchArgumentIfPresent() {
+        guard !didHandleLaunchArgument else { return }
+        didHandleLaunchArgument = true
+        let candidates = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-") }
+        guard let path = candidates.last else { return }
+        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            appendRunOutput("Launch file not found: \(url.path)")
+            return
+        }
+        openDocument(at: url)
+    }
+
+    func openDocument(at sourceURL: URL) {
         do {
             let document = try CLIService.loadCircuitDocument(from: sourceURL)
+            if document.slotCount > Self.maxSlotCount || (document.photonic?.maxSlot ?? -1) >= Self.maxSlotCount {
+                throw CLIRunnerError.invalidCircuitDocument(
+                    "Circuit needs \(max(document.slotCount, (document.photonic?.maxSlot ?? 0) + 1)) columns; Studio shows at most \(Self.maxSlotCount)."
+                )
+            }
             applyLoadedCircuit(document)
+            for note in document.importNotes {
+                appendRunOutput(note)
+            }
             clearMonteCarloResults()
             runtimeParitySummary = nil
             stateHealthSummary = nil
             bosonicSignoffSummary = nil
             validateAction()
-            lastSavedDocumentURL = sourceURL
-            lastSavedDocumentPath = sourceURL.path
+            if document.importNotes.isEmpty {
+                lastSavedDocumentURL = sourceURL
+                lastSavedDocumentPath = sourceURL.path
+            } else {
+                // Imported netlists and IR files are sources, not Studio documents: Save asks for a new file.
+                lastSavedDocumentURL = nil
+                lastSavedDocumentPath = nil
+            }
             appendRunOutput("Open: \(sourceURL.path)")
             appendAudit("Open action")
             markClean("Opened circuit")
@@ -1702,7 +1798,8 @@ final class StudioStore: ObservableObject {
                 slotCount: slotCount,
                 metadata: snapshotMetadata(),
                 to: url,
-                format: format
+                format: format,
+                photonic: photonic
             )
             lastSavedDocumentURL = savedURL
             lastSavedDocumentPath = savedURL.path
@@ -1777,13 +1874,18 @@ final class StudioStore: ObservableObject {
 
         self.modeCount = max(document.modeCount, derivedModeCount)
         self.slotCount = max(document.slotCount, derivedSlotCount)
+        self.photonic = document.photonic ?? PhotonicLayout()
+        self.modeCount = max(self.modeCount, self.photonic.maxMode + 1)
+        self.slotCount = min(max(self.slotCount, self.photonic.maxSlot + 1), Self.maxSlotCount)
         self.nodes = nodes
         self.selectedNodeID = nodes.first?.id
+        self.selectedComponentID = nil
         self.selectedModeIndex = nodes.first?.mode
+        self.clickStatistics = nil
     }
 
     private func resolveRuntimeInputPath() throws -> String {
-        if !nodes.isEmpty {
+        if !nodes.isEmpty || !photonic.isEmpty {
             let profileRef = currentFoundryProfileRef()
             let runtimeURL = try CLIService.materializeRuntimeCircuitInput(
                 nodes: nodes,
@@ -1795,7 +1897,8 @@ final class StudioStore: ObservableObject {
                 foundryProfile: foundryProfile,
                 environment: environment,
                 foundryProfileID: profileRef?.profileID,
-                foundryProfileVersion: profileRef?.version
+                foundryProfileVersion: profileRef?.version,
+                photonic: photonic
             )
             return runtimeURL.path
         }
@@ -2165,6 +2268,40 @@ final class StudioStore: ObservableObject {
         }
 
         return perturbed
+    }
+
+    /// Perturb photonic components with the same per-mode phase and loss noise (and drift) as gates.
+    /// Draws nothing when there are no components, so gate-only Monte Carlo runs keep their seeds.
+    private func perturbPhotonicForMonteCarlo(
+        _ layout: PhotonicLayout,
+        noiseModel: MonteCarloNoiseModel,
+        calibratedProfile: CalibratedNoiseTensorProfile?,
+        sampleIndex: Int,
+        modeCount: Int,
+        rng: inout any RandomNumberGenerator
+    ) -> PhotonicLayout {
+        guard !layout.isEmpty else { return layout }
+        let resolvedModeCount = max(modeCount, 1)
+        let driftModel = calibratedProfile?.driftModel ?? .none
+        let driftScale = Double(max(sampleIndex, 0))
+        let phase = sampleCorrelatedModeNoise(
+            modeCount: resolvedModeCount,
+            fallbackSigma: noiseModel.phaseSigmaRad,
+            covariance: calibratedProfile?.correlations.phaseRad,
+            rng: &rng
+        )
+        let eta = sampleCorrelatedModeNoise(
+            modeCount: resolvedModeCount,
+            fallbackSigma: noiseModel.lossEtaSigma,
+            covariance: calibratedProfile?.correlations.lossEta,
+            rng: &rng
+        )
+        return layout.perturbed(by: PhotonicNoiseSample(
+            phase: phase,
+            eta: eta,
+            phaseDrift: driftModel.phaseRadPerSample * driftScale,
+            etaDrift: driftModel.lossEtaPerSample * driftScale
+        ))
     }
 
     private func sampleCorrelatedModeNoise(
@@ -2709,7 +2846,7 @@ final class StudioStore: ObservableObject {
             )
         }
 
-        guard !context.nodes.isEmpty else {
+        guard !context.nodes.isEmpty || !context.photonic.isEmpty else {
             return StateRobustnessSummary(
                 status: .unavailable,
                 score: nil,
@@ -2745,6 +2882,14 @@ final class StudioStore: ObservableObject {
                 rng: &rng
             )
             let sampleSeed = monteCarloSeed(baseSeed: context.seed, sampleIndex: sampleIndex, rng: &rng)
+            let perturbedPhotonic = perturbPhotonicForMonteCarlo(
+                context.photonic,
+                noiseModel: context.noiseModel,
+                calibratedProfile: context.calibratedProfile,
+                sampleIndex: sampleIndex,
+                modeCount: context.modeCount,
+                rng: &rng
+            )
 
             let sampleResult = await Task.detached(priority: .utility) { () -> Result<RunResponse, Error> in
                 do {
@@ -2758,7 +2903,8 @@ final class StudioStore: ObservableObject {
                         foundryProfile: context.foundryProfile,
                         environment: context.environment,
                         foundryProfileID: context.foundryProfileID,
-                        foundryProfileVersion: context.foundryProfileVersion
+                        foundryProfileVersion: context.foundryProfileVersion,
+                        photonic: perturbedPhotonic
                     )
                     let response = try CLIService.runCircuit(
                         jsonPath: runtimeURL.path,
@@ -3494,5 +3640,284 @@ final class StudioStore: ObservableObject {
             maxDelta = max(maxDelta, abs(lhs[index] - rhs[index]))
         }
         return maxDelta
+    }
+}
+
+// MARK: - Photonic components
+
+extension StudioStore {
+    static let maxSlotCount = 128
+    static let moveDragPrefix = "move:"
+
+    var selectedComponent: PhotonicComponent? {
+        guard let selectedComponentID else { return nil }
+        return photonic.components.first { $0.id == selectedComponentID }
+    }
+
+    func componentAt(mode: Int, slot: Int) -> PhotonicComponent? {
+        photonic.component(at: mode, slot: slot)
+    }
+
+    var photonicPalette: [PhotonicComponentKind] {
+        let query = paletteSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard paletteFilter == .all || paletteFilter == .gaussian else { return [] }
+        return PhotonicComponentKind.allCases.filter { kind in
+            query.isEmpty || kind.rawValue.contains(query) || kind.displayName.lowercased().contains(query)
+                || kind.symbol.lowercased().contains(query)
+        }
+    }
+
+    func photonicDisabledReason(for kind: PhotonicComponentKind) -> String? {
+        if userRole == .viewer {
+            return "disabled-by-policy: viewer role"
+        }
+        if backend == .fock {
+            return "disabled-by-backend: photonic components expand to Gaussian gates"
+        }
+        return nil
+    }
+
+    func selectComponent(_ component: PhotonicComponent?) {
+        selectedComponentID = component?.id
+        selectedNodeID = nil
+        selectedModeIndex = component?.mode
+        if component != nil {
+            rightInspectorTab = .selectionInspector
+        }
+    }
+
+    /// True when every cell the component would cover is inside the canvas and free.
+    private func cellsAreFree(mode: Int, span: Int, slot: Int, ignoring id: UUID?) -> Bool {
+        guard mode >= 0, mode + span <= modeCount, slot >= 0, slot < slotCount else { return false }
+        for m in mode..<(mode + span) {
+            if let node = nodeAt(mode: m, slot: slot), node.id != id { return false }
+            if let other = componentAt(mode: m, slot: slot), other.id != id { return false }
+        }
+        return true
+    }
+
+    func addComponent(_ kind: PhotonicComponentKind, mode: Int, slot: Int) {
+        if let reason = photonicDisabledReason(for: kind) {
+            statusText = reason
+            return
+        }
+        let span = kind.defaultSpan
+        guard span <= modeCount else {
+            statusText = "\(kind.displayName) needs \(span) modes; add a mode lane first."
+            return
+        }
+        // Dropping on the bottom lane of a two-lane component anchors it one lane up.
+        let anchored = min(mode, modeCount - span)
+        guard cellsAreFree(mode: anchored, span: span, slot: slot, ignoring: nil) else {
+            statusText = "No room for \(kind.displayName) at mode \(anchored), slot \(slot): the cells are taken."
+            return
+        }
+        let index = photonic.components.filter { $0.kind == kind }.count
+        let component = PhotonicComponent(kind: kind, mode: anchored, slot: slot, span: span,
+                                          label: "\(kind.symbol.lowercased())_\(index)")
+        photonic.components.append(component)
+        selectComponent(component)
+        clickStatistics = nil
+        markDirty("Added \(kind.displayName) at mode \(anchored), slot \(slot)")
+        validateAction()
+    }
+
+    func moveItem(_ id: UUID, toMode mode: Int, slot: Int) {
+        if let index = photonic.components.firstIndex(where: { $0.id == id }) {
+            let component = photonic.components[index]
+            let anchored = min(mode, modeCount - component.span)
+            guard anchored != component.mode || slot != component.slot else { return }
+            guard cellsAreFree(mode: anchored, span: component.span, slot: slot, ignoring: id) else {
+                statusText = "Cannot move \(component.label): target cells are taken."
+                return
+            }
+            photonic.components[index].mode = anchored
+            photonic.components[index].slot = slot
+            selectComponent(photonic.components[index])
+            clickStatistics = nil
+            markDirty("Moved \(component.label) to mode \(anchored), slot \(slot)")
+            validateAction()
+            return
+        }
+        if let index = nodes.firstIndex(where: { $0.id == id }) {
+            let node = nodes[index]
+            guard node.mode != mode || node.slot != slot else { return }
+            guard cellsAreFree(mode: mode, span: 1, slot: slot, ignoring: id) else {
+                statusText = "Cannot move \(node.kind.displayName): target cell is taken."
+                return
+            }
+            nodes[index].mode = mode
+            nodes[index].slot = slot
+            selectNode(nodes[index])
+            markDirty("Moved \(node.kind.displayName) to mode \(mode), slot \(slot)")
+            validateAction()
+        }
+    }
+
+    func updateComponentParam(_ id: UUID, key: String, value: Double) {
+        guard let index = photonic.components.firstIndex(where: { $0.id == id }), value.isFinite else { return }
+        guard photonic.components[index].params[key] != value else { return }
+        photonic.components[index].params[key] = value
+        clickStatistics = nil
+        markDirty("Updated \(photonic.components[index].label).\(key)")
+        validateAction()
+    }
+
+    func updateComponentLabel(_ id: UUID, label: String) {
+        guard let index = photonic.components.firstIndex(where: { $0.id == id }) else { return }
+        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != photonic.components[index].label else { return }
+        photonic.components[index].label = trimmed
+        markDirty("Renamed component to \(trimmed)")
+    }
+
+    func updateComponentSpan(_ id: UUID, span: Int) {
+        guard let index = photonic.components.firstIndex(where: { $0.id == id }) else { return }
+        let component = photonic.components[index]
+        guard component.kind.allowedSpans.contains(span), span != component.span else { return }
+        guard cellsAreFree(mode: component.mode, span: span, slot: component.slot, ignoring: id) else {
+            statusText = "Cannot widen \(component.label): lanes below are taken or out of range."
+            return
+        }
+        photonic.components[index].span = span
+        clickStatistics = nil
+        markDirty("\(component.label) now covers \(span) lane(s)")
+        validateAction()
+    }
+
+    func updatePhotonicProcess(_ update: (inout PhotonicProcess) -> Void) {
+        var process = photonic.process
+        update(&process)
+        guard process != photonic.process else { return }
+        photonic.process = process
+        clickStatistics = nil
+        markDirty("Updated photonic process")
+        validateAction()
+    }
+
+    func componentIssueLocation(_ component: PhotonicComponent) -> String {
+        "Mode \(component.mode), Slot \(component.slot) > \(component.kind.rawValue) \(component.label)"
+    }
+
+    func issues(for component: PhotonicComponent) -> [ValidationIssue] {
+        let location = componentIssueLocation(component)
+        return validationIssues.filter { $0.location == location }
+    }
+
+    func validationSeverity(for component: PhotonicComponent) -> ValidationSeverity? {
+        let scoped = issues(for: component)
+        if scoped.contains(where: { $0.severity == .error }) { return .error }
+        if scoped.contains(where: { $0.severity == .warning }) { return .warning }
+        return nil
+    }
+
+    fileprivate func photonicValidationIssues() -> [ValidationIssue] {
+        guard !photonic.isEmpty else { return [] }
+        let byID = Dictionary(uniqueKeysWithValues: photonic.components.map { ($0.id, $0) })
+        var issues = photonic.issues(modeCount: modeCount) { [nodes] mode, slot in
+            nodes.contains { $0.mode == mode && $0.slot == slot }
+        }.map { issue -> ValidationIssue in
+            let severity: ValidationSeverity
+            switch issue.severity {
+            case .info: severity = .info
+            case .warning: severity = .warning
+            case .error: severity = .error
+            }
+            let location = issue.componentID.flatMap { byID[$0] }.map(componentIssueLocation) ?? "Photonic layout"
+            return ValidationIssue(severity: severity, code: issue.code, message: issue.message, location: location)
+        }
+        if photonic.detectors.count > PhotonicClicks.maxDetectors {
+            issues.append(ValidationIssue(
+                severity: .warning,
+                code: "PHOTONIC_TOO_MANY_DETECTORS",
+                message: "Click statistics support up to \(PhotonicClicks.maxDetectors) detectors.",
+                location: "Photonic layout"
+            ))
+        }
+        return issues
+    }
+
+    func updateClickStatistics(from response: RunResponse) {
+        let detectors = photonic.detectors
+        guard !detectors.isEmpty else {
+            clickStatistics = nil
+            return
+        }
+        guard let state = response.finalState, let covariance = state.covariance else {
+            clickStatistics = nil
+            appendRunOutput("Detector clicks: unavailable (no Gaussian covariance in the run result).")
+            return
+        }
+        clickStatistics = PhotonicClicks.compute(covariance: covariance, mean: state.mean, detectors: detectors)
+        if let stats = clickStatistics {
+            appendRunOutput(
+                String(
+                    format: "Detector clicks: %d SNSPDs, P(no click)=%.5f, mean clicks=%.4f, sum P=%.6f",
+                    detectors.count, stats.noClickProbability, stats.meanClicks, stats.totalProbability
+                )
+            )
+        } else {
+            appendRunOutput("Detector clicks: could not evaluate (covariance not positive definite or modes out of range).")
+        }
+    }
+
+    func importNetlistAction() {
+        guard let url = CLIService.promptForNetlistOpenURL() else {
+            statusText = "Import canceled"
+            return
+        }
+        do {
+            let document = try CLIService.loadCircuitDocument(from: url)
+            guard document.photonic != nil else {
+                throw CLIRunnerError.invalidCircuitDocument("\(url.lastPathComponent) is not a qpp-netlist.")
+            }
+            applyLoadedCircuit(document)
+            clearMonteCarloResults()
+            runtimeParitySummary = nil
+            stateHealthSummary = nil
+            bosonicSignoffSummary = nil
+            lastSavedDocumentURL = nil
+            lastSavedDocumentPath = nil
+            for note in document.importNotes {
+                appendRunOutput(note)
+            }
+            validateAction()
+            appendAudit("Import netlist \(url.lastPathComponent)")
+            markDirty("Imported netlist \(url.lastPathComponent)")
+            statusText = "Netlist imported: \(photonic.components.count) components"
+            runtimePhase = .standby
+            bottomTab = .runOutputPanel
+        } catch {
+            statusText = "Import failed: \(error.localizedDescription)"
+            appendRunOutput(statusText)
+            bottomTab = .runOutputPanel
+        }
+    }
+
+    var canExportNetlist: Bool { photonic.netlistPath != nil }
+
+    func exportNetlistAction() {
+        guard let source = photonic.netlistPath else {
+            statusText = "Export netlist needs a canvas imported from a netlist."
+            return
+        }
+        guard let url = CLIService.promptForNetlistSaveURL(suggested: URL(fileURLWithPath: source)) else {
+            statusText = "Export canceled"
+            return
+        }
+        do {
+            let notes = try CLIService.exportNetlist(photonic, to: url)
+            appendRunOutput("Netlist exported: \(url.path)")
+            for note in notes {
+                appendRunOutput("  \(note)")
+            }
+            appendAudit("Export netlist \(url.lastPathComponent)")
+            statusText = "Netlist exported"
+            bottomTab = .runOutputPanel
+        } catch {
+            statusText = "Netlist export failed: \(error.localizedDescription)"
+            appendRunOutput(statusText)
+            bottomTab = .runOutputPanel
+        }
     }
 }
