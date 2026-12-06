@@ -7,7 +7,7 @@ import type { ChipScene, SceneOptions } from "./chip3d/scene";
 
 interface Props { doc: CircuitDoc; selected: string | null; onSelect: (id: string | null) => void }
 
-const STACK_NOTE = "Si substrate · 4 µm oxide · 0.8 µm SiN core · 3 µm oxide · heaters and pads on top";
+const STACK_NOTE = "Si substrate · 4 µm oxide · 0.8 µm SiN core · 3 µm oxide · heater · via stack · top-metal pads";
 
 export function Chip3D({ doc, selected, onSelect }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -60,8 +60,16 @@ export function Chip3D({ doc, selected, onSelect }: Props) {
       </div>
       <div className="chip3d-info">
         <div><b>{doc.name}</b> · die {mm(x1 - x0)} × {mm(y1 - y0)} mm · lane pitch {layout.lanePitchUm.toFixed(0)} µm · waveguide {layout.waveguideWidthUm} µm</div>
-        <div>In the plane: to scale, as in the GDS export. Heights: {options.heightScale === 1 ? "true" : `× ${options.heightScale}`}. Stack (assumed): {STACK_NOTE}.</div>
+        <div>In the plane: to scale, as in the GDS export (gdsfactory generic layers). Heights: {options.heightScale === 1 ? "true" : `× ${options.heightScale}`}. Stack (assumed): {STACK_NOTE}.</div>
         {options.light && <div>The moving light is decoration, not a field simulation.</div>}
+        <div>
+          Layout checks: {layout.checks.map((c) => (
+            <span key={c.name} title={c.detail} style={{ marginRight: 10, color: c.ok ? undefined : "#fca5a5" }}>
+              {c.ok ? "✓" : "✗"} {c.name.toLowerCase()} {c.unit ? `${c.value.toFixed(c.value < 10 ? 2 : 0)} ${c.unit}` : c.value}
+            </span>
+          ))}
+          <span>(this tool's own checks, not a foundry DRC)</span>
+        </div>
         {layout.notes.map((n) => <div key={n}>{n}</div>)}
         <div>{hover ?? "Drag to orbit · right-drag to pan · scroll to zoom · click a device to inspect it"}</div>
       </div>

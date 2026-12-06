@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyDoc, makeGate } from "../src/engine/circuit";
 import { makeComponent } from "../src/engine/photonic";
-import { gdsLayers, gdsName, gdsReal, layoutOf, layoutSummary, writeGDS } from "../src/engine/gds";
+import { defaultGdsOptions, detourDepth, gdsLayers, gdsName, gdsReal, layoutOf, layoutSummary, sbendArc, sbendLength, sbendRadius, writeGDS } from "../src/engine/gds";
 import { readFixture, writeFixture } from "./write-report.mjs";
 import golden from "./goldens/gds.json";
 
@@ -103,8 +103,8 @@ describe("GDSII export", () => {
     }
     // the die outline is the bounding box (text has no extent)
     layout.bbox.forEach((v, i) => expect(golden.bbox_um[i]).toBeCloseTo(v, 3));
-    expect((golden.path_widths_um as Record<string, number[]>)["1/0"]).toEqual([1]);
-    // the ring radius is the component's parameter (a 128-gon: mean vertex radius = R, to the 1 nm grid)
+    expect((golden.path_widths_um as Record<string, number[]>)["34/0"]).toEqual([1]);
+    // the ring radius is the component's parameter (a 256-gon: mean vertex radius = R, to the 1 nm grid)
     expect(golden.ring_radius_um).toBeCloseTo(113, 2);
     expect(golden.labels).toEqual(layout.shapes.flatMap((s) => (s.kind === "text" ? [s.text] : [])).sort());
   });
@@ -112,7 +112,7 @@ describe("GDSII export", () => {
   it("draws the model's dimensions to scale", () => {
     const doc = emptyDoc(2, 3);
     doc.components.push(makeComponent("directional_coupler", 0, 0, { params: { gap_um: 0.42, coupling_length_um: 77 } }));
-    const layout = layoutOf(doc, { waveguideWidthUm: 1.2, ringGapUm: 0.3 });
+    const layout = layoutOf(doc, { ...defaultGdsOptions(), waveguideWidthUm: 1.2 });
     const paths = layout.shapes.filter((s) => s.kind === "path" && s.layer === "waveguide") as { points: [number, number][]; width: number }[];
     expect(paths).toHaveLength(2);
     // in the coupling section the two centre lines are gap + width apart, over the coupling length
@@ -145,5 +145,132 @@ describe("GDSII export", () => {
       expect(f.bbox[2]).toBeGreaterThan(f.bbox[0]); expect(f.bbox[3]).toBeGreaterThan(f.bbox[1]);
     }
     expect(layout.waveguideWidthUm).toBe(1);
+  });
+
+});
+
+describe("layout conventions and checks", () => {
+  const length = (pts: [number, number][]) => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+  /** Smallest radius of curvature along a polyline, from three-point circles. */
+  const minRadius = (pts: [number, number][]) => {
+    let r = Infinity;
+    for (let i = 1; i + 1 < pts.length; i++) {
+      const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]];
+      const area2 = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
+      if (area2 > 1e-9) r = Math.min(r, (Math.hypot(b[0] - a[0], b[1] - a[1]) * Math.hypot(c[0] - b[0], c[1] - b[1]) * Math.hypot(c[0] - a[0], c[1] - a[1])) / (2 * area2));
+    }
+    return r;
+  };
+
+  it("uses the gdsfactory generic layer numbers", () => {
+    const at = (k: keyof typeof gdsLayers) => [gdsLayers[k].name, gdsLayers[k].layer, gdsLayers[k].datatype];
+    expect(at("waveguide")).toEqual(["WGN", 34, 0]);
+    expect(at("heater")).toEqual(["HEATER", 47, 0]);
+    expect(at("via1")).toEqual(["VIA1", 44, 0]);
+    expect(at("m2")).toEqual(["M2", 45, 0]);
+    expect(at("via2")).toEqual(["VIA2", 43, 0]);
+    expect(at("metal")).toEqual(["MTOP", 49, 0]);
+    expect(at("padopen")).toEqual(["PADOPEN", 46, 0]);
+    expect(at("label")).toEqual(["TEXT", 66, 0]);
+    expect(at("floorplan")).toEqual(["FLOORPLAN", 64, 0]);
+    expect(at("devrec")).toEqual(["DEVREC", 68, 0]);
+    expect(at("port")).toEqual(["PORT", 1, 10]);
+  });
+
+  it("an S-bend of the computed length has exactly the minimum radius", () => {
+    for (const [dy, R] of [[63, 100], [118.35, 100], [12, 250]]) {
+      const L = sbendLength(dy, R);
+      expect(sbendRadius(L, dy)).toBeCloseTo(R, 9);
+      // the same from the curve itself
+      const pts = Array.from({ length: 4001 }, (_, i) => [L * (i / 4000), dy * (1 - Math.cos(Math.PI * i / 4000)) / 2] as [number, number]);
+      expect(minRadius(pts) / R).toBeCloseTo(1, 3);
+    }
+  });
+
+  it("every waveguide in the example meets the minimum bend radius", () => {
+    const layout = layoutOf(pairSource());
+    const paths = layout.shapes.filter((s) => s.kind === "path" && s.layer === "waveguide") as { points: [number, number][] }[];
+    // polylines: allow the sampling error of a 48-segment S-bend
+    for (const p of paths) expect(minRadius(p.points)).toBeGreaterThan(100 * 0.97);
+  });
+
+  it("draws the AMZI arm imbalance as path length", () => {
+    const doc = emptyDoc(2, 2);
+    doc.components.push(makeComponent("amzi_demux", 0, 0, { params: { delta_length_um: 59.167 } }));
+    const paths = layoutOf(doc).shapes.filter((s) => s.kind === "path" && s.layer === "waveguide") as { points: [number, number][] }[];
+    // the straight upper arm and the lower arm span the same x range between the couplers
+    const upper = paths.find((p) => p.points.length === 2 && p.points[0][1] === 0)!;
+    const lower = paths.find((p) => p.points.length > 50 && Math.abs(p.points[0][0] - upper.points[0][0]) < 1e-9)!;
+    expect(lower.points[lower.points.length - 1][0]).toBeCloseTo(upper.points[1][0], 9);
+    expect(length(lower.points) - length(upper.points)).toBeCloseTo(59.167, 1);
+    const h = detourDepth(59.167, 100), L = sbendLength(h, 100);
+    expect(2 * (sbendArc(L, h) - L)).toBeCloseTo(59.167, 6);
+  });
+
+  it("brings every lane to the facets through edge couplers, with pins", () => {
+    const layout = layoutOf(pairSource());
+    // both lanes end in detectors: two inputs, no outputs
+    expect(layout.ports.map((p) => p.name)).toEqual(["in0", "in1"]);
+    expect(layout.ports.every((p) => p.at[0] === layout.bbox[0])).toBe(true);
+    const open = emptyDoc(2, 2);
+    open.components.push(makeComponent("directional_coupler", 0, 0));
+    const l2 = layoutOf(open);
+    expect(l2.ports.map((p) => p.name)).toEqual(["in0", "out0", "in1", "out1"]);
+    expect(l2.ports.filter((p) => p.side === "out").every((p) => p.at[0] === l2.bbox[2])).toBe(true);
+    // tapers: from the tip width at the facet to the waveguide width
+    const tapers = l2.shapes.filter((s) => s.kind === "polygon" && s.layer === "waveguide") as { points: [number, number][] }[];
+    expect(tapers).toHaveLength(4);
+    for (const t of tapers) {
+      const xs = t.points.map((p) => p[0]), atX = (x: number) => t.points.filter((p) => p[0] === x).map((p) => p[1]);
+      const facet = [l2.bbox[0], l2.bbox[2]].find((x) => xs.includes(x))!;
+      const inner = xs.find((x) => x !== facet)!;
+      expect(Math.abs(atX(facet)[0] - atX(facet)[1])).toBeCloseTo(0.2, 9);
+      expect(Math.abs(atX(inner)[0] - atX(inner)[1])).toBeCloseTo(1, 9);
+    }
+    expect(l2.shapes.filter((s) => s.layer === "port")).toHaveLength(4);
+  });
+
+  it("draws the Bragg grating as corrugated side walls over its length", () => {
+    const doc = emptyDoc(1, 2);
+    doc.components.push(makeComponent("bragg_filter", 0, 0, { span: 1, params: { length_um: 550 } }));
+    const teeth = layoutOf(doc).shapes.filter((s) => s.kind === "polygon" && s.layer === "waveguide" && s.points.length > 4) as { points: [number, number][] }[];
+    const xs = teeth.flatMap((t) => t.points.map((p) => p[0]));
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(550, 6);
+    for (const t of teeth) {
+      expect(t.points.length).toBeLessThan(199); // the classic GDSII vertex limit
+      const widths = new Set(t.points.map((p) => Math.abs(p[1]).toFixed(3)));
+      expect([...widths].sort()).toEqual(["0.450", "0.550"]); // 1 um wide, 0.1 um corrugation
+    }
+    expect(teeth).toHaveLength(Math.ceil(1100 / 20));
+  });
+
+  it("passes its own checks on the example and reports a violation", () => {
+    const good = layoutOf(pairSource());
+    expect(good.checks.length).toBeGreaterThanOrEqual(5);
+    expect(good.checks.filter((c) => !c.ok)).toEqual([]);
+    const doc = emptyDoc(2, 2);
+    doc.components.push(makeComponent("directional_coupler", 0, 0, { params: { gap_um: 0.1 } }));
+    const bad = layoutOf(doc);
+    expect(bad.checks.find((c) => c.name === "Smallest gap")).toMatchObject({ ok: false, value: 0.1, limit: 0.2 });
+    expect(bad.notes.join(" ")).toContain("smallest gap");
+    const small = layoutOf((() => { const d = emptyDoc(2, 2); d.components.push(makeComponent("ring_sfwm", 0, 0, { params: { radius_um: 40 } })); return d; })());
+    expect(small.checks.find((c) => c.name === "Smallest bend radius")).toMatchObject({ ok: false, value: 40 });
+  });
+
+  it("gives every pad an opening and a via stack, and the detector a hairpin along the waveguide", () => {
+    const layout = layoutOf(pairSource());
+    const count = (layer: string, kind = "polygon") => layout.shapes.filter((s) => s.layer === layer && s.kind === kind).length;
+    // one heater (2 pads) and two detectors (2 pads each)
+    expect(count("metal")).toBe(6);
+    for (const l of ["padopen", "via1", "m2", "via2"]) expect(count(l)).toBe(6);
+    const wires = layout.shapes.filter((s) => s.layer === "detector" && s.kind === "path") as { points: [number, number][]; width: number }[];
+    expect(wires).toHaveLength(2);
+    for (const wire of wires) {
+      expect(wire.width).toBe(0.1);
+      // out along +x and back, 0.4 um apart, inside the 1 um waveguide
+      expect(wire.points[1][0] - wire.points[0][0]).toBe(40);
+      expect(wire.points[1][1] - wire.points[2][1]).toBeCloseTo(0.4, 9);
+      expect(wire.points[3][0]).toBe(wire.points[0][0]);
+    }
   });
 });

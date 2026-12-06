@@ -38,7 +38,7 @@ for t in cell.labels:
     row(t.layer, t.texttype)["texts"] += 1
 
 # Ring: the closed waveguide path. Its radius is recovered from the path length.
-ring = [p for p in cell.paths if p.layers[0] == 1 and np.allclose(p.spine()[0], p.spine()[-1])]
+ring = [p for p in cell.paths if p.layers[0] == 34 and np.allclose(p.spine()[0], p.spine()[-1])]
 assert len(ring) == 1
 spine = np.asarray(ring[0].spine())
 centre = spine[:-1].mean(axis=0)
