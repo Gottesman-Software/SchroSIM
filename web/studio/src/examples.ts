@@ -50,10 +50,50 @@ function gaussianGates(): CircuitDoc {
   return doc;
 }
 
+function eprHomodyne(): CircuitDoc {
+  const doc = emptyDoc(2, 7);
+  doc.name = "EPR correlations (homodyne)";
+  doc.gates.push(
+    makeGate("source_squeezed", 0, 0, { a: 0.8 }),
+    makeGate("source_squeezed", 1, 0, { a: 0.8 }),
+    makeGate("phase", 1, 1, { a: Math.PI / 2 }),
+    makeGate("beam_splitter", 0, 2, { mode2: 1, a: Math.PI / 4 }),
+    makeGate("loss", 0, 3, { a: 0.95 }),
+    makeGate("loss", 1, 3, { a: 0.95 }),
+    // measuring q on lane 0 squeezes q on lane 1 below vacuum: the second measurement shows it
+    makeGate("measure_homodyne", 0, 4, { a: 0 }),
+    makeGate("measure_homodyne", 1, 5, { a: 0 }),
+  );
+  return doc;
+}
+
+function teleportation(): CircuitDoc {
+  const doc = emptyDoc(3, 9);
+  doc.name = "CV teleportation";
+  doc.gates.push(
+    makeGate("source_coherent", 0, 0, { a: 0.9, b: -0.5 }),
+    // entangled pair on lanes 1 and 2: q1 - q2 and p1 + p2 squeezed
+    makeGate("source_squeezed", 1, 0, { a: 1.2 }),
+    makeGate("phase", 1, 1, { a: Math.PI / 2 }),
+    makeGate("source_squeezed", 2, 0, { a: 1.2 }),
+    makeGate("beam_splitter", 1, 2, { mode2: 2, a: Math.PI / 4 }),
+    // joint measurement of the input and one half of the pair
+    makeGate("beam_splitter", 0, 3, { mode2: 1, a: Math.PI / 4 }),
+    makeGate("measure_homodyne", 0, 4, { a: 0, id: "tele-q" }),
+    makeGate("measure_homodyne", 1, 4, { a: Math.PI / 2, id: "tele-p" }),
+    // unity-gain correction on the other half
+    makeGate("feedback_displace", 2, 5, { a: Math.SQRT2, b: 0, control: { source: "tele-q", valueIndex: 0 } }),
+    makeGate("feedback_displace", 2, 6, { a: 0, b: Math.SQRT2, control: { source: "tele-p", valueIndex: 0 } }),
+  );
+  return doc;
+}
+
 export const examples: Example[] = [
   { id: "pair", name: "Heralded pair source", summary: "Ring, Bragg filter, AMZI demux, 2 SNSPDs", load: async () => pairSource() },
   { id: "mesh", name: "Two sources into an MZI mesh", summary: "2 rings, 3 MZIs, 4 SNSPDs", load: async () => interferometer() },
   { id: "gates", name: "Two-mode squeezer (gates)", summary: "Squeezed sources, a beam splitter and loss", load: async () => gaussianGates() },
+  { id: "epr", name: "EPR correlations (homodyne)", summary: "Two-mode squeezing, loss, homodyne on both lanes", load: async () => eprHomodyne() },
+  { id: "teleport", name: "CV teleportation", summary: "Entangled pair, two homodynes, feed-forward displacement", load: async () => teleportation() },
   {
     id: "qpp8", name: "QPP-8 chip (netlist)", summary: "8 modes, 4 rings, 28-MZI mesh, 8 SNSPDs",
     load: async () => {

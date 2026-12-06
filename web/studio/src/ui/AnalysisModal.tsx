@@ -1,3 +1,4 @@
+import { gateModes } from "../engine/gaussian";
 import { useState } from "react";
 import { type CircuitDoc, type MonteCarloResult, type RunResult, type Stat, materialize } from "../engine/circuit";
 import { detectorsOf } from "../engine/photonic";
@@ -14,7 +15,7 @@ interface Props { doc: CircuitDoc; result: RunResult | null; seed: number; block
 function depth(doc: CircuitDoc): number {
   const level = new Array(doc.modes).fill(0);
   for (const g of materialize(doc)) {
-    const ms = g.type === "beam_splitter" ? [g.mode_a, g.mode_b] : [g.mode];
+    const ms = gateModes(g);
     const d = Math.max(...ms.map((m) => level[m] ?? 0)) + 1;
     for (const m of ms) level[m] = d;
   }

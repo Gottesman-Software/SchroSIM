@@ -20,7 +20,7 @@ describe("gate definitions", () => {
     for (const g of gateKinds) {
       expect(g.definition.length).toBeGreaterThan(0);
       expect(g.symbol).not.toMatch(/[<>_]/);
-      expect(g.icon).toMatch(/^(ps|opt)\./);
+      expect(g.icon).toMatch(/^(ps|opt|ckt)\./);
     }
     for (const g of desktopOnlyGates) expect(g.summary.length).toBeGreaterThan(0);
   });

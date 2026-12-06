@@ -33,6 +33,7 @@ const paths: Record<string, JSX.Element> = {
   "ps.gkp": (<g fill="currentColor" stroke="none">{[6, 12, 18].flatMap((x) => [6, 12, 18].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.7" />))}</g>),
   "ps.homodyne": (<><path d="M7 3v18" opacity=".35" /><path d="M3 17h18" strokeWidth="2.4" /><circle cx="15" cy="7.5" r="3" /><path d="M15 10.5V17" strokeDasharray="1.6 2" /></>),
   "ps.heterodyne": (<><path d="M7 3v18M3 17h18" strokeWidth="2.4" /><circle cx="15" cy="7.5" r="3" /><path d="M15 10.5V17M12 7.5H7" strokeDasharray="1.6 2" /></>),
+  "ckt.feedforward": (<><path d="M3 15.4h7M3 18.6h7" /><path d="M10 17l3.5-3.5" /><circle cx="17" cy="9" r="4" /></>),
   "ckt.control": (<><path d="M3 10.4h8.5M3 13.6h8.5" /><rect x="12.5" y="6.5" width="8.5" height="11" rx="1.5" /><path d="M15 12h3.5" /></>),
   // photonic devices, drawn as the device (bus waveguide, ring, coupler, heater, grating, nanowire meander)
   "dev.ring": (<><path d="M3 19h18" /><circle cx="12" cy="11" r="6" /></>),

@@ -3,7 +3,8 @@
 // Every point is a normal run of the circuit with that one value changed, so the sweep carries no
 // approximation of its own.
 
-import { type CanvasGate, type CircuitDoc, type Progress, gateInfo, run, validate } from "./circuit";
+import { exactShots, shotStatistics } from "./shots";
+import { type CanvasGate, type CircuitDoc, type Progress, gateInfo, materialize, run, validate } from "./circuit";
 import { type PhotonicProcess, kindInfo, processFields, spectralFields } from "./photonic";
 import { heraldedStatisticsMulti } from "./pnr";
 
@@ -98,7 +99,20 @@ export function sweepParameter(doc: CircuitDoc, target: SweepTarget, options: Pa
       put("clicks", "Detector clicks", "Click probability", r.detectors.length === 2 ? "Coincidence" : "All detectors click", r.clicks.distribution[r.detectors.length]);
     }
     dets.forEach((det) => put("photons", "Mean photons", "Mean photons", det.label, det.mean));
-    if (r.detectors.length === 0) put("photons", "Mean photons", "Mean photons", "All lanes", r.meanPhotonNumber);
+    if (r.detectors.length === 0) {
+      put("photons", "Mean photons", "Mean photons", "All lanes", r.meanPhotonNumber);
+      if (r.measurements.length) put("photons", "Mean photons", "Mean photons", "Lanes not measured", r.perMode.reduce((acc, p) => acc + (p.measured ? 0 : p.meanPhotons), 0));
+    }
+    // noise of each measured quadrature relative to vacuum (exact, not the sampled outcome)
+    const dB = (v: number, vacuum: number) => 10 * Math.log10(v / vacuum);
+    for (const m of r.measurements.slice(0, MAX_SERIES)) {
+      const group = ["noise", "Measured noise", "Noise relative to vacuum (dB)"] as const;
+      if (m.kind === "homodyne") put(...group, `Lane ${m.mode} homodyne`, dB(m.cov[0], 0.5));
+      else {
+        put(...group, `Lane ${m.mode} heterodyne q`, dB(m.cov[0], 1));
+        put(...group, `Lane ${m.mode} heterodyne p`, dB(m.cov[3], 1));
+      }
+    }
     dets.forEach((det) => put("g2", "g2(0)", "g2(0)", det.label, det.g2));
     if (r.detectors.length > 1) {
       const s = Math.min(options.signal ?? 0, r.detectors.length - 1);
@@ -110,6 +124,11 @@ export function sweepParameter(doc: CircuitDoc, target: SweepTarget, options: Pa
       put("heralded", label, "Probability", "P(1 photon | herald)", her?.singlePhotonProbability ?? null);
       put("heralded", label, "Probability", "P(herald click)", her?.heraldProbability ?? null);
       put("heralded-g2", "Heralded g2(0)", "Heralded g2(0)", `${r.detectors[s].label} | ${r.detectors[h].label}`, her?.g2 ?? null);
+    }
+    // fidelity over all shots with the default target (exact; skipped when it would need sampling)
+    if (r.measurements.length && exactShots(materialize(d))) {
+      const shots = shotStatistics(d);
+      if (shots?.fidelity) put("fidelity", "Fidelity over shots", "Fidelity", `Lane ${shots.fidelity.mode} with the coherent state (${shots.fidelity.q.toFixed(3)}, ${shots.fidelity.p.toFixed(3)})`, shots.fidelity.value);
     }
     if (r.spectral) put("purity", "Spectral purity", "Purity", "Spectral purity", r.spectral.purity);
   });

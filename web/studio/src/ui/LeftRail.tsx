@@ -11,7 +11,7 @@ const filterSections: Record<Filter, PaletteSection[] | "photonic" | "all"> = {
   Measurement: ["measurements"], Control: ["control"], Photonic: "photonic",
 };
 const sections: PaletteSection[] = ["source", "gaussian", "nonGaussian", "channels", "measurements", "control"];
-const DESKTOP_ONLY = "Desktop Studio only: needs the Fock or hybrid backend, which the browser engine does not have yet.";
+const DESKTOP_ONLY = "Desktop Studio only for now.";
 
 interface Props {
   armed: { isComponent: boolean; kind: string } | null;

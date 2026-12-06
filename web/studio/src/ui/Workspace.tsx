@@ -47,6 +47,10 @@ function gateSubtitle(g: CanvasGate): string {
     case "loss": return `η=${f(g.a)}`;
     case "thermal_loss": return `η=${f(g.a)} n̄=${f(g.b)}`;
     case "source_squeezed": case "squeeze": return `r=${f(g.a)}`;
+    case "measure_homodyne": return `φ=${f(g.a)}`;
+    case "feedback_displace": return `g_q=${f(g.a)} g_p=${f(g.b)}`;
+    case "if_then": return `θ=${f(g.a)} ${g.control?.comparator && g.control.comparator !== "always" ? `if y ${({ gt: ">", ge: "≥", lt: "<", le: "≤", eq: "=", ne: "≠" })[g.control.comparator]} ${f(g.control.threshold ?? 0)}` : "always"}`;
+    case "measure_heterodyne": return "q and p";
     default: return `θ=${f(g.a)}`;
   }
 }
