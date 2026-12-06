@@ -22,6 +22,8 @@ Current Fock implementation constraints:
 - single-mode only,
 - supported gates: `phase`, `displace`, `inject_fock`, `inject_cat`.
 
+The phase gate is `R(θ) = exp(iθ a†a)`, which takes `a → e^{iθ} a`: the same counter-clockwise rotation as on the Gaussian path, where `(q, p) → (q cos θ − p sin θ, q sin θ + p cos θ)`. Before this was aligned the Fock path applied `exp(−iθ a†a)`, so Fock-path amplitudes computed earlier with a phase gate correspond to `−θ` now.
+
 ## Hybrid Routing
 
 Routing resolves runtime backend from requested mode and circuit content:

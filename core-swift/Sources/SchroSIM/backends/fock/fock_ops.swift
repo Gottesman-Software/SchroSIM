@@ -21,11 +21,12 @@ public enum FockOps {
         return ad
     }
 
-    /// Phase rotation R(θ) = exp(-i θ a†a)
+    /// Phase rotation R(θ) = exp(i θ a†a), which takes a → e^{iθ} a: a coherent state |α⟩ becomes |e^{iθ} α⟩.
+    /// This is the sense of the Gaussian path, where (q, p) → (q cos θ − p sin θ, q sin θ + p cos θ).
     public static func phase(theta: Double, cutoff: Int) -> CxLA.CMat {
         var U = CxLA.zeros(cutoff, cutoff)
         for n in 0..<cutoff {
-            let ang = -theta * Double(n)
+            let ang = theta * Double(n)
             U[n][n] = Complex(cos(ang), sin(ang))
         }
         return U
