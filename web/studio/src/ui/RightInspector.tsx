@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type CircuitDoc, type RunResult, gateInfo } from "../engine/circuit";
+import { type CircuitDoc, type RunResult, gateDerived, gateInfo } from "../engine/circuit";
 import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processFields, spectralFields, spectralParams } from "../engine/photonic";
 import { jointSpectralIntensity, schmidtDecomposition } from "../engine/spectral";
 import { examples } from "../examples";
@@ -132,6 +132,12 @@ function SelectionPanel({ doc, selected, selectedMode, issues, dispatch }: Pick<
           onChange={(a) => dispatch({ type: "updateGate", id: g.id, patch: { a } })} />}
         {info.paramB && <NumericParameterEditor title={info.paramB.label} value={g.b} range={[info.paramB.min, info.paramB.max]}
           onChange={(b) => dispatch({ type: "updateGate", id: g.id, patch: { b } })} />}
+        <div className="editor">
+          <div className="subheadline">Definition</div>
+          {info.definition.map((line) => <div key={line} className="caption gate-def">{line}</div>)}
+          {gateDerived(g).map((d) => <KeyValueRow key={d.label} title={d.label} value={d.value} />)}
+          <div className="caption2 secondary">ħ = 1, q = (a + a†)/√2, p = (a − a†)/(i√2), vacuum variance ½.</div>
+        </div>
         <Validation issues={scoped} />
         <div className="editor">
           <div className="subheadline">Policy Status</div>

@@ -45,50 +45,99 @@ export interface ParamInfo { label: string; default: number; min: number; max: n
 
 export interface GateInfo {
   kind: GateKind;
-  /** Desktop Studio display name, symbol and SF Symbol (mapped to an SVG icon in the UI). */
   name: string;
   hoverName: string;
+  /** Short typeset symbol shown under the tile. */
   symbol: string;
+  /** Icon key (src/ui/icons.tsx). */
   icon: string;
   section: PaletteSection;
   paramA?: ParamInfo;
   paramB?: ParamInfo;
   summary: string;
+  /**
+   * What the gate does to the state, as the engine applies it (tests/gates.test.ts checks every line).
+   * Convention: hbar = 1, q = (a + a†)/√2, p = (a − a†)/(i√2), vacuum covariance I/2.
+   */
+  definition: string[];
 }
 
-// Names, symbols, labels and suggested ranges are the desktop Studio's (AppModels.swift GateKind).
+// Kinds, parameters and ranges are the desktop Studio's (AppModels.swift GateKind); names and symbols
+// follow the usual continuous-variable notation.
 export const gateKinds: GateInfo[] = [
-  { kind: "source_vacuum", name: "Source Vacuum", hoverName: "Source Vacuum", symbol: "|0>", icon: "circle", section: "source",
-    summary: "Vacuum input (no operation)" },
-  { kind: "source_coherent", name: "Source Coherent", hoverName: "Source Coherent", symbol: "a", icon: "dot.scope", section: "source",
-    summary: "Displaced vacuum (coherent state)",
-    paramA: { label: "q (coherent)", default: 0.3, min: -2, max: 2 }, paramB: { label: "p (coherent)", default: 0, min: -2, max: 2 } },
-  { kind: "source_squeezed", name: "Source Squeezed", hoverName: "Source Squeezed", symbol: "r", icon: "line.3.horizontal.decrease.circle", section: "source",
-    summary: "Squeezed vacuum", paramA: { label: "r (source squeeze)", default: 0.6, min: 0, max: 1.5 } },
-  { kind: "phase", name: "Rz", hoverName: "Rz (Phase Rotation)", symbol: "Rz", icon: "angle", section: "gaussian",
-    summary: "Phase rotation of one mode", paramA: { label: "theta (Rz angle)", default: 0, min: -Math.PI, max: Math.PI } },
-  { kind: "squeeze", name: "Squeeze", hoverName: "Squeeze", symbol: "S", icon: "squeeze", section: "gaussian",
-    summary: "Single-mode squeezing", paramA: { label: "r (squeeze factor)", default: 0.8, min: 0, max: 1.5 } },
-  { kind: "beam_splitter", name: "Beam Splitter", hoverName: "Beam Splitter", symbol: "BS", icon: "arrow.triangle.branch", section: "gaussian",
-    summary: "Mixes two modes; theta = pi/4 is 50:50", paramA: { label: "theta (mixing)", default: 0.25, min: 0, max: Math.PI / 2 } },
-  { kind: "displace", name: "Displace", hoverName: "Displace", symbol: "D", icon: "move.3d", section: "gaussian",
-    summary: "Phase-space displacement (q, p)",
-    paramA: { label: "alpha", default: 0.35, min: -2, max: 2 }, paramB: { label: "beta", default: 0.2, min: -2, max: 2 } },
-  { kind: "loss", name: "Loss", hoverName: "Loss", symbol: "eta", icon: "drop", section: "channels",
-    summary: "Pure loss channel", paramA: { label: "eta", default: 0.9, min: 0, max: 1 } },
-  { kind: "thermal_loss", name: "Thermal Loss", hoverName: "Thermal Loss", symbol: "n_th", icon: "flame", section: "channels",
-    summary: "Loss with a thermal environment",
-    paramA: { label: "eta", default: 0.85, min: 0, max: 1 }, paramB: { label: "n_th", default: 0.1, min: 0, max: 5 } },
+  { kind: "source_vacuum", name: "Vacuum", hoverName: "Vacuum |0⟩", symbol: "|0⟩", icon: "ps.vacuum", section: "source",
+    summary: "Vacuum input (no operation)",
+    definition: ["Every lane starts in vacuum: mean 0, covariance I/2, ⟨n⟩ = 0.", "This tile marks the input and applies nothing."] },
+  { kind: "source_coherent", name: "Coherent State", hoverName: "Coherent State |α⟩", symbol: "|α⟩", icon: "ps.coherent", section: "source",
+    summary: "Coherent state: vacuum displaced by (q, p)",
+    paramA: { label: "q (mean)", default: 0.3, min: -2, max: 2 }, paramB: { label: "p (mean)", default: 0, min: -2, max: 2 },
+    definition: ["Adds (q, p) to the mean; the covariance is unchanged.", "On vacuum this is the coherent state |α⟩ with α = (q + i p)/√2 and ⟨n⟩ = |α|²."] },
+  { kind: "source_squeezed", name: "Squeezed Vacuum", hoverName: "Squeezed Vacuum S(r)|0⟩", symbol: "S|0⟩", icon: "ps.squeezed", section: "source",
+    summary: "Squeezed vacuum, squeezed along q",
+    paramA: { label: "r (squeezing)", default: 0.6, min: 0, max: 1.5 },
+    definition: ["q → e^(−r) q, p → e^(r) p.", "On vacuum: Var(q) = e^(−2r)/2, Var(p) = e^(2r)/2, ⟨n⟩ = sinh² r."] },
+  { kind: "phase", name: "Phase Rotation", hoverName: "Phase Rotation R(θ)", symbol: "R(θ)", icon: "ps.rotate", section: "gaussian",
+    summary: "Rotates one mode in phase space by θ",
+    paramA: { label: "θ (rotation, rad)", default: 0, min: -Math.PI, max: Math.PI },
+    definition: ["a → e^(iθ) a.", "(q, p) → (q cos θ − p sin θ, q sin θ + p cos θ): counter-clockwise for θ > 0."] },
+  { kind: "squeeze", name: "Squeezer", hoverName: "Squeezer S(r)", symbol: "S(r)", icon: "ps.squeeze", section: "gaussian",
+    summary: "Single-mode squeezing along q",
+    paramA: { label: "r (squeezing)", default: 0.8, min: 0, max: 1.5 },
+    definition: ["q → e^(−r) q, p → e^(r) p.", "a → a cosh r − a† sinh r. Noise reduction in q: 20 r log₁₀ e dB."] },
+  { kind: "beam_splitter", name: "Beam Splitter", hoverName: "Beam Splitter BS(θ)", symbol: "BS(θ)", icon: "opt.bs", section: "gaussian",
+    summary: "Mixes two modes; θ = π/4 is 50:50",
+    paramA: { label: "θ (mixing angle, rad)", default: 0.25, min: 0, max: Math.PI / 2 },
+    definition: ["a → a cos θ − b sin θ, b → a sin θ + b cos θ (a is the lower lane number).", "Transmission cos² θ, reflection sin² θ; real coefficients, so add phase rotations for other splitter phases."] },
+  { kind: "displace", name: "Displacement", hoverName: "Displacement D(α)", symbol: "D(α)", icon: "ps.displace", section: "gaussian",
+    summary: "Shifts the state in phase space by (q, p)",
+    paramA: { label: "q shift", default: 0.35, min: -2, max: 2 }, paramB: { label: "p shift", default: 0.2, min: -2, max: 2 },
+    definition: ["(q, p) → (q + q₀, p + p₀); the covariance is unchanged.", "This is D(α) with α = (q₀ + i p₀)/√2."] },
+  { kind: "loss", name: "Loss", hoverName: "Loss η", symbol: "η", icon: "opt.loss", section: "channels",
+    summary: "Pure loss: a beam splitter of transmission η to vacuum",
+    paramA: { label: "η (transmission)", default: 0.9, min: 0, max: 1 },
+    definition: ["a → √η a + √(1 − η) v, with v in vacuum.", "Mean → √η · mean, V → η V + (1 − η) I/2, ⟨n⟩ → η ⟨n⟩."] },
+  { kind: "thermal_loss", name: "Thermal Loss", hoverName: "Thermal Loss η, n̄", symbol: "η,n̄", icon: "opt.thermal", section: "channels",
+    summary: "Loss into an environment holding n̄ thermal photons",
+    paramA: { label: "η (transmission)", default: 0.85, min: 0, max: 1 }, paramB: { label: "n̄ (thermal photons)", default: 0.1, min: 0, max: 5 },
+    definition: ["a → √η a + √(1 − η) e, with e in a thermal state of n̄ photons.", "Mean → √η · mean, V → η V + (1 − η)(n̄ + ½) I, ⟨n⟩ → η ⟨n⟩ + (1 − η) n̄."] },
 ];
 
+/** Numbers that follow from a gate's current parameters, for the inspector. */
+export function gateDerived(g: CanvasGate): { label: string; value: string }[] {
+  const f = (x: number, d = 4) => (Number.isFinite(x) ? x.toFixed(d) : "∞");
+  const dB = (eta: number) => (eta > 0 ? `${f(-10 * Math.log10(eta), 3)} dB` : "∞ dB");
+  switch (g.kind) {
+    case "source_vacuum": return [];
+    case "source_coherent":
+    case "displace": {
+      const n = (g.a * g.a + g.b * g.b) / 2;
+      const rows = [{ label: "α", value: `${f(g.a / Math.SQRT2)} ${g.b < 0 ? "−" : "+"} ${f(Math.abs(g.b) / Math.SQRT2)} i` }, { label: "|α|²", value: f(n) }];
+      return rows;
+    }
+    case "source_squeezed":
+    case "squeeze":
+      return [
+        { label: "Squeezing", value: `${f(20 * Math.log10(Math.E) * g.a, 3)} dB` },
+        { label: "Var(q) / Var(p) on vacuum", value: `${f(Math.exp(-2 * g.a) / 2)} / ${f(Math.exp(2 * g.a) / 2)}` },
+        { label: "⟨n⟩ on vacuum", value: f(Math.sinh(g.a) ** 2) },
+      ];
+    case "phase": return [{ label: "Rotation", value: `${f((g.a * 180) / Math.PI, 2)}°` }];
+    case "beam_splitter":
+      return [{ label: "Transmission cos² θ", value: f(Math.cos(g.a) ** 2) }, { label: "Reflection sin² θ", value: f(Math.sin(g.a) ** 2) }];
+    case "loss": return [{ label: "Loss", value: dB(g.a) }];
+    case "thermal_loss":
+      return [{ label: "Loss", value: dB(g.a) }, { label: "Photons added (1 − η) n̄", value: f((1 - g.a) * g.b) }];
+  }
+}
+
 /** Desktop gates the web Studio cannot run yet (shown disabled in the palette). */
-export const desktopOnlyGates: { kind: string; name: string; symbol: string; icon: string; section: PaletteSection }[] = [
-  { kind: "inject_fock", name: "Inject Fock", symbol: "|n>", icon: "square.stack.3d.up", section: "nonGaussian" },
-  { kind: "inject_cat", name: "Inject Cat", symbol: "cat", icon: "sparkles", section: "nonGaussian" },
-  { kind: "inject_gkp", name: "Inject GKP", symbol: "gkp", icon: "hexagon", section: "nonGaussian" },
-  { kind: "measure_homodyne", name: "Measure Homodyne", symbol: "x", icon: "waveform.path.ecg", section: "measurements" },
-  { kind: "measure_heterodyne", name: "Measure Heterodyne", symbol: "x,p", icon: "scope", section: "measurements" },
-  { kind: "if_then", name: "Classical Control", symbol: "if", icon: "switch.2", section: "control" },
+export const desktopOnlyGates: { kind: string; name: string; symbol: string; icon: string; section: PaletteSection; summary: string }[] = [
+  { kind: "inject_fock", name: "Fock State |n⟩", symbol: "|n⟩", icon: "ps.fock", section: "nonGaussian", summary: "Photon-number state with exactly n photons" },
+  { kind: "inject_cat", name: "Cat State", symbol: "|cat⟩", icon: "ps.cat", section: "nonGaussian", summary: "Superposition of the coherent states |α⟩ and |−α⟩" },
+  { kind: "inject_gkp", name: "GKP State", symbol: "|GKP⟩", icon: "ps.gkp", section: "nonGaussian", summary: "Grid state: a lattice of peaks in phase space" },
+  { kind: "measure_homodyne", name: "Homodyne Measurement", symbol: "x", icon: "ps.homodyne", section: "measurements", summary: "Measures one quadrature" },
+  { kind: "measure_heterodyne", name: "Heterodyne Measurement", symbol: "x,p", icon: "ps.heterodyne", section: "measurements", summary: "Measures both quadratures, with one unit of added vacuum noise" },
+  { kind: "if_then", name: "Classical Control", symbol: "if", icon: "ckt.control", section: "control", summary: "Applies a gate conditioned on a measurement result" },
 ];
 
 const gateMap = new Map(gateKinds.map((g) => [g.kind, g]));
@@ -233,8 +282,8 @@ export function validate(doc: CircuitDoc): Issue[] {
       gateCells.set(key, g.id);
     }
     if (g.kind === "beam_splitter" && (g.mode2 === undefined || g.mode2 === g.mode)) err("GATE_BS_LANES", "Beam splitter needs two different lanes.");
-    if ((g.kind === "loss" || g.kind === "thermal_loss") && !(g.a >= 0 && g.a <= 1)) err("GATE_ETA_RANGE", `${info.name}: eta must be in [0, 1].`);
-    if (g.kind === "thermal_loss" && !(g.b >= 0)) err("GATE_NTH_RANGE", "Thermal loss: n_th must be >= 0.");
+    if ((g.kind === "loss" || g.kind === "thermal_loss") && !(g.a >= 0 && g.a <= 1)) err("GATE_ETA_RANGE", `${info.name}: η must be in [0, 1].`);
+    if (g.kind === "thermal_loss" && !(g.b >= 0)) err("GATE_NTH_RANGE", "Thermal loss: n̄ must be ≥ 0.");
     if (!Number.isFinite(g.a) || !Number.isFinite(g.b)) err("GATE_PARAM_NAN", `${info.name}: parameter is not a number.`);
   }
   issues.push(...componentIssues(doc.components, doc.process, doc.modes, (m, s) => gateCells.has(`${m}:${s}`)));

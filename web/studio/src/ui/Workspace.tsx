@@ -43,11 +43,11 @@ function gateSubtitle(g: CanvasGate): string {
   switch (g.kind) {
     case "source_vacuum": return "vacuum";
     case "source_coherent": return `q=${f(g.a)} p=${f(g.b)}`;
-    case "displace": return `alpha=${f(g.a)} beta=${f(g.b)}`;
-    case "loss": return `eta=${f(g.a)}`;
-    case "thermal_loss": return `eta=${f(g.a)} n_th=${f(g.b)}`;
+    case "displace": return `Δq=${f(g.a)} Δp=${f(g.b)}`;
+    case "loss": return `η=${f(g.a)}`;
+    case "thermal_loss": return `η=${f(g.a)} n̄=${f(g.b)}`;
     case "source_squeezed": case "squeeze": return `r=${f(g.a)}`;
-    default: return `theta=${f(g.a)}`;
+    default: return `θ=${f(g.a)}`;
   }
 }
 
@@ -267,7 +267,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
           <div key={`${g.id}-${m}`} className={`tile-node${isSel ? " selected" : ""}`} draggable data-id={g.id} data-tip={info.hoverName} data-tip-sub={gateSubtitle(g)}
             style={{ left: sx(g.slot), top: sy(m), width: SW, height: SH, ["--tint" as string]: tint, borderColor: !isSel && sev ? `var(--${sev === "error" ? "red" : "orange"})` : undefined }}
             onDragStart={(e) => startDragItem(e, g.id, g.mode, m)} onDragEnd={() => { endDrag(); setOver(null); }} onClick={select(g.id)}>
-            <span className="glyph"><Icon name={info.icon} size={19} weight={2.1} /></span>
+            <span className="glyph"><Icon name={info.icon} size={24} weight={1.7} /></span>
             <span className="name">{info.symbol}</span>
             {sev && <span className="warn" style={{ color: `var(--${sev === "error" ? "red" : "orange"})` }}><Icon name="exclamationmark.circle.fill" size={12} /></span>}
           </div>,
@@ -410,7 +410,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
                 onClick={(e) => { e.stopPropagation(); dispatch({ type: "select", id: null }); onSelectMode(m); }}
                 title="Select this mode; Delete removes it">
                 <span className="headline">Mode {m}</span>
-                <span className="caption secondary">|0&gt;</span>
+                <span className="caption secondary">|0⟩</span>
               </div>
             ))}
             {Array.from({ length: doc.modes }, (_, m) =>

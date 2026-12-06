@@ -1,4 +1,5 @@
-// SVG stand-ins for the SF Symbols the desktop Studio uses, keyed by the same symbol names.
+// SVG icons. Gate tiles use phase-space pictures and optics symbols; the rest stand in for the
+// SF Symbols the desktop Studio uses, keyed by the same symbol names.
 import type { CSSProperties } from "react";
 
 const paths: Record<string, JSX.Element> = {
@@ -17,6 +18,31 @@ const paths: Record<string, JSX.Element> = {
   "waveform.path.ecg": <path d="M2 12h4l2-5 3 10 3-13 2.5 8H22" />,
   scope: (<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></>),
   "switch.2": (<><path d="M4 7h10M4 17h4" /><circle cx="17" cy="7" r="3" /><circle cx="11" cy="17" r="3" /><path d="M14 17h6" /></>),
+  // Gate tiles: phase-space pictures (q to the right, p up, faint axes) and optics symbols.
+  "ps.vacuum": (<><path d="M12 3v18M3 12h18" opacity=".35" /><circle cx="12" cy="12" r="4" /></>),
+  "ps.coherent": (<><path d="M12 3v18M3 12h18" opacity=".35" /><path d="M12 12l3.2-3.2" /><circle cx="17" cy="7" r="3.4" /></>),
+  "ps.squeezed": (<><path d="M12 3v18M3 12h18" opacity=".35" /><ellipse cx="12" cy="12" rx="2.6" ry="7.6" /></>),
+  "ps.rotate": (<><path d="M12 3v18M3 12h18" opacity=".35" /><path d="M20 12a8 8 0 0 0-5.2-7.5" /><path d="M18.2 5.6l-3.4-1.1 1.2-3.2" /></>),
+  "ps.squeeze": (<><path d="M12 3v18" opacity=".35" /><ellipse cx="12" cy="12" rx="2.6" ry="8" /><path d="M2.5 12h4.5M5 10l2 2-2 2M21.5 12H17M19 10l-2 2 2 2" /></>),
+  "ps.displace": (<><circle cx="7" cy="17" r="3.2" strokeDasharray="2 2.2" opacity=".7" /><path d="M9.8 14.2l4-4M14 13.6v-3.6h-3.6" /><circle cx="17.2" cy="6.8" r="3.2" /></>),
+  "opt.bs": (<><path d="M3 12h18M12 3v18" /><path d="M6.5 17.5l11-11" strokeWidth="3" /></>),
+  "opt.loss": (<><path d="M3 10h18" /><path d="M9 14l6-8" strokeWidth="2.6" /><path d="M12 10v8" opacity=".6" /><path d="M9 20.5h6" /></>),
+  "opt.thermal": (<><path d="M3 13h18" /><path d="M9 17l6-8" strokeWidth="2.6" /><path d="M12 13v5" opacity=".6" /><path d="M9.5 20.5h5" /><path d="M12 10c-2-1 2-2 0-3s2-2 0-3" strokeWidth="1.4" /></>),
+  "ps.fock": (<><path d="M12 3v18M3 12h18" opacity=".35" /><circle cx="12" cy="12" r="2.6" /><circle cx="12" cy="12" r="6.6" /></>),
+  "ps.cat": (<><path d="M3 12h18" opacity=".35" /><circle cx="5.5" cy="12" r="3" /><circle cx="18.5" cy="12" r="3" /><path d="M10.2 9v6M12 7.5v9M13.8 9v6" strokeWidth="1.1" /></>),
+  "ps.gkp": (<g fill="currentColor" stroke="none">{[6, 12, 18].flatMap((x) => [6, 12, 18].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.7" />))}</g>),
+  "ps.homodyne": (<><path d="M7 3v18" opacity=".35" /><path d="M3 17h18" strokeWidth="2.4" /><circle cx="15" cy="7.5" r="3" /><path d="M15 10.5V17" strokeDasharray="1.6 2" /></>),
+  "ps.heterodyne": (<><path d="M7 3v18M3 17h18" strokeWidth="2.4" /><circle cx="15" cy="7.5" r="3" /><path d="M15 10.5V17M12 7.5H7" strokeDasharray="1.6 2" /></>),
+  "ckt.control": (<><path d="M3 10.4h8.5M3 13.6h8.5" /><rect x="12.5" y="6.5" width="8.5" height="11" rx="1.5" /><path d="M15 12h3.5" /></>),
+  // photonic devices, drawn as the device (bus waveguide, ring, coupler, heater, grating, nanowire meander)
+  "dev.ring": (<><path d="M3 19h18" /><circle cx="12" cy="11" r="6" /></>),
+  "dev.dc": (<><path d="M3 6.5h3.5c3 0 3 4 5.5 4s2.5-4 5.5-4H21" /><path d="M3 17.5h3.5c3 0 3-4 5.5-4s2.5 4 5.5 4H21" /></>),
+  "dev.mzi": (<><path d="M2.5 12H5c2.2 0 2.2-5 4.5-5h5c2.3 0 2.3 5 4.5 5h2.5" /><path d="M5 12c2.2 0 2.2 5 4.5 5h5c2.3 0 2.3-5 4.5-5" /><path d="M10 3.8h4" strokeWidth="2.6" /></>),
+  "dev.heater": (<><path d="M3 16h18" /><path d="M7.5 11h9" strokeWidth="3" /><path d="M7.5 11V5.5M16.5 11V5.5" strokeWidth="1.4" /></>),
+  "dev.waveguide": <path d="M3 17h4.5c4.5 0 4.5-10 9-10H21" />,
+  "dev.bragg": (<><path d="M3 12h18" /><path d="M7.5 8.5v7M10.5 8.5v7M13.5 8.5v7M16.5 8.5v7" strokeWidth="1.5" /></>),
+  "dev.amzi": (<><path d="M3 16h18" /><path d="M6.5 16c2 0 1.5-11 5.5-11s3.5 11 5.5 11" /></>),
+  "dev.snspd": <path d="M4 5.5h13a2.2 2.2 0 0 1 0 4.4H7a2.2 2.2 0 0 0 0 4.4h10a2.2 2.2 0 0 1 0 4.4H4" />,
   // photonic components (PhotonicViews.swift systemIcon)
   "circle.dashed": <circle cx="12" cy="12" r="7.5" strokeDasharray="3 2.4" />,
   "arrow.triangle.swap": (<><path d="M4 8h13M14 5l3 3-3 3" /><path d="M20 16H7M10 13l-3 3 3 3" /></>),
@@ -48,14 +74,14 @@ export function Icon({ name, size = 16, style, weight = 1.9 }: { name: string; s
   );
 }
 
-/** SF Symbol per photonic component kind, as in the desktop Studio. */
+/** Icon per photonic component kind. */
 export const componentIcon: Record<string, string> = {
-  ring_sfwm: "circle.dashed",
-  directional_coupler: "arrow.triangle.swap",
-  mzi: "rhombus",
-  phase_shifter: "flame",
-  waveguide: "line.diagonal",
-  bragg_filter: "line.3.horizontal.decrease",
-  amzi_demux: "arrow.triangle.branch",
-  snspd: "dot.radiowaves.left.and.right",
+  ring_sfwm: "dev.ring",
+  directional_coupler: "dev.dc",
+  mzi: "dev.mzi",
+  phase_shifter: "dev.heater",
+  waveguide: "dev.waveguide",
+  bragg_filter: "dev.bragg",
+  amzi_demux: "dev.amzi",
+  snspd: "dev.snspd",
 };
