@@ -66,6 +66,9 @@ function runLines(doc: CircuitDoc, r: RunResult): string[] {
     lines.push(`clicks (${r.clicks.labels.length} SNSPD): p_no_click=${r.clicks.noClickProbability.toFixed(8)}  mean_clicks=${r.clicks.meanClicks.toFixed(8)}  sum_p=${r.clicks.totalProbability.toFixed(8)}`);
     for (const t of r.clicks.topPatterns.slice(0, 4)) lines.push(`  ${t.bits}  ${t.probability.toFixed(8)}`);
   } else if (r.clickNote) lines.push(`clicks: ${r.clickNote}`);
+  if (r.spectral) {
+    lines.push(`spectral: ${r.spectral.weights.length} Schmidt modes (${(100 * r.spectral.captured).toFixed(2)}% of pairs)  purity=${r.spectral.purity.toFixed(6)}  K=${r.spectral.schmidtNumber.toFixed(4)}`);
+  }
   if (r.pnr) {
     const t = r.pnr.total;
     lines.push(`pnr (${r.pnr.detectors.length} detectors): <N>=${t.mean.toFixed(8)}  var(N)=${t.variance.toFixed(8)}  P(N=0..3)=${t.probabilities.slice(0, 4).map((p) => p.toFixed(6)).join(" ")}`);
@@ -272,6 +275,9 @@ export function App() {
         covariance: r.state.covariance(),
         clicks: r.clicks,
         photon_numbers: r.pnr,
+        spectral: r.spectral,
+        // with spectral modes on, `mean` and `covariance` above are the first Schmidt mode
+        spectral_states: r.spectral ? r.states.map((st) => ({ mean: Array.from(st.mean), covariance: st.covariance() })) : undefined,
       },
     });
     log("export.bundle", `${slug(doc.name)}.run.json`);

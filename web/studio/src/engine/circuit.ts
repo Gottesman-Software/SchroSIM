@@ -20,9 +20,11 @@ import {
   makeComponent,
   newId,
   perturbComponents,
+  spectralParams,
 } from "./photonic";
-import { type ClickStatistics, clickStatistics } from "./clicks";
-import { type PNRStatistics, pnrStatistics } from "./pnr";
+import { type ClickStatistics, clickStatisticsMulti } from "./clicks";
+import { type PNRStatistics, pnrStatisticsMulti } from "./pnr";
+import { schmidtDecomposition, simulationWeights } from "./spectral";
 import { importNetlist, isNetlist } from "./netlist";
 
 export type GateKind =
@@ -165,17 +167,32 @@ export function gateToIR(g: CanvasGate): IRGate | null {
   }
 }
 
-export function materialize(doc: CircuitDoc, components = doc.components): IRGate[] {
+/**
+ * One spectral (Schmidt) mode of the ring sources: every ring's squeezing is scaled by `ringScale`
+ * (the Schmidt coefficient), and outside the first mode the canvas sources and thermal noise are
+ * left out, so that they are counted once.
+ */
+export interface SpectralSlice { ringScale: number; primary: boolean }
+
+function sliceGate(g: IRGate, slice: SpectralSlice): IRGate | null {
+  if (slice.primary) return g;
+  if (g.type === "squeeze" || g.type === "displace") return null;
+  if (g.type === "thermal_loss") return { type: "loss", eta: g.eta, mode: g.mode };
+  return g;
+}
+
+export function materialize(doc: CircuitDoc, components = doc.components, slice: SpectralSlice = { ringScale: 1, primary: true }): IRGate[] {
   const out: IRGate[] = [];
   const nodes = [...doc.gates].sort((x, y) => (x.slot === y.slot ? Math.min(...gateLanes(x)) - Math.min(...gateLanes(y)) : x.slot - y.slot));
   const pending = [...components].sort((x, y) => (x.slot === y.slot ? x.mode - y.mode : x.slot - y.slot));
   const flush = (slot: number) => {
-    while (pending.length > 0 && pending[0].slot <= slot) out.push(...componentGates(pending.shift()!, doc.process));
+    while (pending.length > 0 && pending[0].slot <= slot) out.push(...componentGates(pending.shift()!, doc.process, slice.ringScale));
   };
   for (const g of nodes) {
     flush(g.slot);
     const ir = gateToIR(g);
-    if (ir) out.push(ir);
+    const kept = ir && sliceGate(ir, slice);
+    if (kept) out.push(kept);
   }
   flush(Number.POSITIVE_INFINITY);
   return out;
@@ -228,8 +245,39 @@ export function validate(doc: CircuitDoc): Issue[] {
 
 // ---------------------------------------------------------------- run
 
+export interface SpectralSummary {
+  purity: number;
+  schmidtNumber: number;
+  /** Normalised Schmidt weights of the simulated modes (they sum to 1). */
+  weights: number[];
+  /** Share of the photon pairs carried by the simulated modes before renormalisation. */
+  captured: number;
+}
+
+/**
+ * Schmidt weights to simulate, or null when the circuit runs as a single spectral mode (the option
+ * is off or there is no ring source).
+ */
+export function spectralSummary(doc: CircuitDoc): SpectralSummary | null {
+  if (!doc.process.spectral_modes || !doc.components.some((c) => c.kind === "ring_sfwm")) return null;
+  const d = schmidtDecomposition(spectralParams(doc.process));
+  const weights = simulationWeights(d);
+  return { purity: d.purity, schmidtNumber: d.schmidtNumber, weights, captured: d.weights.slice(0, weights.length).reduce((a, b) => a + b, 0) };
+}
+
+/** Final state of every simulated spectral mode (one state when `spectral` is null). */
+export function simulateModes(doc: CircuitDoc, spectral: SpectralSummary | null, components = doc.components): GaussianState[] {
+  if (!spectral) return [simulate(doc.modes, materialize(doc, components))];
+  return spectral.weights.map((w, k) => simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(w), primary: k === 0 })));
+}
+
 export interface RunResult {
+  /** Final state; with spectral modes on, the state of the first (strongest) Schmidt mode. */
   state: GaussianState;
+  /** One state per simulated spectral mode (`states[0] === state`). */
+  states: GaussianState[];
+  /** Set when the ring sources were simulated with their spectral modes. */
+  spectral: SpectralSummary | null;
   gateCount: number;
   meanPhotonNumber: number;
   perMode: { mode: number; meanPhotons: number; purity: number }[];
@@ -245,24 +293,29 @@ export interface RunResult {
 export function run(doc: CircuitDoc): RunResult {
   const t0 = performance.now();
   const gates = materialize(doc);
-  const state = simulate(doc.modes, gates);
+  const spectral = spectralSummary(doc);
+  const states = simulateModes(doc, spectral);
+  const state = states[0];
+  const sum = (f: (s: GaussianState) => number) => states.reduce((a, s) => a + f(s), 0);
   const detectors = detectorsOf(doc.components);
   let clicks: ClickStatistics | null = null;
   let clickNote: string | undefined;
   if (detectors.length > 16) clickNote = `Click statistics need at most 16 detectors (this circuit has ${detectors.length}).`;
   else if (detectors.length > 0) {
-    clicks = clickStatistics(state.cov, state.mean, state.dim, detectors);
+    clicks = clickStatisticsMulti(states, detectors);
     if (!clicks) clickNote = "Click statistics could not be computed (covariance not positive definite).";
   }
   return {
     state,
+    states,
+    spectral,
     gateCount: gates.length,
-    meanPhotonNumber: state.totalMeanPhotonNumber(),
-    perMode: Array.from({ length: doc.modes }, (_, m) => ({ mode: m, meanPhotons: state.meanPhotonNumber(m), purity: state.modePurity(m) })),
+    meanPhotonNumber: sum((s) => s.totalMeanPhotonNumber()),
+    perMode: Array.from({ length: doc.modes }, (_, m) => ({ mode: m, meanPhotons: sum((s) => s.meanPhotonNumber(m)), purity: state.modePurity(m) })),
     clicks,
     clickNote,
     detectors,
-    pnr: pnrStatistics(state.cov, state.mean, state.dim, detectors),
+    pnr: pnrStatisticsMulti(states, detectors),
     elapsedMs: performance.now() - t0,
   };
 }
@@ -310,6 +363,7 @@ export function monteCarlo(doc: CircuitDoc, opts: MonteCarloOptions): MonteCarlo
   const t0 = performance.now();
   const r = rng(opts.seed);
   const detectors = detectorsOf(doc.components);
+  const spectral = spectralSummary(doc);
   const n: number[] = [], p0: number[] = [], clicks: number[] = [];
   for (let s = 0; s < opts.samples; s++) {
     const noise: NoiseSample = {
@@ -322,11 +376,11 @@ export function monteCarlo(doc: CircuitDoc, opts: MonteCarloOptions): MonteCarlo
       if (g.kind === "loss" || g.kind === "thermal_loss") return { ...g, a: Math.min(Math.max(g.a + noise.eta[g.mode], 0), 1) };
       return g;
     });
-    const state = simulate(doc.modes, materialize({ ...doc, gates }, components));
-    n.push(state.totalMeanPhotonNumber());
+    const states = simulateModes({ ...doc, gates }, spectral, components);
+    n.push(states.reduce((a, s) => a + s.totalMeanPhotonNumber(), 0));
     if (detectors.length > 0 && detectors.length <= 16) {
       const perturbedDetectors = detectorsOf(components);
-      const c = clickStatistics(state.cov, state.mean, state.dim, perturbedDetectors);
+      const c = clickStatisticsMulti(states, perturbedDetectors);
       if (c) {
         p0.push(c.noClickProbability);
         clicks.push(c.meanClicks);

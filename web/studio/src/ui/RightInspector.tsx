@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { type CircuitDoc, type RunResult, gateInfo } from "../engine/circuit";
-import { type Issue, derivedValues, kindInfo, processFields } from "../engine/photonic";
+import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processFields, spectralFields, spectralParams } from "../engine/photonic";
+import { jointSpectralIntensity, schmidtDecomposition } from "../engine/spectral";
 import { examples } from "../examples";
-import { heraldedStatistics } from "../engine/pnr";
+import { heraldedStatisticsMulti } from "../engine/pnr";
 import { type Action, findItem } from "../store";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
 import { Icon, componentIcon } from "./icons";
@@ -51,6 +52,54 @@ function Validation({ issues }: { issues: Issue[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Joint spectral intensity and Schmidt weights of the ring sources. */
+function SpectrumPanel({ process }: { process: PhotonicProcess }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const params = spectralParams(process);
+  const key = `${params.linewidthGHz}|${params.pumpLinewidthGHz}|${params.pulseFwhmPs}`;
+  const d = schmidtDecomposition(params);
+  const span = 3 * params.linewidthGHz;
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const j = jointSpectralIntensity(params, 96, 3);
+    cv.width = j.n; cv.height = j.n;
+    const ctx = cv.getContext("2d")!;
+    const img = ctx.createImageData(j.n, j.n);
+    for (let a = 0; a < j.n; a++) {
+      for (let b = 0; b < j.n; b++) {
+        // signal detuning increases upwards, idler detuning to the right
+        const v = j.values[(j.n - 1 - a) * j.n + b], k = (a * j.n + b) * 4;
+        img.data[k] = 10; img.data[k + 1] = 132; img.data[k + 2] = 255;
+        img.data[k + 3] = Math.round(255 * Math.sqrt(v));
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const shown = d.weights.filter((w, k) => k < 6 && (k < 2 || w > 5e-4));
+  const g = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
+  return (
+    <>
+      <div className="subheadline" style={{ marginTop: 4 }}>Spectrum</div>
+      <div className="jsi">
+        <span className="jsi-y caption secondary">signal detuning (GHz)</span>
+        <canvas ref={ref} className="heatmap jsi-plot" aria-label="Joint spectral intensity" />
+        <span />
+        <div className="legend"><span>−{g(span)}</span><span>idler detuning (GHz)</span><span>+{g(span)}</span></div>
+      </div>
+      <div className="caption secondary">Joint spectral intensity |f|², ±3 linewidths. A round spot means separable photons; a diagonal streak means frequency-correlated pairs.</div>
+      <KeyValueRow title="Spectral purity" value={d.purity.toFixed(4)} />
+      <KeyValueRow title="Schmidt number K" value={d.schmidtNumber.toFixed(4)} />
+      <div className="caption secondary">Schmidt weights (share of pairs per spectral mode)</div>
+      <Bars max={1} rows={shown.map((w, k) => ({ label: `${k + 1}`, value: w, text: w.toFixed(4) }))} />
+      <div className="caption secondary">
+        Set by the ring and pump linewidths and the pump pulse in Circuit Config. {process.spectral_modes ? "The run simulates these modes." : "The run uses a single mode; turn on Simulate spectral modes in Circuit Config to include them in the detection statistics."}
+      </div>
+    </>
   );
 }
 
@@ -116,6 +165,7 @@ function SelectionPanel({ doc, selected, selectedMode, issues, dispatch }: Pick<
         ))}
         <div className="subheadline" style={{ marginTop: 4 }}>Derived</div>
         {derived.map((d) => <KeyValueRow key={d.label} title={d.label} value={d.value} />)}
+        {c.kind === "ring_sfwm" && <SpectrumPanel process={doc.process} />}
         {c.source_instances.length > 0 && (
           <>
             <div className="subheadline" style={{ marginTop: 4 }}>Netlist instances</div>
@@ -131,6 +181,16 @@ function SelectionPanel({ doc, selected, selectedMode, issues, dispatch }: Pick<
     <div className="caption secondary">
       {selectedMode !== null ? `Mode ${selectedMode} selected. Use Delete to remove this mode.` : "No selection. Click a gate, a photonic component, or a mode label."}
     </div>
+  );
+}
+
+function SpectralSummaryRows({ process }: { process: PhotonicProcess }) {
+  const d = schmidtDecomposition(spectralParams(process));
+  return (
+    <>
+      <KeyValueRow title="Spectral purity" value={d.purity.toFixed(4)} />
+      <KeyValueRow title="Schmidt number K" value={d.schmidtNumber.toFixed(4)} />
+    </>
   );
 }
 
@@ -197,7 +257,7 @@ function PhotonPanel({ result }: { result: RunResult }) {
   const s = Math.min(pick, n - 1);
   const h = n > 1 ? (Math.min(herald, n - 1) === s ? (s + 1) % n : Math.min(herald, n - 1)) : -1;
   const d = pnr.detectors[s];
-  const her = h >= 0 ? heraldedStatistics(result.state.cov, result.state.mean, result.state.dim, result.detectors[s], result.detectors[h]) : null;
+  const her = h >= 0 ? heraldedStatisticsMulti(result.states, result.detectors[s], result.detectors[h]) : null;
   const bars = (p: number[]) => {
     const rows = trimmed(p);
     return <Bars max={Math.max(...rows)} rows={rows.map((v, k) => ({ label: `${k}`, value: v, text: v.toFixed(5) }))} />;
@@ -252,6 +312,12 @@ function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc
       <KeyValueRow title="Gate count" value={String(result.gateCount)} />
       <KeyValueRow title="Mean photon number" value={result.meanPhotonNumber.toFixed(6)} />
       <KeyValueRow title="Run time" value={`${result.elapsedMs.toFixed(2)} ms`} />
+      {result.spectral && (
+        <>
+          <KeyValueRow title="Spectral modes simulated" value={`${result.spectral.weights.length} (${(100 * result.spectral.captured).toFixed(2)}% of pairs)`} />
+          <KeyValueRow title="Spectral purity" value={result.spectral.purity.toFixed(4)} />
+        </>
+      )}
       <div className="subheadline" style={{ marginTop: 4 }}>Mean photon number per mode</div>
       <Bars max={maxN} rows={result.perMode.map((p) => ({ label: `${p.mode}`, value: p.meanPhotons, text: p.meanPhotons.toFixed(4) }))} />
       <div className="subheadline" style={{ marginTop: 4 }}>{c ? `Detector Clicks (${c.labels.length} SNSPDs)` : "Detector Clicks"}</div>
@@ -267,9 +333,9 @@ function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc
       ) : <div className="caption secondary">{result.clickNote ?? "Add SNSPD detectors to get threshold click statistics."}</div>}
       <div className="subheadline" style={{ marginTop: 4 }}>Photon Numbers (PNR)</div>
       <PhotonPanel result={result} />
-      <div className="subheadline" style={{ marginTop: 4 }}>Covariance</div>
+      <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Covariance (first spectral mode)" : "Covariance"}</div>
       <Heatmap result={result} />
-      <div className="subheadline" style={{ marginTop: 4 }}>Mode purity</div>
+      <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Mode purity (first spectral mode)" : "Mode purity"}</div>
       <Bars max={1} rows={result.perMode.map((p) => ({ label: `${p.mode}`, value: p.purity, text: p.purity.toFixed(4) }))} />
     </>
   );
@@ -357,6 +423,16 @@ export function RightInspector(p: Props) {
               <label className="check" style={{ fontSize: 12 }}>
                 <input type="checkbox" checked={doc.process.lossless} onChange={(e) => dispatch({ type: "updateProcess", patch: { lossless: e.target.checked } })} />
                 Lossless reference (detector efficiency still applies)
+              </label>
+              <div className="subheadline" style={{ marginTop: 6 }}>Ring Source Spectrum</div>
+              {spectralFields.map((f) => (
+                <NumericParameterEditor key={f.key} title={f.label} unit={f.unit} value={doc.process[f.key]} range={[f.min, f.max]}
+                  onChange={(v) => dispatch({ type: "updateProcess", patch: { [f.key]: v } })} />
+              ))}
+              <SpectralSummaryRows process={doc.process} />
+              <label className="check" style={{ fontSize: 12 }}>
+                <input type="checkbox" checked={doc.process.spectral_modes} onChange={(e) => dispatch({ type: "updateProcess", patch: { spectral_modes: e.target.checked } })} />
+                Simulate spectral modes (detection statistics over all Schmidt modes)
               </label>
               {doc.notes.length > 0 && (
                 <>

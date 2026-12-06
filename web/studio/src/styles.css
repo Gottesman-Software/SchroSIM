@@ -216,6 +216,10 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 .bar { display: grid; grid-template-columns: 22px 1fr 64px; gap: 8px; align-items: center; font-size: 11px; }
 .bar .track { height: 8px; border-radius: 3px; background: var(--input); overflow: hidden; }
 .bar .fill { height: 100%; border-radius: 3px; background: var(--accent); }
+.jsi { display: grid; grid-template-columns: 14px 1fr; gap: 4px 6px; align-items: center; }
+.jsi-y { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 10px; }
+.jsi-plot { max-width: 220px; image-rendering: auto; background: var(--field, transparent); }
+.jsi .legend { max-width: 220px; }
 .heatmap { width: 100%; aspect-ratio: 1; image-rendering: pixelated; border-radius: 8px; border: 1px solid var(--border); display: block; }
 .legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--secondary); }
 

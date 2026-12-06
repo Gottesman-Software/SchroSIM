@@ -50,23 +50,20 @@ export function choleskySolve(a: Float64Array, m: number, b: Float64Array): { lo
   return { logDet, x };
 }
 
-/** `cov` is 2n x 2n row-major, `mean` length 2n. Returns null if there are no detectors or too many. */
-export function clickStatistics(cov: Float64Array, mean: Float64Array, dim: number, detectors: Detector[], top = 8): ClickStatistics | null {
+export interface PhaseSpaceState { cov: Float64Array; mean: Float64Array; dim: number }
+
+/**
+ * P(no photon on detector subset `mask`) for every subset, without dark counts. Returns null if the
+ * covariance is not positive definite.
+ */
+export function noClickTable(cov: Float64Array, mean: Float64Array, dim: number, detectors: Detector[]): Float64Array | null {
   const n = detectors.length;
-  if (n === 0 || n > maxDetectors) return null;
-  if (detectors.some((d) => 2 * d.mode + 1 >= dim)) return null;
   const full = 1 << n;
   const noClick = new Float64Array(full);
   noClick[0] = 1;
   for (let mask = 1; mask < full; mask++) {
     const idx: number[] = [];
-    let dark = 1;
-    for (let k = 0; k < n; k++) {
-      if (mask & (1 << k)) {
-        idx.push(2 * detectors[k].mode, 2 * detectors[k].mode + 1);
-        dark *= 1 - detectors[k].darkClickProbability;
-      }
-    }
+    for (let k = 0; k < n; k++) if (mask & (1 << k)) idx.push(2 * detectors[k].mode, 2 * detectors[k].mode + 1);
     const m = idx.length;
     const q = new Float64Array(m * m);
     for (let i = 0; i < m; i++) {
@@ -77,7 +74,34 @@ export function clickStatistics(cov: Float64Array, mean: Float64Array, dim: numb
     if (!solved) return null;
     let quad = 0;
     for (let i = 0; i < m; i++) quad += v[i] * solved.x[i];
-    noClick[mask] = dark * Math.exp(-0.5 * quad - 0.5 * solved.logDet);
+    noClick[mask] = Math.exp(-0.5 * quad - 0.5 * solved.logDet);
+  }
+  return noClick;
+}
+
+/** `cov` is 2n x 2n row-major, `mean` length 2n. Returns null if there are no detectors or too many. */
+export function clickStatistics(cov: Float64Array, mean: Float64Array, dim: number, detectors: Detector[], top = 8): ClickStatistics | null {
+  return clickStatisticsMulti([{ cov, mean, dim }], detectors, top);
+}
+
+/**
+ * Click statistics when the light is spread over several independent (spectral) modes, one Gaussian
+ * state per mode: a detector stays silent only if it sees no photon in any of them, so the no-click
+ * probabilities multiply.
+ */
+export function clickStatisticsMulti(states: PhaseSpaceState[], detectors: Detector[], top = 8): ClickStatistics | null {
+  const n = detectors.length;
+  if (n === 0 || n > maxDetectors || states.length === 0) return null;
+  if (detectors.some((d) => states.some((s) => 2 * d.mode + 1 >= s.dim))) return null;
+  const full = 1 << n;
+  const noClick = new Float64Array(full).fill(1);
+  for (const s of states) {
+    const table = noClickTable(s.cov, s.mean, s.dim, detectors);
+    if (!table) return null;
+    for (let mask = 0; mask < full; mask++) noClick[mask] *= table[mask];
+  }
+  for (let mask = 1; mask < full; mask++) {
+    for (let k = 0; k < n; k++) if (mask & (1 << k)) noClick[mask] *= 1 - detectors[k].darkClickProbability;
   }
   // f[S] = P(no click exactly on S, clicks everywhere else).
   const f = Float64Array.from(noClick);

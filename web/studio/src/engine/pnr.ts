@@ -16,7 +16,7 @@
 // Detector dark counts enter as an independent Poisson background with mean -ln(1 - p_dark), which
 // reduces to the factor (1 - p_dark) used for threshold clicks in clicks.ts.
 
-import { choleskySolve } from "./clicks";
+import { type PhaseSpaceState, choleskySolve } from "./clicks";
 import type { Detector } from "./photonic";
 
 export const defaultCutoff = 24;
@@ -278,22 +278,45 @@ export function signalDistribution(cov: Float64Array, mean: Float64Array, dim: n
   return Array.from(exp(lg));
 }
 
+/** Distribution of a sum of independent photon numbers (truncated convolution). */
+function convolve(a: number[], b: number[]): number[] {
+  const out = new Array<number>(a.length).fill(0);
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === 0) continue;
+    for (let j = 0; i + j < a.length; j++) out[i + j] += a[i] * b[j];
+  }
+  return out;
+}
+
+const combine = (parts: number[][]) => parts.reduce((acc, p) => convolve(acc, p));
+
 /** Per-detector and total photon-number distributions, with exact moments and g2 correlations. */
 export function pnrStatistics(cov: Float64Array, mean: Float64Array, dim: number, detectors: Detector[], cutoff = defaultCutoff): PNRStatistics | null {
-  if (detectors.length === 0 || detectors.some((d) => 2 * d.mode + 1 >= dim)) return null;
+  return pnrStatisticsMulti([{ cov, mean, dim }], detectors, cutoff);
+}
+
+/**
+ * PNR statistics when the light is spread over several independent (spectral) modes, one Gaussian
+ * state per mode. A detector that does not resolve those modes counts the sum of their photons, so
+ * distributions convolve and means and (co)variances add.
+ */
+export function pnrStatisticsMulti(states: PhaseSpaceState[], detectors: Detector[], cutoff = defaultCutoff): PNRStatistics | null {
+  if (detectors.length === 0 || states.length === 0) return null;
+  if (detectors.some((d) => states.some((s) => 2 * d.mode + 1 >= s.dim))) return null;
   const darks = detectors.map((d) => darkMean(d.darkClickProbability));
-  const means = detectors.map((d, i) => modeMean(cov, mean, dim, d.mode) + darks[i]);
+  const means = detectors.map((d, i) => states.reduce((a, s) => a + modeMean(s.cov, s.mean, s.dim, d.mode), 0) + darks[i]);
   const covar = (i: number, j: number) =>
-    numberCovariance(cov, mean, dim, detectors[i].mode, detectors[j].mode) + (i === j ? darks[i] : 0);
+    states.reduce((a, s) => a + numberCovariance(s.cov, s.mean, s.dim, detectors[i].mode, detectors[j].mode), 0) + (i === j ? darks[i] : 0);
   const perDetector: DetectorDistribution[] = detectors.map((d, i) => ({
     label: d.label,
     mode: d.mode,
-    ...summary(signalDistribution(cov, mean, dim, d.mode, [], cutoff, darks[i]), means[i], covar(i, i)),
+    ...summary(combine(states.map((s, k) => signalDistribution(s.cov, s.mean, s.dim, d.mode, [], cutoff, k === 0 ? darks[i] : 0))), means[i], covar(i, i)),
   }));
   let totalVar = 0;
   for (let i = 0; i < detectors.length; i++) for (let j = 0; j < detectors.length; j++) totalVar += covar(i, j);
+  const modes = detectors.map((d) => d.mode), darkTotal = darks.reduce((a, b) => a + b, 0);
   const total = summary(
-    totalPhotonDistribution(cov, mean, dim, detectors.map((d) => d.mode), cutoff, darks.reduce((a, b) => a + b, 0)),
+    combine(states.map((s, k) => totalPhotonDistribution(s.cov, s.mean, s.dim, modes, cutoff, k === 0 ? darkTotal : 0))),
     means.reduce((a, b) => a + b, 0),
     totalVar,
   );
@@ -306,11 +329,17 @@ export function pnrStatistics(cov: Float64Array, mean: Float64Array, dim: number
 
 /** Photon statistics of `signal` conditioned on a threshold click at `herald`. */
 export function heraldedStatistics(cov: Float64Array, mean: Float64Array, dim: number, signal: Detector, herald: Detector, cutoff = defaultCutoff): HeraldedStatistics | null {
-  if (signal.mode === herald.mode) return null;
+  return heraldedStatisticsMulti([{ cov, mean, dim }], signal, herald, cutoff);
+}
+
+/** Heralded statistics over several independent (spectral) modes; see `pnrStatisticsMulti`. */
+export function heraldedStatisticsMulti(states: PhaseSpaceState[], signal: Detector, herald: Detector, cutoff = defaultCutoff): HeraldedStatistics | null {
+  if (signal.mode === herald.mode || states.length === 0) return null;
   const dark = darkMean(signal.darkClickProbability);
-  const all = signalDistribution(cov, mean, dim, signal.mode, [], cutoff, dark);
-  const silent = signalDistribution(cov, mean, dim, signal.mode, [herald.mode], cutoff, dark).map((p) => p * (1 - herald.darkClickProbability));
-  const noClick = signalDistribution(cov, mean, dim, herald.mode, [], 0)[0] * (1 - herald.darkClickProbability);
+  const all = combine(states.map((s, k) => signalDistribution(s.cov, s.mean, s.dim, signal.mode, [], cutoff, k === 0 ? dark : 0)));
+  const silent = combine(states.map((s, k) => signalDistribution(s.cov, s.mean, s.dim, signal.mode, [herald.mode], cutoff, k === 0 ? dark : 0)))
+    .map((p) => p * (1 - herald.darkClickProbability));
+  const noClick = states.reduce((a, s) => a * signalDistribution(s.cov, s.mean, s.dim, herald.mode, [], 0)[0], 1) * (1 - herald.darkClickProbability);
   const heraldProbability = 1 - noClick;
   if (!(heraldProbability > 1e-300)) return null;
   const probabilities = all.map((p, n) => Math.max(0, p - silent[n]) / heraldProbability);
