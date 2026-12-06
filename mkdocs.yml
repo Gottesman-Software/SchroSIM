@@ -33,4 +33,5 @@ nav:
   - Developer:
       - Worked Examples: 12-worked-examples.md
       - SchroSIM Studio: 14-schrosim-studio.md
+      - Web Studio (live): https://gottesman-software.github.io/SchroSIM/studio/
       - Developer Guide: 13-developer-guide.md

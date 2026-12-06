@@ -24,6 +24,7 @@ import { type ClickStatistics, clickStatistics } from "./clicks";
 import { importNetlist, isNetlist } from "./netlist";
 
 export type GateKind =
+  | "source_vacuum"
   | "source_coherent"
   | "source_squeezed"
   | "phase"
@@ -33,33 +34,56 @@ export type GateKind =
   | "loss"
   | "thermal_loss";
 
+export type PaletteSection = "source" | "gaussian" | "nonGaussian" | "channels" | "measurements" | "control";
+
+export interface ParamInfo { label: string; default: number; min: number; max: number }
+
 export interface GateInfo {
   kind: GateKind;
+  /** Desktop Studio display name, symbol and SF Symbol (mapped to an SVG icon in the UI). */
   name: string;
+  hoverName: string;
   symbol: string;
-  color: string;
-  paramA: { label: string; default: number; min: number; max: number };
-  paramB?: { label: string; default: number; min: number; max: number };
+  icon: string;
+  section: PaletteSection;
+  paramA?: ParamInfo;
+  paramB?: ParamInfo;
   summary: string;
 }
 
+// Names, symbols, labels and suggested ranges are the desktop Studio's (AppModels.swift GateKind).
 export const gateKinds: GateInfo[] = [
-  { kind: "source_coherent", name: "Coherent Source", symbol: "α", color: "#34d399", summary: "Displaced vacuum (coherent state)",
-    paramA: { label: "q", default: 0.3, min: -10, max: 10 }, paramB: { label: "p", default: 0, min: -10, max: 10 } },
-  { kind: "source_squeezed", name: "Squeezed Source", symbol: "r", color: "#34d399", summary: "Squeezed vacuum",
-    paramA: { label: "r", default: 0.6, min: -3, max: 3 } },
-  { kind: "phase", name: "Phase (Rz)", symbol: "Rz", color: "#fb923c", summary: "Phase rotation of one mode",
-    paramA: { label: "theta [rad]", default: 0, min: -2 * Math.PI, max: 2 * Math.PI } },
-  { kind: "squeeze", name: "Squeeze", symbol: "S", color: "#a78bfa", summary: "Single-mode squeezing",
-    paramA: { label: "r", default: 0.8, min: -3, max: 3 } },
-  { kind: "beam_splitter", name: "Beam Splitter", symbol: "BS", color: "#60a5fa", summary: "Mixes two lanes; theta = pi/4 is 50:50",
-    paramA: { label: "theta [rad]", default: 0.25, min: -2 * Math.PI, max: 2 * Math.PI } },
-  { kind: "displace", name: "Displace", symbol: "D", color: "#34d399", summary: "Phase-space displacement",
-    paramA: { label: "q", default: 0.35, min: -10, max: 10 }, paramB: { label: "p", default: 0.2, min: -10, max: 10 } },
-  { kind: "loss", name: "Loss", symbol: "η", color: "#f87171", summary: "Pure loss channel",
-    paramA: { label: "eta", default: 0.9, min: 0, max: 1 } },
-  { kind: "thermal_loss", name: "Thermal Loss", symbol: "ηT", color: "#f87171", summary: "Loss with a thermal environment",
-    paramA: { label: "eta", default: 0.85, min: 0, max: 1 }, paramB: { label: "n_th", default: 0.1, min: 0, max: 10 } },
+  { kind: "source_vacuum", name: "Source Vacuum", hoverName: "Source Vacuum", symbol: "|0>", icon: "circle", section: "source",
+    summary: "Vacuum input (no operation)" },
+  { kind: "source_coherent", name: "Source Coherent", hoverName: "Source Coherent", symbol: "a", icon: "dot.scope", section: "source",
+    summary: "Displaced vacuum (coherent state)",
+    paramA: { label: "q (coherent)", default: 0.3, min: -2, max: 2 }, paramB: { label: "p (coherent)", default: 0, min: -2, max: 2 } },
+  { kind: "source_squeezed", name: "Source Squeezed", hoverName: "Source Squeezed", symbol: "r", icon: "line.3.horizontal.decrease.circle", section: "source",
+    summary: "Squeezed vacuum", paramA: { label: "r (source squeeze)", default: 0.6, min: 0, max: 1.5 } },
+  { kind: "phase", name: "Rz", hoverName: "Rz (Phase Rotation)", symbol: "Rz", icon: "angle", section: "gaussian",
+    summary: "Phase rotation of one mode", paramA: { label: "theta (Rz angle)", default: 0, min: -Math.PI, max: Math.PI } },
+  { kind: "squeeze", name: "Squeeze", hoverName: "Squeeze", symbol: "S", icon: "squeeze", section: "gaussian",
+    summary: "Single-mode squeezing", paramA: { label: "r (squeeze factor)", default: 0.8, min: 0, max: 1.5 } },
+  { kind: "beam_splitter", name: "Beam Splitter", hoverName: "Beam Splitter", symbol: "BS", icon: "arrow.triangle.branch", section: "gaussian",
+    summary: "Mixes two modes; theta = pi/4 is 50:50", paramA: { label: "theta (mixing)", default: 0.25, min: 0, max: Math.PI / 2 } },
+  { kind: "displace", name: "Displace", hoverName: "Displace", symbol: "D", icon: "move.3d", section: "gaussian",
+    summary: "Phase-space displacement (q, p)",
+    paramA: { label: "alpha", default: 0.35, min: -2, max: 2 }, paramB: { label: "beta", default: 0.2, min: -2, max: 2 } },
+  { kind: "loss", name: "Loss", hoverName: "Loss", symbol: "eta", icon: "drop", section: "channels",
+    summary: "Pure loss channel", paramA: { label: "eta", default: 0.9, min: 0, max: 1 } },
+  { kind: "thermal_loss", name: "Thermal Loss", hoverName: "Thermal Loss", symbol: "n_th", icon: "flame", section: "channels",
+    summary: "Loss with a thermal environment",
+    paramA: { label: "eta", default: 0.85, min: 0, max: 1 }, paramB: { label: "n_th", default: 0.1, min: 0, max: 5 } },
+];
+
+/** Desktop gates the web Studio cannot run yet (shown disabled in the palette). */
+export const desktopOnlyGates: { kind: string; name: string; symbol: string; icon: string; section: PaletteSection }[] = [
+  { kind: "inject_fock", name: "Inject Fock", symbol: "|n>", icon: "square.stack.3d.up", section: "nonGaussian" },
+  { kind: "inject_cat", name: "Inject Cat", symbol: "cat", icon: "sparkles", section: "nonGaussian" },
+  { kind: "inject_gkp", name: "Inject GKP", symbol: "gkp", icon: "hexagon", section: "nonGaussian" },
+  { kind: "measure_homodyne", name: "Measure Homodyne", symbol: "x", icon: "waveform.path.ecg", section: "measurements" },
+  { kind: "measure_heterodyne", name: "Measure Heterodyne", symbol: "x,p", icon: "scope", section: "measurements" },
+  { kind: "if_then", name: "Classical Control", symbol: "if", icon: "switch.2", section: "control" },
 ];
 
 const gateMap = new Map(gateKinds.map((g) => [g.kind, g]));
@@ -85,7 +109,7 @@ export function makeGate(kind: GateKind, mode: number, slot: number, opts: Parti
     mode,
     slot,
     mode2: kind === "beam_splitter" ? (opts.mode2 ?? mode + 1) : undefined,
-    a: opts.a ?? info.paramA.default,
+    a: opts.a ?? info.paramA?.default ?? 0,
     b: opts.b ?? info.paramB?.default ?? 0,
   };
 }
@@ -123,6 +147,7 @@ export const maxSlots = 160;
 
 export function gateToIR(g: CanvasGate): IRGate | null {
   switch (g.kind) {
+    case "source_vacuum": return null;
     case "source_coherent": return { type: "displace", q: g.a, p: g.b, mode: g.mode };
     case "source_squeezed": return { type: "squeeze", r: g.a, mode: g.mode };
     case "phase": return { type: "phase", theta: g.a, mode: g.mode };
@@ -356,7 +381,6 @@ function fromSnapshot(payload: Json): CircuitDoc {
   for (const n of nodes) {
     const kind = String(n.kind ?? "");
     const mode = Math.round(num(n.mode)), slot = Math.round(num(n.slot));
-    if (kind === "source_vacuum") continue;
     if (kind === "beam_splitter") {
       const list = bsBySlot.get(slot) ?? [];
       list.push(n);

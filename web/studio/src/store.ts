@@ -33,6 +33,7 @@ export type Action =
   | { type: "rename"; name: string }
   | { type: "resize"; modes?: number; slots?: number }
   | { type: "delete"; id: string }
+  | { type: "deleteMode"; mode: number }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -132,6 +133,18 @@ function reducer(state: EditorState, a: Action): EditorState {
         gates: doc.gates.filter((g) => g.id !== a.id),
         components: doc.components.filter((c) => c.id !== a.id),
       }, state.selected === a.id ? null : state.selected);
+    case "deleteMode": {
+      // Remove one lane: items touching it go, items below shift up by one.
+      if (doc.modes <= 1 || a.mode < 0 || a.mode >= doc.modes) return state;
+      const m = a.mode;
+      const gates = doc.gates
+        .filter((g) => !gateLanes(g).includes(m))
+        .map((g) => ({ ...g, mode: g.mode > m ? g.mode - 1 : g.mode, ...(g.mode2 !== undefined ? { mode2: g.mode2 > m ? g.mode2 - 1 : g.mode2 } : {}) }));
+      const components = doc.components
+        .filter((c) => !(m >= c.mode && m < c.mode + c.span))
+        .map((c) => (c.mode > m ? { ...c, mode: c.mode - 1 } : c));
+      return edit(state, { ...doc, modes: doc.modes - 1, gates, components }, null);
+    }
     case "undo": {
       const prev = state.past[state.past.length - 1];
       if (!prev) return state;

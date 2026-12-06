@@ -1,16 +1,29 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { type CircuitDoc, type RunResult, irDocument, openDocument, run, toSnapshot, validate } from "./engine/circuit";
+import { type CircuitDoc, type RunResult, emptyDoc, gateInfo, irDocument, openDocument, run, toSnapshot, validate } from "./engine/circuit";
 import { detectorsOf } from "./engine/photonic";
 import { examples, pairSource } from "./examples";
-import { useEditor } from "./store";
-import { Canvas } from "./ui/Canvas";
-import { Inspector } from "./ui/Inspector";
-import { Palette } from "./ui/Palette";
-import { Results } from "./ui/Results";
+import { findItem, useEditor } from "./store";
+import { AnalysisModal } from "./ui/AnalysisModal";
+import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
+import { Icon } from "./ui/icons";
+import { LeftRail } from "./ui/LeftRail";
+import { type InspectorTab, RightInspector } from "./ui/RightInspector";
+import { type ViewFlags, Workspace } from "./ui/Workspace";
 
 const STORAGE_KEY = "schrosim-web-studio:doc";
+const THEME_KEY = "schrosim-web-studio:theme";
 /** Above this many detectors the click statistics get slow, so runs wait for the Run button. */
 const AUTO_RUN_DETECTOR_LIMIT = 12;
+
+type Theme = "white" | "black";
+type Phase = "standby" | "compiling" | "running" | "finished" | "failed";
+const phaseStyle: Record<Phase, { label: string; color: string }> = {
+  standby: { label: "Standby", color: "var(--gray)" },
+  compiling: { label: "Compiling", color: "var(--orange)" },
+  running: { label: "Running", color: "var(--blue)" },
+  finished: { label: "Finished", color: "var(--green)" },
+  failed: { label: "Failed", color: "var(--red)" },
+};
 
 function loadSaved(): CircuitDoc {
   try {
@@ -30,56 +43,194 @@ function download(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+async function sha256(text: string): Promise<string> {
+  if (!globalThis.crypto?.subtle) return "";
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 const slug = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "circuit";
+const clock = () => new Date().toLocaleTimeString([], { hour12: false });
+const embedded = (() => { try { return window.self !== window.top; } catch { return true; } })();
+
+function runLines(doc: CircuitDoc, r: RunResult): string[] {
+  const lines = [
+    `schrosim-web 0.1.0 · backend=gaussian · device=browser-cpu · hbar=1`,
+    `circuit "${doc.name}" · modes=${doc.modes} · ir_gates=${r.gateCount} · components=${doc.components.length}`,
+    `status: success · elapsed=${r.elapsedMs.toFixed(2)} ms`,
+    `mean_photon_number = ${r.meanPhotonNumber.toFixed(10)}`,
+    ...r.perMode.map((p) => `  mode ${String(p.mode).padStart(2)}  <n>=${p.meanPhotons.toFixed(8)}  purity=${p.purity.toFixed(8)}`),
+  ];
+  if (r.clicks) {
+    lines.push(`clicks (${r.clicks.labels.length} SNSPD): p_no_click=${r.clicks.noClickProbability.toFixed(8)}  mean_clicks=${r.clicks.meanClicks.toFixed(8)}  sum_p=${r.clicks.totalProbability.toFixed(8)}`);
+    for (const t of r.clicks.topPatterns.slice(0, 4)) lines.push(`  ${t.bits}  ${t.probability.toFixed(8)}`);
+  } else if (r.clickNote) lines.push(`clicks: ${r.clickNote}`);
+  return lines;
+}
 
 export function App() {
   const { state, dispatch } = useEditor(loadSaved);
   const { doc, selected } = state;
+  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem(THEME_KEY) as Theme) || "black");
   const [armed, setArmed] = useState<{ isComponent: boolean; kind: string } | null>(null);
-  const [autoRun, setAutoRun] = useState(true);
+  const [selectedMode, setSelectedMode] = useState<number | null>(null);
+  const [flags, setFlags] = useState<ViewFlags>({ grid: true, connector: true, photon: true, selection: true, validation: true });
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("selection");
+  const [bottomTab, setBottomTab] = useState<BottomTab>("validation");
+  const [live, setLive] = useState(true);
+  const [phase, setPhase] = useState<Phase>("standby");
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
   const [manual, setManual] = useState<{ doc: CircuitDoc; result: RunResult | null; error: string | null } | null>(null);
+  const [runLog, setRunLog] = useState<string[]>([]);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [analysis, setAnalysis] = useState(false);
+  const [seed, setSeed] = useState(42);
+  const [role, setRole] = useState("Designer");
+  const [lastSave, setLastSave] = useState<string | null>(null);
+  const [savedDoc, setSavedDoc] = useState<CircuitDoc | null>(null);
+  const [lastRunAt, setLastRunAt] = useState<string | null>(null);
+  const [irHash, setIrHash] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const netlistRef = useRef<HTMLInputElement>(null);
+  const timers = useRef<number[]>([]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(THEME_KEY, theme);
+  }, [theme]);
 
   const notify = useCallback((text: string, err = false) => {
     setToast({ text, err });
     window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), err ? 6000 : 2800);
   }, []);
+  const log = useCallback((action: string, detail: string) => {
+    setAudit((a) => [...a.slice(-199), { time: clock(), actor: role, action, detail }]);
+  }, [role]);
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(toSnapshot(doc))); } catch { /* storage full or disabled */ }
   }, [doc]);
+  useEffect(() => { if (selectedMode !== null && selectedMode >= doc.modes) setSelectedMode(null); }, [doc.modes, selectedMode]);
+  useEffect(() => { if (selected) { setSelectedMode(null); setInspectorTab("selection"); } }, [selected]);
 
   const issues = useMemo(() => validate(doc), [doc]);
   const blocking = issues.filter((i) => i.severity === "error");
-  const live = autoRun && detectorsOf(doc.components).length <= AUTO_RUN_DETECTOR_LIMIT;
-  const deferred = useDeferredValue(doc);
+  useEffect(() => {
+    let alive = true;
+    if (blocking.length) { setIrHash(""); return; }
+    void sha256(JSON.stringify(irDocument(doc))).then((h) => alive && setIrHash(h));
+    return () => { alive = false; };
+  }, [doc, blocking.length]);
 
+  const liveAllowed = live && detectorsOf(doc.components).length <= AUTO_RUN_DETECTOR_LIMIT;
+  const deferred = useDeferredValue(doc);
   const compute = useCallback((d: CircuitDoc): { result: RunResult | null; error: string | null } => {
     const errs = validate(d).filter((i) => i.severity === "error");
     if (d.gates.length === 0 && d.components.length === 0) return { result: null, error: null };
     if (errs.length > 0) return { result: null, error: `Fix ${errs.length} error${errs.length > 1 ? "s" : ""} to run: ${errs[0].message}` };
-    try {
-      return { result: run(d), error: null };
-    } catch (e) {
-      return { result: null, error: (e as Error).message };
-    }
+    try { return { result: run(d), error: null }; } catch (e) { return { result: null, error: (e as Error).message }; }
   }, []);
+  const liveOutput = useMemo(() => (liveAllowed ? compute(deferred) : null), [liveAllowed, deferred, compute]);
+  const output = liveAllowed ? liveOutput : manual;
+  const result = output?.result ?? null;
 
-  const liveOutput = useMemo(() => (live ? compute(deferred) : null), [live, deferred, compute]);
-  const output = live ? liveOutput : manual;
-  const stale = !live && (!manual || manual.doc !== doc);
-  const runNow = () => setManual({ doc, ...compute(doc) });
+  const statusText = output?.error ? `Blocked: ${output.error}`
+    : result ? `${liveAllowed ? "Live" : "Manual"} run complete in ${result.elapsedMs.toFixed(2)} ms`
+    : liveAllowed ? "Waiting for a circuit" : "Press Run to simulate";
+  const shownLog = runLog.length ? runLog : result ? runLines(doc, result) : output?.error ? [`status: blocked`, output.error] : [];
 
-  const openFile = async (file: File) => {
+  const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  const runNow = () => {
+    clearTimers();
+    setPhase("compiling");
+    log("run.requested", `${doc.name} (${doc.modes} modes)`);
+    timers.current.push(window.setTimeout(() => {
+      setPhase("running");
+      timers.current.push(window.setTimeout(() => {
+        const out = compute(doc);
+        setManual({ doc, ...out });
+        if (out.result) {
+          setRunLog(runLines(doc, out.result));
+          setPhase("finished");
+          setLastRunAt(clock());
+          log("run.finished", `${out.result.gateCount} IR gates, <n>=${out.result.meanPhotonNumber.toFixed(6)}`);
+        } else {
+          setRunLog(out.error ? ["status: blocked", out.error] : ["status: empty circuit"]);
+          setPhase(out.error ? "failed" : "standby");
+          log("run.blocked", out.error ?? "empty circuit");
+        }
+        setBottomTab("output");
+      }, 180));
+    }, 220));
+  };
+  // Live edits clear an earlier manual transcript and return the indicator to standby.
+  useEffect(() => { setRunLog([]); if (phase === "finished" || phase === "failed") setPhase("standby"); }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const validateNow = () => {
+    setBottomTab("validation");
+    log("validate", `${blocking.length} errors, ${issues.length - blocking.length} warnings/info`);
+    notify(blocking.length ? `${blocking.length} validation error${blocking.length > 1 ? "s" : ""}` : "Validation passed");
+  };
+  const compileNow = () => {
+    if (blocking.length) { setBottomTab("validation"); notify("Fix validation errors before compiling", true); return; }
+    const ir = irDocument(doc) as { gates?: unknown[] };
+    setRunLog([`compile: ${doc.name}`, `schema_version=1 · modes=${doc.modes} · ir_gates=${ir.gates?.length ?? 0}`, `sha256=${irHash || "(computing)"}`, "status: compiled (use Export to download the IR)"]);
+    setBottomTab("output");
+    setPhase("finished");
+    log("compile", `${ir.gates?.length ?? 0} IR gates`);
+  };
+
+  const load = (d: CircuitDoc, why: string) => {
+    dispatch({ type: "load", doc: d });
+    setSelectedMode(null);
+    setSavedDoc(d);
+    log("document.load", why);
+  };
+  const openFile = async (file: File, expectNetlist = false) => {
     try {
       const loaded = openDocument(JSON.parse(await file.text()));
+      if (expectNetlist && loaded.notes.length === 0 && loaded.components.length === 0) throw new Error("not a qpp-netlist");
       if (loaded.name === "Imported circuit" || loaded.name === "IR circuit") loaded.name = file.name.replace(/\.json$/i, "");
-      dispatch({ type: "load", doc: loaded });
+      load(loaded, file.name);
       notify(`Opened ${file.name}: ${loaded.components.length} components, ${loaded.gates.length} gates.`);
     } catch (e) {
       notify(`Could not open ${file.name}: ${(e as Error).message}`, true);
     }
+  };
+  const save = (as: boolean) => {
+    let name = doc.name;
+    if (as) {
+      const n = window.prompt("Save circuit as", doc.name);
+      if (!n) return;
+      name = n;
+      dispatch({ type: "rename", name });
+    }
+    download(`${slug(name)}.studio.json`, toSnapshot({ ...doc, name }));
+    setLastSave(clock());
+    setSavedDoc(doc);
+    log("document.save", `${slug(name)}.studio.json`);
+  };
+  const exportIR = () => {
+    if (blocking.length) { notify("Fix validation errors before exporting IR", true); return; }
+    download(`${slug(doc.name)}.ir.json`, irDocument(doc));
+    log("export.ir", `${slug(doc.name)}.ir.json`);
+  };
+  const deleteSelection = () => {
+    if (selected) {
+      const item = findItem(doc, selected);
+      dispatch({ type: "delete", id: selected });
+      log("delete", item?.type === "gate" ? gateInfo(item.gate.kind).name : item ? item.component.label : selected);
+    } else if (selectedMode !== null) {
+      dispatch({ type: "deleteMode", mode: selectedMode });
+      log("delete.mode", `Mode ${selectedMode}`);
+      setSelectedMode(null);
+    }
+  };
+  const locate = (id?: string) => {
+    const item = findItem(doc, id ?? null);
+    if (!item) return "circuit";
+    if (item.type === "gate") return `t${item.gate.slot} · mode ${item.gate.mode}`;
+    return `t${item.component.slot} · ${item.component.label}`;
   };
 
   useEffect(() => {
@@ -93,87 +244,127 @@ export function App() {
       } else if (mod && e.key.toLowerCase() === "y" && !typing) {
         e.preventDefault();
         dispatch({ type: "redo" });
-      } else if ((e.key === "Delete" || e.key === "Backspace") && !typing && selected) {
+      } else if (mod && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        dispatch({ type: "delete", id: selected });
+        save(e.shiftKey);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && !typing && (selected || selectedMode !== null)) {
+        e.preventDefault();
+        deleteSelection();
       } else if (e.key === "Escape") {
         setArmed(null);
+        setAnalysis(false);
+        setSelectedMode(null);
         dispatch({ type: "select", id: null });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dispatch, selected]);
+  });
+
+  const currentExample = examples.find((x) => x.name === doc.name)?.id ?? "";
+  const ph = phaseStyle[phase];
+  const busy = phase === "compiling" || phase === "running";
 
   return (
-    <div className="app" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
+    <div className="app" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => {
       const file = e.dataTransfer.files?.[0];
       if (file) { e.preventDefault(); void openFile(file); }
     }}>
       <header className="topbar">
-        <div className="brand">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
-          SchroSIM Studio <small>web</small>
-        </div>
-        <input className="docname" value={doc.name} onChange={(e) => dispatch({ type: "rename", name: e.target.value })} aria-label="Circuit name" />
-        <div className="group">
-          <select value="" onChange={async (e) => {
-            const ex = examples.find((x) => x.id === e.target.value);
-            if (!ex) return;
-            try { dispatch({ type: "load", doc: await ex.load() }); notify(`Loaded ${ex.name}.`); } catch (err) { notify((err as Error).message, true); }
-          }} aria-label="Examples">
-            <option value="">Examples…</option>
-            {examples.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.summary}</option>)}
-          </select>
-          <button onClick={() => fileRef.current?.click()} title="Open a Studio snapshot, an IR circuit or a qpp-netlist (.json). You can also drop a file on the page.">Open…</button>
+        <div className="row">
+          <div className="brand">
+            <Icon name="atom" size={18} style={{ color: "var(--accent)" }} />
+            <span className="title3" style={{ fontWeight: 600 }}>SchroSIM Intelligence</span>
+            <span className="secondary" style={{ fontSize: 13 }}>| Photonic Quantum Circuit Simulator</span>
+            <span className="pill" title="TypeScript engine in your browser; matches schrosim-cli to 1e-12">web</span>
+          </div>
+          <div className="spacer" />
+          <div className="seg" role="group" aria-label="Theme">
+            {(["white", "black"] as Theme[]).map((t) => <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "white" ? "White" : "Black"}</button>)}
+          </div>
+          <button className="btn" onClick={() => { load(emptyDoc(4, 10), "new"); }}>New</button>
+          <button className="btn" onClick={() => fileRef.current?.click()} title="Open a Studio snapshot or an IR circuit (.json). You can also drop a file on the page.">Open</button>
+          <button className="btn" onClick={() => save(false)} title="Download a Studio snapshot (Cmd/Ctrl+S); it opens in the desktop Studio too">Save</button>
+          <button className="btn" onClick={() => save(true)} title="Save under a new name (Shift+Cmd/Ctrl+S)">Save As</button>
+          <button className="btn" onClick={() => netlistRef.current?.click()} title="Import a qpp-netlist (.json) from the photonic layer">Import Netlist</button>
+          <button className="btn" disabled={blocking.length > 0} onClick={exportIR} title="Download SchroSIM IR for schrosim-cli run (qpp-netlist export is desktop-only)">Export IR</button>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void openFile(file);
-            e.target.value = "";
+            const file = e.target.files?.[0]; if (file) void openFile(file); e.target.value = "";
           }} />
-          <button onClick={() => download(`${slug(doc.name)}.studio.json`, toSnapshot(doc))} title="Studio snapshot; opens in the desktop Studio too">Save</button>
-          <button disabled={blocking.length > 0} onClick={() => download(`${slug(doc.name)}.ir.json`, irDocument(doc))}
-            title="SchroSIM IR for schrosim-cli run">Export IR</button>
+          <input ref={netlistRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
+            const file = e.target.files?.[0]; if (file) void openFile(file, true); e.target.value = "";
+          }} />
         </div>
-        <div className="group">
-          <button disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })} title="Undo (Cmd/Ctrl+Z)">Undo</button>
-          <button disabled={state.future.length === 0} onClick={() => dispatch({ type: "redo" })} title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button>
+        <div className="row actions">
+          <label className="labeled"><span>Workspace</span>
+            <select className="select" defaultValue="personal"><option value="personal">Personal</option></select>
+          </label>
+          <label className="labeled"><span>Project</span>
+            <select className="select" value={currentExample} style={{ minWidth: 180 }} onChange={async (e) => {
+              const ex = examples.find((x) => x.id === e.target.value);
+              if (!ex) return;
+              try { load(await ex.load(), ex.name); notify(`Loaded ${ex.name}.`); } catch (err) { notify((err as Error).message, true); }
+            }}>
+              {currentExample === "" && <option value="">{doc.name}</option>}
+              {examples.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </label>
+          <label className="labeled"><span>Environment</span>
+            <select className="select" defaultValue="browser"><option value="browser">Browser · local</option></select>
+          </label>
+          <label className="labeled"><span>Role</span>
+            <select className="select" value={role} onChange={(e) => setRole(e.target.value)}>
+              {["Designer", "Reviewer", "Researcher"].map((r) => <option key={r}>{r}</option>)}
+            </select>
+          </label>
+          <label className="labeled"><span>Name</span>
+            <input className="field-input" value={doc.name} onChange={(e) => dispatch({ type: "rename", name: e.target.value })} style={{ width: 120 }} aria-label="Circuit name" />
+          </label>
+          <div className="spacer" />
+          <button className="btn" onClick={() => dispatch({ type: "undo" })} disabled={state.past.length === 0} title="Undo (Cmd/Ctrl+Z)">Undo</button>
+          <button className="btn" onClick={() => dispatch({ type: "redo" })} disabled={state.future.length === 0} title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button>
+          <button className="btn" onClick={validateNow}><Icon name="checkmark" size={12} /> Validate</button>
+          <button className="btn" onClick={compileNow}><Icon name="hammer" size={12} /> Compile</button>
+          <button className="btn prominent" onClick={runNow} disabled={busy}><Icon name="play.fill" size={11} /> Run</button>
+          <label className="check" title={`Re-simulate on every edit (up to ${AUTO_RUN_DETECTOR_LIMIT} detectors)`} style={{ fontSize: 12 }}>
+            <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live
+          </label>
+          <button className="btn" onClick={() => { setAnalysis(true); log("analysis.open", doc.name); }}><Icon name="chart.bar" size={12} /> Analysis</button>
+          <button className="btn" onClick={deleteSelection} disabled={!selected && selectedMode === null}><Icon name="trash" size={12} /> Delete</button>
+          <button className="btn" onClick={exportIR} disabled={blocking.length > 0}><Icon name="square.and.arrow.up" size={12} /> Export</button>
+          <span className={`phase${busy ? " flash" : ""}`} style={{ color: ph.color, borderColor: `color-mix(in srgb, ${ph.color} 55%, transparent)`, background: `color-mix(in srgb, ${ph.color} 12%, transparent)` }}>
+            <i style={{ background: ph.color }} />{ph.label}
+          </span>
         </div>
-        <div className="spacer" />
-        <label className="toggle" title={`Re-simulate on every edit (up to ${AUTO_RUN_DETECTOR_LIMIT} detectors)`}>
-          <input type="checkbox" checked={autoRun} onChange={(e) => setAutoRun(e.target.checked)} /> Live
-        </label>
-        <button className="primary" onClick={runNow} disabled={live}>Run</button>
-        <a href="https://github.com/Gottesman-Software/SchroSIM" target="_blank" rel="noreferrer" style={{ color: "var(--muted)" }}>GitHub</a>
       </header>
-      <div className="workspace">
-        <Palette armed={armed} onArm={setArmed} />
-        <main className="center">
-          <div className="canvas-wrap" onClick={() => dispatch({ type: "select", id: null })}>
-            <Canvas doc={doc} selected={selected} issues={issues} armed={armed} dispatch={dispatch} onPlaced={() => setArmed(null)} />
-          </div>
-          <div className="grid-controls">
-            <span className="stepper">Lanes
-              <button onClick={() => dispatch({ type: "resize", modes: doc.modes - 1 })}>−</button>
-              <b>{doc.modes}</b>
-              <button onClick={() => dispatch({ type: "resize", modes: doc.modes + 1 })}>+</button>
-            </span>
-            <span className="stepper">Slots
-              <button onClick={() => dispatch({ type: "resize", slots: doc.slots - 1 })}>−</button>
-              <b>{doc.slots}</b>
-              <button onClick={() => dispatch({ type: "resize", slots: doc.slots + 1 })}>+</button>
-            </span>
-            <span>{doc.components.length} components · {doc.gates.length} gates</span>
-            <span style={{ color: blocking.length ? "var(--error)" : issues.length ? "var(--warning)" : "var(--ok)" }}>
-              {blocking.length ? `${blocking.length} errors` : issues.length ? `${issues.length} warnings` : "valid"}
-            </span>
-            {armed && <span style={{ color: "var(--accent)" }}>Click a cell to place · Esc to cancel</span>}
-          </div>
-          <Results doc={doc} result={output?.result ?? null} error={output?.error ?? null} stale={stale} onRun={runNow} />
-        </main>
-        <Inspector doc={doc} selected={selected} issues={issues} dispatch={dispatch} />
+      <div className="main">
+        <LeftRail armed={armed} onArm={setArmed} />
+        <Workspace doc={doc} selected={selected} selectedMode={selectedMode} issues={issues} armed={armed} flags={flags} setFlags={setFlags}
+          dispatch={dispatch}
+          onSelectMode={(m) => { setSelectedMode(m); if (m !== null) { dispatch({ type: "select", id: null }); setInspectorTab("selection"); } }}
+          onPlaced={() => setArmed(null)} />
+        <RightInspector tab={inspectorTab} setTab={setInspectorTab} doc={doc} selected={selected} selectedMode={selectedMode} issues={issues}
+          result={result} setSeed={setSeed} dispatch={dispatch}
+          onLoadPreset={async (id) => {
+            const ex = examples.find((x) => x.id === id);
+            if (!ex) return;
+            try { load(await ex.load(), ex.name); notify(`Loaded ${ex.name}.`); } catch (err) { notify((err as Error).message, true); }
+          }}
+          session={{
+            workspace: "Personal", project: doc.name, environment: "Browser · local", role,
+            dirty: savedDoc !== doc, lastSave, seed, live: liveAllowed, irHash, lastRunAt,
+          }} />
       </div>
+      <BottomPanel tab={bottomTab} setTab={setBottomTab} issues={issues} status={statusText} output={shownLog} audit={audit}
+        locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }} />
+      {analysis && <AnalysisModal doc={doc} result={result} seed={seed} blocked={blocking.length > 0} onClose={() => setAnalysis(false)}
+        onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log("analysis.monte_carlo", line.split(" (")[0]); }} />}
+      {embedded && (
+        <a className="embed-note" href={window.location.href} target="_blank" rel="noreferrer"
+          style={{ position: "fixed", right: 12, bottom: 228, zIndex: 25 }}>Open in a full window ↗</a>
+      )}
       {toast && <div className={`toast${toast.err ? " err" : ""}`}>{toast.text}</div>}
     </div>
   );
 }
+

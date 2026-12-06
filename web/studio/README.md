@@ -6,7 +6,9 @@ Live: <https://gottesman-software.github.io/SchroSIM/studio/> (deployed from `ma
 
 ## What it does
 
-- **Drag and drop:** drag from the palette onto a lane, or click a palette entry and then a cell. Drag placed items to move them. Delete removes the selection; Cmd/Ctrl+Z undoes.
+The layout follows the desktop Studio: a two-row top bar (file actions, White/Black theme, workspace pickers, Validate/Compile/Run/Analysis/Delete/Export and a run-phase indicator), the component palette on the left, the WorkSpace canvas (timeline, lanes, grid/connector/photon-flow toggles, zoom, minimap), the inspector on the right (Selection Panel, Circuit Config, Status, State, plus a Provenance Inspector), and the Validation Console / Run Output / Audit Trail panel at the bottom. Analysis opens metric cards and the Monte Carlo study. Palette entries that need the Fock or hybrid backend are shown but disabled.
+
+- **Drag and drop:** drag from the palette onto a lane, or click a palette entry and then a cell. Drag placed items to move them. Click a mode label to select that lane. Delete removes the selection (gate, component or lane); Cmd/Ctrl+Z undoes, Cmd/Ctrl+S saves.
 - **Parameters:** the inspector edits every device parameter (number box and slider), shows derived values (squeezing, pair rate, MZI extinction, heater power, AMZI routing) and validation.
 - **Live simulation:** a Gaussian phase-space engine gives ⟨n⟩ per lane, lane purity, the covariance matrix and SNSPD click statistics (P(no click), click-number distribution, most likely patterns, with dark counts). Live updates run for up to 12 detectors; above that, press Run (the limit for click statistics is 16).
 - **Monte Carlo:** per-lane phase and transmission errors on every component and phase/loss gate, with mean ± std of ⟨n⟩, P(no click) and mean clicks.
