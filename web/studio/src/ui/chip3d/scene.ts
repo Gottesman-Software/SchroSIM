@@ -15,10 +15,10 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import type { Layout, Shape } from "../../engine/gds";
+import { type Layout, type Shape, layoutProcesses } from "../../engine/gds";
 
 /** Layer stack, um above the top of the substrate (true values, before the height factor). */
-export const stack = {
+const baseStack = {
   substrateShown: 30, // silicon handle, cut short (a wafer is ~725 um)
   box: 4.0, // buried oxide under the core
   core: 0.8, // silicon nitride waveguide core
@@ -27,7 +27,8 @@ export const stack = {
   via: 1.5, // via stack between the heater level and the top metal
   metal: 1.0, // top metal: contact pads
   detector: 0.05, // nanowire film on the core (drawn thicker than the ~0.01 um film)
-} as const;
+};
+let stack = baseStack;
 
 export interface SceneOptions {
   /** Height factor: 1 = true heights. */
@@ -42,8 +43,21 @@ export interface ChipScene {
   setOptions(o: SceneOptions): void;
   setSelected(id: string | null): void;
   view(kind: "perspective" | "top"): void;
+  /** Move the camera towards (factor > 1) or away from the point it looks at. */
+  zoom(factor: number): void;
+  /** Left-drag moves the view (true) or turns it (false). */
+  setPan(on: boolean): void;
   dispose(): void;
 }
+
+/** What the camera shows: zoom relative to the fitted view, and the screen directions of the chip's axes. */
+export interface ViewState {
+  zoom: number;
+  /** x: along the circuit, y: across the lanes, z: height. Screen x to the right, screen y downwards; `depth` > 0 points at the viewer. */
+  axes: { name: "x" | "y" | "z"; x: number; y: number; depth: number }[];
+}
+/** The view can be zoomed out to this fraction of the fitted view. */
+export const MIN_ZOOM = 0.2;
 
 type P2 = [number, number];
 
@@ -136,7 +150,7 @@ void main() {
   gl_FragColor = vec4(core * (0.75 + 0.25 * lit) + glow * pulse * lit * 2.2, 1.0);
 }`;
 
-export function createChipScene(container: HTMLElement, onSelect: (id: string | null) => void, onHover: (label: string | null) => void): ChipScene {
+export function createChipScene(container: HTMLElement, onSelect: (id: string | null) => void, onHover: (label: string | null) => void, onView: (v: ViewState) => void = () => {}): ChipScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -207,9 +221,21 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
     camera.near = fit / 2000;
     camera.far = fit * 60;
     camera.updateProjectionMatrix();
+    fitDistance = camera.position.distanceTo(controls.target);
     controls.minDistance = fit / 400;
-    controls.maxDistance = fit * 6;
+    controls.maxDistance = fitDistance / MIN_ZOOM;
     controls.update();
+  };
+  let fitDistance = 1, lastView = "";
+  const chipAxes: [ViewState["axes"][number]["name"], THREE.Vector3][] = [["x", new THREE.Vector3(1, 0, 0)], ["y", new THREE.Vector3(0, 0, -1)], ["z", new THREE.Vector3(0, 1, 0)]];
+  const reportView = () => {
+    const inverse = camera.quaternion.clone().invert();
+    const view: ViewState = {
+      zoom: fitDistance / camera.position.distanceTo(controls.target),
+      axes: chipAxes.map(([name, v]) => { const c = v.clone().applyQuaternion(inverse); return { name, x: c.x, y: -c.y, depth: c.z }; }),
+    };
+    const key = `${view.zoom.toFixed(2)}|${view.axes.map((a) => `${a.x.toFixed(2)},${a.y.toFixed(2)}`).join("|")}`;
+    if (key !== lastView) { lastView = key; onView(view); }
   };
 
   const build = () => {
@@ -219,6 +245,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
     scene.add(content);
     footprints.length = 0;
     if (!layout) return;
+    stack = { ...baseStack, ...layoutProcesses[layout.process].stack };
     const k = options.heightScale;
     const zBox = stack.box * k, zCore = (stack.box + stack.core) * k, zTop = (stack.box + stack.core + stack.topCladding) * k;
     const [x0, y0, x1, y1] = layout.bbox;
@@ -249,7 +276,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
       return g;
     };
     for (const s of layout.shapes) {
-      if (s.kind === "text" || s.layer === "floorplan" || s.layer === "label") continue;
+      if (s.kind === "text" || s.layer === "floorplan" || s.layer === "label" || s.layer === "etch") continue;
       if (s.layer === "waveguide" && s.kind === "path") {
         ribbon(s.points, s.width, zBox, zCore, positions, along, indices, s.points[0][0]);
         for (let i = 0; i + 1 < s.points.length; i++) {
@@ -369,6 +396,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
     raf = requestAnimationFrame(tick);
     if (!still) waveguideMaterial.uniforms.time.value = clock.getElapsedTime();
     controls.update();
+    reportView();
     composer.render();
   };
   tick();
@@ -378,6 +406,17 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
     setOptions(o) { options = o; build(); },
     setSelected(id) { if (id !== selected) { selected = id; build(); } },
     view(kind) { frame(kind); },
+    zoom(factor) {
+      const offset = camera.position.clone().sub(controls.target);
+      const distance = Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() / factor));
+      camera.position.copy(controls.target).add(offset.setLength(distance));
+      controls.update();
+    },
+    setPan(on) {
+      controls.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+      controls.touches.ONE = on ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+      renderer.domElement.style.cursor = on ? "grab" : "";
+    },
     dispose() {
       cancelAnimationFrame(raf);
       observer.disconnect();

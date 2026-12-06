@@ -4,9 +4,12 @@
 import { describe, expect, it } from "vitest";
 import { emptyDoc, makeGate } from "../src/engine/circuit";
 import { makeComponent } from "../src/engine/photonic";
-import { defaultGdsOptions, detourDepth, gdsLayers, gdsName, gdsReal, layoutOf, layoutSummary, sbendArc, sbendLength, sbendRadius, writeGDS } from "../src/engine/gds";
+import { defaultGdsOptions, detourDepth, gdsLayers, gdsName, gdsReal, layoutOf, layoutProcesses, layoutSummary, sbendArc, sbendLength, sbendRadius, writeGDS } from "../src/engine/gds";
 import { readFixture, writeFixture } from "./write-report.mjs";
 import golden from "./goldens/gds.json";
+import goldenCs from "./goldens/gds-cornerstone.json";
+import { importNetlist } from "../src/engine/netlist";
+import qpp8Netlist from "../public/examples/qpp8.netlist.json";
 
 const DATE = new Date(Date.UTC(2026, 0, 1, 0, 0, 0));
 const pairSource = () => {
@@ -272,5 +275,177 @@ describe("layout conventions and checks", () => {
       expect(wire.points[1][1] - wire.points[2][1]).toBeCloseTo(0.4, 9);
       expect(wire.points[3][0]).toBe(wire.points[0][0]);
     }
+  });
+});
+
+describe("CORNERSTONE SiN 300 nm target", () => {
+  const CS = "cornerstone_sin300" as const;
+  const polys = (l: ReturnType<typeof layoutOf>, layer: string) => l.shapes.filter((s) => s.kind === "polygon" && s.layer === layer) as { points: [number, number][] }[];
+
+  it("uses the foundry's layer numbers and nothing else", () => {
+    const layers = layoutProcesses[CS].layers;
+    const at = (k: keyof typeof layers) => [layers[k]!.name, layers[k]!.layer, layers[k]!.datatype];
+    expect(at("waveguide")).toEqual(["NITRIDE", 203, 0]);
+    expect(at("etch")).toEqual(["NITRIDE_ETCH", 204, 0]);
+    expect(at("heater")).toEqual(["HEATER", 39, 0]);
+    expect(at("metal")).toEqual(["PAD", 41, 0]);
+    expect(at("floorplan")).toEqual(["FLOORPLAN", 99, 0]);
+    expect(at("label")).toEqual(["LBL", 100, 0]);
+    const doc = pairSource();
+    doc.components.push(makeComponent("phase_shifter", 0, 4, { label: "ps" }));
+    const layout = layoutOf(doc, null, CS);
+    expect(layout.process).toBe(CS);
+    // no via stack, pad opening, pins, device outlines or nanowire in this process
+    expect(new Set(layout.shapes.map((s) => s.layer))).toEqual(new Set(["waveguide", "etch", "heater", "metal", "label", "floorplan"]));
+    expect(Object.keys(layoutSummary(layout)).sort()).toEqual(["FLOORPLAN", "HEATER", "LBL", "NITRIDE", "NITRIDE_ETCH", "PAD"]);
+  });
+
+  it("uses the kit's waveguide and the guide's minimum sizes", () => {
+    const o = defaultGdsOptions(CS);
+    expect([o.waveguideWidthUm, o.minBendRadiusUm, o.minGapUm, o.minWidthUm]).toEqual([1.2, 30, 0.25, 0.25]);
+    const layout = layoutOf(pairSource(), null, CS);
+    expect(layout.waveguideWidthUm).toBe(1.2);
+    for (const s of layout.shapes) if (s.kind === "path" && s.layer === "waveguide") expect(s.width).toBe(1.2);
+  });
+
+  it("brings light in and out through grating couplers", () => {
+    const layout = layoutOf(pairSource(), null, CS);
+    // two inputs and two detector lanes: four couplers of 22 trenches, 0.66 um wide and 11 um long, at a 1.32 um period
+    const trenches = polys(layout, "etch");
+    expect(trenches).toHaveLength(4 * 22);
+    const xs = trenches.slice(0, 22).map((t) => Math.min(...t.points.map((p) => p[0]))).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeCloseTo(1.32, 9);
+    for (const t of trenches) {
+      const x = t.points.map((p) => p[0]), y = t.points.map((p) => p[1]);
+      expect(Math.max(...x) - Math.min(...x)).toBeCloseTo(0.66, 9);
+      expect(Math.max(...y) - Math.min(...y)).toBeCloseTo(11, 9);
+    }
+    expect(layout.ports.map((p) => p.name).sort()).toEqual(["det0", "det1", "in0", "in1"]);
+    // every trench lies inside a nitride slab
+    const slabs = polys(layout, "waveguide").filter((s) => s.points.length === 4).map((s) => [Math.min(...s.points.map((p) => p[0])), Math.min(...s.points.map((p) => p[1])), Math.max(...s.points.map((p) => p[0])), Math.max(...s.points.map((p) => p[1]))]);
+    for (const t of trenches) {
+      const [tx0, ty0, tx1, ty1] = [Math.min(...t.points.map((p) => p[0])), Math.min(...t.points.map((p) => p[1])), Math.max(...t.points.map((p) => p[0])), Math.max(...t.points.map((p) => p[1]))];
+      expect(slabs.some(([x0, y0, x1, y1]) => tx0 >= x0 - 1e-9 && tx1 <= x1 + 1e-9 && ty0 >= y0 - 1e-9 && ty1 <= y1 + 1e-9)).toBe(true);
+    }
+    expect(layout.notes.join(" ")).toMatch(/detector is off the chip/);
+  });
+
+  it("puts the pads straight on the heater leads, at least 2 um over them", () => {
+    const doc = emptyDoc(2, 2);
+    doc.components.push(makeComponent("phase_shifter", 0, 0, { label: "ps" }));
+    const layout = layoutOf(doc, null, CS);
+    const pads = polys(layout, "metal"), leads = polys(layout, "heater");
+    expect(pads).toHaveLength(2);
+    expect(leads).toHaveLength(2);
+    const box = (s: { points: [number, number][] }) => [Math.min(...s.points.map((p) => p[0])), Math.min(...s.points.map((p) => p[1])), Math.max(...s.points.map((p) => p[0])), Math.max(...s.points.map((p) => p[1]))];
+    for (const lead of leads) {
+      const [lx0, ly0, lx1, ly1] = box(lead);
+      const over = pads.map(box).map(([x0, y0, x1, y1]) => Math.min(Math.min(lx1, x1) - Math.max(lx0, x0), Math.min(ly1, y1) - Math.max(ly0, y0)));
+      expect(Math.max(...over)).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("passes its checks for the pair source and reports what breaks the rules", () => {
+    const good = layoutOf(pairSource(), null, CS);
+    expect(good.checks.filter((c) => !c.ok)).toEqual([]);
+    expect(good.checks.map((c) => c.name)).toEqual(expect.arrayContaining(["Smallest bend radius", "Smallest gap", "Smallest feature width", "Layout long side", "Layout short side"]));
+    // a 0.2 um coupler gap is under the 250 nm rule
+    const doc = emptyDoc(2, 2);
+    doc.components.push(makeComponent("directional_coupler", 0, 0, { params: { gap_um: 0.2 } }));
+    const bad = layoutOf(doc, null, CS);
+    expect(bad.checks.find((c) => c.name === "Smallest gap")!.ok).toBe(false);
+    expect(layoutOf(doc).checks.find((c) => c.name === "Smallest gap")!.ok).toBe(true);
+    // a 20 um ring is under the 30 um bend radius
+    const ring = emptyDoc(2, 2);
+    ring.components.push(makeComponent("ring_sfwm", 0, 0, { params: { radius_um: 20 } }));
+    expect(layoutOf(ring, null, CS).checks.find((c) => c.name === "Smallest bend radius")!.ok).toBe(false);
+  });
+
+  it("draws the design area as the outline when the layout fits, and says so when it does not", () => {
+    const small = layoutOf(pairSource(), null, CS);
+    const outline = polys(small, "floorplan")[0].points;
+    expect(Math.max(...outline.map((p) => p[0])) - Math.min(...outline.map((p) => p[0]))).toBeCloseTo(15450, 6);
+    expect(Math.max(...outline.map((p) => p[1])) - Math.min(...outline.map((p) => p[1]))).toBeCloseTo(11470, 6);
+    const imported = importNetlist(qpp8Netlist as Record<string, unknown>);
+    const qpp = emptyDoc(imported.modeCount, Math.max(...imported.components.map((c) => c.slot)) + 1);
+    qpp.components.push(...imported.components);
+    // QPP-8 is 18.9 mm long in one row: it is folded, and then fits
+    const big = layoutOf(qpp, null, CS);
+    expect(big.rows).toBe(3);
+    expect(big.checks.filter((c) => !c.ok)).toEqual([]);
+    expect(big.bbox[2] - big.bbox[0]).toBeLessThanOrEqual(15450);
+    expect(big.bbox[3] - big.bbox[1]).toBeLessThanOrEqual(11470);
+    // a circuit too long for any folding still fails, with an upper-limit message
+    const huge = emptyDoc(2, 1);
+    huge.components.push(makeComponent("bragg_filter", 0, 0, { params: { length_um: 20000 } }));
+    const failed = layoutOf(huge, null, CS), long = failed.checks.find((c) => c.name === "Layout long side")!;
+    expect(failed.rows).toBe(1);
+    expect(long.ok).toBe(false);
+    expect(long.max).toBe(true);
+    expect(failed.notes.join(" ")).toMatch(/layout long side is .* above 15.45 mm/);
+  });
+
+  it("folds without changing a row, and keeps every lane the same length", () => {
+    const imported = importNetlist(qpp8Netlist as Record<string, unknown>);
+    const qpp = emptyDoc(imported.modeCount, Math.max(...imported.components.map((c) => c.slot)) + 1);
+    qpp.components.push(...imported.components);
+    const folded = layoutOf(qpp, null, CS), flat = layoutOf(qpp, null, "generic");
+    expect(flat.rows).toBe(1); // the generic target has no design area and is never folded
+    // two turns; a lane that goes through both is inner once and outer once
+    const byLane = new Map<number, number[]>();
+    for (const t of folded.turns) byLane.set(t.lane, [...(byLane.get(t.lane) ?? []), t.radiusUm]);
+    const through = [...byLane.values()].filter((r) => r.length === 2);
+    expect(through.length).toBeGreaterThan(1);
+    const sums = through.map((r) => r[0] + r[1]);
+    for (const v of sums) expect(v).toBeCloseTo(sums[0], 6);
+    expect(Math.min(...folded.turns.map((t) => t.radiusUm))).toBeGreaterThanOrEqual(30);
+    // the turns are half circles of the stated radius, drawn as waveguide
+    const arcs = folded.shapes.filter((s) => s.kind === "path" && s.layer === "waveguide" && s.points.length === 121) as { points: [number, number][] }[];
+    expect(arcs).toHaveLength(folded.turns.length);
+    arcs.forEach((arc, i) => {
+      const len = arc.points.slice(1).reduce((acc, q, k) => acc + Math.hypot(q[0] - arc.points[k][0], q[1] - arc.points[k][1]), 0);
+      expect(len / (Math.PI * folded.turns[i].radiusUm)).toBeCloseTo(1, 4);
+      // start and end are one above the other: a 180 degree turn
+      expect(arc.points[120][0]).toBeCloseTo(arc.points[0][0], 6);
+    });
+    // folding moves shapes rigidly: same shapes besides the turns, same sizes
+    const unfolded = layoutOf(qpp, { ...defaultGdsOptions(CS) }, CS).shapes.length - folded.turns.length;
+    const count = (l: typeof folded, layer: string) => l.shapes.filter((s) => s.layer === layer).length;
+    expect(count(folded, "metal")).toBeGreaterThan(0);
+    expect(unfolded).toBeGreaterThan(0);
+    const size = (pts: [number, number][]) => [Math.max(...pts.map((q) => q[0])) - Math.min(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]))];
+    for (const sh of folded.shapes) if (sh.kind === "polygon" && sh.layer === "metal") { const [a, b2] = size(sh.points); expect(a).toBeCloseTo(100, 6); expect(b2).toBeCloseTo(100, 6); }
+    // every footprint lies inside the die
+    for (const f of folded.footprints) {
+      expect(f.bbox[0]).toBeGreaterThanOrEqual(folded.bbox[0]);
+      expect(f.bbox[2]).toBeLessThanOrEqual(folded.bbox[2]);
+      expect(f.bbox[1]).toBeGreaterThanOrEqual(folded.bbox[1]);
+      expect(f.bbox[3]).toBeLessThanOrEqual(folded.bbox[3]);
+    }
+  });
+
+  it("is read back correctly by gdstk", () => {
+    const layout = layoutOf(pairSource(), null, CS);
+    const bytes = writeGDS(layout, DATE);
+    writeFixture("GDS_FIXTURE", "goldens/pair-source-cornerstone.gds", bytes);
+    const fixture = readFixture("goldens/pair-source-cornerstone.gds");
+    expect(fixture, "run GDS_FIXTURE=1 npm test, then scripts/check-gds.py").not.toBeNull();
+    expect(Array.from(bytes)).toEqual(Array.from(fixture!));
+    const summary = layoutSummary(layout);
+    const seen = goldenCs.layers as Record<string, { layer: number; datatype: number; paths: number; polygons: number; texts: number; pathLengthUm: number }>;
+    expect(Object.keys(seen).sort()).toEqual(["100/0", "203/0", "204/0", "39/0", "41/0", "99/0"]);
+    expect(Object.keys(seen)).toHaveLength(Object.keys(summary).length);
+    for (const row of Object.values(summary)) {
+      const g = seen[`${row.layer}/${row.datatype}`];
+      expect(g.paths).toBe(row.paths);
+      expect(g.polygons).toBe(row.polygons);
+      expect(g.texts).toBe(row.texts);
+      expect(Math.abs(g.pathLengthUm - row.pathLengthUm)).toBeLessThan(0.05);
+    }
+    expect((goldenCs.path_widths_um as Record<string, number[]>)["203/0"]).toEqual([1.2]);
+    expect(goldenCs.ring_radius_um).toBeCloseTo(113, 2);
+    // the outline is the 15.45 x 11.47 mm design area
+    expect(goldenCs.bbox_um[2] - goldenCs.bbox_um[0]).toBeCloseTo(15450, 3);
+    expect(goldenCs.bbox_um[3] - goldenCs.bbox_um[1]).toBeCloseTo(11470, 3);
   });
 });
