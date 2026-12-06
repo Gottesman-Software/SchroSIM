@@ -99,7 +99,8 @@ export function sweepParameter(doc: CircuitDoc, target: SweepTarget, options: Pa
     }
     dets.forEach((det) => put("photons", "Mean photons", "Mean photons", det.label, det.mean));
     if (r.detectors.length === 0) {
-      put("photons", "Mean photons", "Mean photons", r.measurements.length ? "Lanes not measured" : "All lanes", r.perMode.reduce((acc, p) => acc + (p.measured ? 0 : p.meanPhotons), 0));
+      put("photons", "Mean photons", "Mean photons", "All lanes", r.meanPhotonNumber);
+      if (r.measurements.length) put("photons", "Mean photons", "Mean photons", "Lanes not measured", r.perMode.reduce((acc, p) => acc + (p.measured ? 0 : p.meanPhotons), 0));
     }
     // noise of each measured quadrature relative to vacuum (exact, not the sampled outcome)
     const dB = (v: number, vacuum: number) => 10 * Math.log10(v / vacuum);

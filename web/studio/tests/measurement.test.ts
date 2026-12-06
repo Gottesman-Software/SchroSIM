@@ -184,12 +184,35 @@ describe("measurements in a circuit", () => {
     expect(issues.every((i) => i.severity === "warning")).toBe(true);
   });
 
-  it("blocks measurements together with spectral modes", () => {
-    const doc = circuit();
-    doc.components.push(makeComponent("ring_sfwm", 0, 6));
-    doc.slots = 12;
-    doc.process = { ...doc.process, spectral_modes: true };
-    expect(validate(doc).some((i) => i.code === "MEASUREMENT_SPECTRAL_MODES" && i.severity === "error")).toBe(true);
+  it("with spectral modes, measures the first mode and leaves the others unmeasured", () => {
+    const build = (extra: ReturnType<typeof makeGate>[]): CircuitDoc => {
+      const doc = emptyDoc(2, 8);
+      doc.components.push(makeComponent("ring_sfwm", 0, 0));
+      doc.gates.push(...extra);
+      doc.process = { ...doc.process, spectral_modes: true };
+      return doc;
+    };
+    const measure = makeGate("measure_homodyne", 0, 3, { a: 0.3 });
+    const doc = build([measure]);
+    expect(validate(doc).filter((i) => i.severity === "error")).toEqual([]);
+    const withM = run({ ...doc, seed: 6 }), without = run(build([]));
+    expect(withM.states.length).toBeGreaterThan(1);
+    expect(withM.states.map((s) => s.measurements.length)).toEqual([1, ...withM.states.slice(1).map(() => 0)]);
+    // the other spectral modes are exactly as without the measurement
+    for (let k = 1; k < withM.states.length; k++) for (let i = 0; i < 16; i++) near(withM.states[k].cov[i], without.states[k].cov[i]);
+    // the first mode is conditioned: the idler lane's state changed
+    expect(Math.abs(withM.states[0].cov[2 * 4 + 2] - without.states[0].cov[2 * 4 + 2])).toBeGreaterThan(1e-6);
+
+    // a conditional phase is applied to every spectral mode when the first mode's shot applies it
+    const phase = Math.PI / 2;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const cond = makeGate("if_then", 1, 5, { a: phase, control: { valueIndex: 0, comparator: "gt", threshold: 0 } });
+      const squeezeFirst = makeGate("squeeze", 1, 4, { a: 0.4 });
+      const r1 = run({ ...build([measure, squeezeFirst, cond]), seed });
+      const applied = r1.feedForward[0].applied;
+      const reference = run({ ...build([measure, squeezeFirst, ...(applied ? [makeGate("phase", 1, 5, { a: phase })] : [])]), seed });
+      for (let k = 0; k < r1.states.length; k++) for (let i = 0; i < 16; i++) near(r1.states[k].cov[i], reference.states[k].cov[i]);
+    }
   });
 
   it("Monte Carlo draws a new shot per sample; sweeps report the measured noise", () => {

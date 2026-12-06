@@ -306,7 +306,16 @@ export const hasMeasurements = (doc: CircuitDoc): boolean => doc.gates.some(isMe
  * (the Schmidt coefficient), and outside the first mode the canvas sources and thermal noise are
  * left out, so that they are counted once.
  */
-export interface SpectralSlice { ringScale: number; primary: boolean; detuning?: Detuning }
+export interface SpectralSlice {
+  ringScale: number;
+  primary: boolean;
+  detuning?: Detuning;
+  /**
+   * Outside the first mode: whether each conditional gate was applied in the first mode's shot, in
+   * gate order. The decision is classical, so the gate acts on every spectral mode alike.
+   */
+  decisions?: boolean[];
+}
 
 function sliceGate(g: IRGate, slice: SpectralSlice): IRGate | null {
   if (slice.primary) return g;
@@ -323,9 +332,15 @@ export function materialize(doc: CircuitDoc, components = doc.components, slice:
   const flush = (slot: number) => {
     while (pending.length > 0 && pending[0].slot <= slot) out.push(...componentGates(pending.shift()!, doc.process, slice.ringScale, slice.detuning));
   };
+  let conditional = 0;
   for (const g of nodes) {
     flush(g.slot);
     const ir = gateToIR(g, isControl(g) ? (controlSource(doc, g)?.index ?? -1) : -1);
+    if (!slice.primary && g.kind === "if_then") {
+      // the phase rotation is applied to this spectral mode whenever the first mode's shot applied it
+      if (slice.decisions?.[conditional++]) out.push({ type: "phase", theta: g.a, mode: g.mode });
+      continue;
+    }
     const kept = ir && sliceGate(ir, slice);
     if (kept) out.push(kept);
   }
@@ -377,10 +392,6 @@ export function validate(doc: CircuitDoc): Issue[] {
   const measured = new Map<number, CanvasGate>();
   for (const g of doc.gates) if (isMeasurement(g) && (!measured.has(g.mode) || measured.get(g.mode)!.slot > g.slot)) measured.set(g.mode, g);
   if (measured.size > 0) {
-    if (doc.process.spectral_modes && doc.components.some((c) => c.kind === "ring_sfwm")) {
-      issues.push({ severity: "error", code: "MEASUREMENT_SPECTRAL_MODES", itemId: [...measured.values()][0].id,
-        message: "Measurements cannot be combined with Simulate spectral modes yet: turn the option off in Circuit Config." });
-    }
     const late = (lanes: number[], slot: number, id: string, name: string) => {
       for (const m of lanes) {
         const first = measured.get(m);
@@ -450,7 +461,11 @@ export function spectralSummary(doc: CircuitDoc): SpectralSummary | null {
 export function simulateModes(doc: CircuitDoc, spectral: SpectralSummary | null, components = doc.components, detuning?: Detuning, generator?: SplitMix64): GaussianState[] {
   const rng = generator ?? new SplitMix64(doc.seed ?? defaultSeed);
   if (!spectral) return [simulate(doc.modes, materialize(doc, components, { ringScale: 1, primary: true, detuning }), rng)];
-  return spectral.weights.map((w, k) => simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(w), primary: k === 0, detuning }), rng));
+  // Measurements and feed-forward displacements act on the first spectral mode: that is the mode the
+  // local oscillator is matched to, and the other modes are orthogonal to it.
+  const first = simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(spectral.weights[0]), primary: true, detuning }), rng);
+  const decisions = first.feedForward.filter((f) => f.kind === "conditional").map((f) => f.applied);
+  return [first, ...spectral.weights.slice(1).map((w) => simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(w), primary: false, detuning, decisions }), rng))];
 }
 
 export interface RunResult {

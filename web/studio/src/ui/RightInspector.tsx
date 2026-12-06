@@ -446,6 +446,7 @@ function MeasurementPanel({ result, seed }: { result: RunResult; seed: number })
       ))}
       <div className="caption secondary">
         The outcome is one random shot; the expected value and σ are exact. The other lanes below are in the state conditioned on these outcomes.
+        Lanes marked "measured" show the values the runtime keeps for them (the same numbers as the desktop Studio and the CLI); they describe the record of the outcome, not light that is still there.
         Change the seed in Circuit Config for another shot.
       </div>
     </>
@@ -455,16 +456,15 @@ function MeasurementPanel({ result, seed }: { result: RunResult; seed: number })
 function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: CircuitDoc; seed: number }) {
   if (!result) return <div className="caption secondary">No final state yet. Add components or gates; the circuit runs as you edit (Live), or press Run.</div>;
   const c = result.clicks;
-  const maxN = Math.max(1e-12, ...result.perMode.filter((p) => !p.measured).map((p) => p.meanPhotons));
+  const maxN = Math.max(1e-12, ...result.perMode.map((p) => p.meanPhotons));
   return (
     <>
       <KeyValueRow title="Backend" value="gaussian (browser)" />
       <KeyValueRow title="Representation" value="gaussian_phase_space" />
       <KeyValueRow title="Modes" value={String(doc.modes)} />
       <KeyValueRow title="Gate count" value={String(result.gateCount)} />
-      {result.measurements.length === 0
-        ? <KeyValueRow title="Mean photon number" value={result.meanPhotonNumber.toFixed(6)} />
-        : <KeyValueRow title="Mean photon number (lanes not measured)" value={result.perMode.filter((p) => !p.measured).reduce((a, p) => a + p.meanPhotons, 0).toFixed(6)} />}
+      <KeyValueRow title="Mean photon number" value={result.meanPhotonNumber.toFixed(6)} />
+      {result.measurements.length > 0 && <KeyValueRow title="of which lanes not measured" value={result.perMode.filter((p) => !p.measured).reduce((a, p) => a + p.meanPhotons, 0).toFixed(6)} />}
       <KeyValueRow title="Run time" value={`${result.elapsedMs.toFixed(2)} ms`} />
       {result.spectral && (
         <>
@@ -474,7 +474,7 @@ function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: Circ
       )}
       {result.measurements.length > 0 && <MeasurementPanel result={result} seed={seed} />}
       <div className="subheadline" style={{ marginTop: 4 }}>Mean photon number per mode</div>
-      <Bars max={maxN} rows={result.perMode.map((p) => (p.measured ? { label: `${p.mode}`, value: 0, text: "measured" } : { label: `${p.mode}`, value: p.meanPhotons, text: p.meanPhotons.toFixed(4) }))} />
+      <Bars max={maxN} rows={result.perMode.map((p) => ({ label: `${p.mode}`, value: Math.max(p.meanPhotons, 0), text: `${p.meanPhotons.toFixed(4)}${p.measured ? " · measured" : ""}` }))} />
       <div className="subheadline" style={{ marginTop: 4 }}>{c ? `Detector Clicks (${c.labels.length} SNSPDs)` : "Detector Clicks"}</div>
       {c ? (
         <>
@@ -493,7 +493,7 @@ function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: Circ
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Covariance (first spectral mode)" : "Covariance"}</div>
       <Heatmap result={result} />
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Mode purity (first spectral mode)" : "Mode purity"}</div>
-      <Bars max={1} rows={result.perMode.map((p) => (p.measured ? { label: `${p.mode}`, value: 0, text: "measured" } : { label: `${p.mode}`, value: p.purity, text: p.purity.toFixed(4) }))} />
+      <Bars max={1} rows={result.perMode.map((p) => ({ label: `${p.mode}`, value: Math.min(p.purity, 1), text: `${p.purity.toFixed(4)}${p.measured ? " · measured" : ""}` }))} />
     </>
   );
 }
