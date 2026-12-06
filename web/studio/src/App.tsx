@@ -90,6 +90,8 @@ export function App() {
   const [savedDoc, setSavedDoc] = useState<CircuitDoc | null>(null);
   const [lastRunAt, setLastRunAt] = useState<string | null>(null);
   const [irHash, setIrHash] = useState("");
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const openMenu = (x: number, y: number) => setMenu({ x: Math.max(4, Math.min(x, window.innerWidth - 244)), y: Math.max(4, Math.min(y, window.innerHeight - 380)) });
   const fileRef = useRef<HTMLInputElement>(null);
   const netlistRef = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
@@ -251,6 +253,7 @@ export function App() {
         e.preventDefault();
         deleteSelection();
       } else if (e.key === "Escape") {
+        setMenu(null);
         setArmed(null);
         setAnalysis(false);
         setSelectedMode(null);
@@ -266,7 +269,16 @@ export function App() {
   const busy = phase === "compiling" || phase === "running";
 
   return (
-    <div className="app" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => {
+    <div className="app"
+      onContextMenu={(e) => {
+        const t = e.target as HTMLElement;
+        if (t.closest("input, textarea, select")) return;
+        e.preventDefault();
+        const id = t.closest<HTMLElement>("[data-id]")?.dataset.id;
+        if (id) dispatch({ type: "select", id });
+        openMenu(e.clientX, e.clientY);
+      }}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={(e) => {
       const file = e.dataTransfer.files?.[0];
       if (file) { e.preventDefault(); void openFile(file); }
     }}>
@@ -282,12 +294,8 @@ export function App() {
           <div className="seg" role="group" aria-label="Theme">
             {(["white", "black"] as Theme[]).map((t) => <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "white" ? "White" : "Black"}</button>)}
           </div>
-          <button className="btn" onClick={() => { load(emptyDoc(4, 10), "new"); }}>New</button>
-          <button className="btn" onClick={() => fileRef.current?.click()} title="Open a Studio snapshot or an IR circuit (.json). You can also drop a file on the page.">Open</button>
-          <button className="btn" onClick={() => save(false)} title="Download a Studio snapshot (Cmd/Ctrl+S); it opens in the desktop Studio too">Save</button>
-          <button className="btn" onClick={() => save(true)} title="Save under a new name (Shift+Cmd/Ctrl+S)">Save As</button>
-          <button className="btn" onClick={() => netlistRef.current?.click()} title="Import a qpp-netlist (.json) from the photonic layer">Import Netlist</button>
-          <button className="btn" disabled={blocking.length > 0} onClick={exportIR} title="Download SchroSIM IR for schrosim-cli run (qpp-netlist export is desktop-only)">Export IR</button>
+          <button className="btn" title="File actions (also on right-click anywhere)"
+            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(r.right - 236, r.bottom + 4); }}>File ▾</button>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
             const file = e.target.files?.[0]; if (file) void openFile(file); e.target.value = "";
           }} />
@@ -362,6 +370,31 @@ export function App() {
       {embedded && (
         <a className="embed-note" href={window.location.href} target="_blank" rel="noreferrer"
           style={{ position: "fixed", right: 12, bottom: 228, zIndex: 25 }}>Open in a full window ↗</a>
+      )}
+      {menu && (
+        <>
+          <div style={{ position: "fixed", inset: 0, zIndex: 49 }} onMouseDown={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} onWheel={() => setMenu(null)} />
+          <div className="ctx-menu" style={{ left: menu.x, top: menu.y }} role="menu" onClick={() => setMenu(null)}>
+            <div className="ctx-title">File</div>
+            <button role="menuitem" onClick={() => load(emptyDoc(4, 10), "new")}>New circuit</button>
+            <button role="menuitem" onClick={() => fileRef.current?.click()}>Open…<kbd>snapshot / IR</kbd></button>
+            <button role="menuitem" onClick={() => netlistRef.current?.click()}>Import Netlist…<kbd>qpp-netlist</kbd></button>
+            <button role="menuitem" onClick={() => save(false)}>Save<kbd>⌘S</kbd></button>
+            <button role="menuitem" onClick={() => save(true)}>Save As…<kbd>⇧⌘S</kbd></button>
+            <button role="menuitem" disabled={blocking.length > 0} onClick={exportIR}>Export IR<kbd>schrosim-cli</kbd></button>
+            <hr />
+            <div className="ctx-title">Edit</div>
+            <button role="menuitem" disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })}>Undo<kbd>⌘Z</kbd></button>
+            <button role="menuitem" disabled={state.future.length === 0} onClick={() => dispatch({ type: "redo" })}>Redo<kbd>⇧⌘Z</kbd></button>
+            <button role="menuitem" disabled={!selected && selectedMode === null} onClick={deleteSelection}>
+              {selected ? `Delete ${(() => { const it = findItem(doc, selected); return it?.type === "gate" ? gateInfo(it.gate.kind).name : it?.component.label ?? "item"; })()}` : selectedMode !== null ? `Delete Mode ${selectedMode}` : "Delete"}<kbd>⌫</kbd>
+            </button>
+            <hr />
+            <button role="menuitem" onClick={validateNow}>Validate</button>
+            <button role="menuitem" disabled={busy} onClick={runNow}>Run</button>
+            <button role="menuitem" onClick={() => { setAnalysis(true); log("analysis.open", doc.name); }}>Analysis…</button>
+          </div>
+        </>
       )}
       {toast && <div className={`toast${toast.err ? " err" : ""}`}>{toast.text}</div>}
     </div>

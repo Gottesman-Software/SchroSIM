@@ -122,6 +122,7 @@ function Minimap({ doc }: { doc: CircuitDoc }) {
 
 export function Workspace({ doc, selected, selectedMode, issues, armed, flags, setFlags, dispatch, onSelectMode, onPlaced }: Props) {
   const [zoom, setZoom] = useState(1);
+  const [tip, setTip] = useState<{ x: number; y: number; title: string; sub: string } | null>(null);
   const [view, setViewState] = useState<WorkspaceView>(() => (localStorage.getItem(VIEW_KEY) as WorkspaceView) || "icons");
   const setView = (v: WorkspaceView) => { setViewState(v); localStorage.setItem(VIEW_KEY, v); };
   const { SW, SH, X0, Y0, sx, sy, spanH } = view === "cards" ? CARD_GEO : ICON_GEO;
@@ -263,7 +264,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
       const tint = sectionTint[info.section] ?? "var(--blue)";
       for (const m of ends) {
         nodes.push(
-          <div key={`${g.id}-${m}`} className={`tile-node${isSel ? " selected" : ""}`} draggable title={`${info.hoverName}: ${gateSubtitle(g)}`}
+          <div key={`${g.id}-${m}`} className={`tile-node${isSel ? " selected" : ""}`} draggable data-id={g.id} data-tip={info.hoverName} data-tip-sub={gateSubtitle(g)}
             style={{ left: sx(g.slot), top: sy(m), width: SW, height: SH, ["--tint" as string]: tint, borderColor: !isSel && sev ? `var(--${sev === "error" ? "red" : "orange"})` : undefined }}
             onDragStart={(e) => startDragItem(e, g.id, g.mode, m)} onDragEnd={() => { endDrag(); setOver(null); }} onClick={select(g.id)}>
             <span className="glyph"><Icon name={info.icon} size={19} weight={2.1} /></span>
@@ -276,7 +277,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
     }
     for (const m of ends) {
       nodes.push(
-        <div key={`${g.id}-${m}`} className={`node${isSel ? " selected" : ""}`} draggable title={info.hoverName}
+        <div key={`${g.id}-${m}`} className={`node${isSel ? " selected" : ""}`} draggable data-id={g.id} data-tip={info.hoverName} data-tip-sub={gateSubtitle(g)}
           style={{ left: sx(g.slot), top: sy(m), width: SW, height: SH, borderColor: isSel ? undefined : sev ? `var(--${sev === "error" ? "red" : "orange"})` : undefined, borderWidth: sev && !isSel ? 2 : undefined, padding: sev && !isSel ? 7 : undefined }}
           onDragStart={(e) => startDragItem(e, g.id, g.mode, m)} onDragEnd={() => { endDrag(); setOver(null); }} onClick={select(g.id)}>
           <div className="head"><Icon name={info.icon} size={14} style={{ flex: "none" }} /><span>{info.name}</span></div>
@@ -294,7 +295,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
     const border = isSel ? "var(--accent)" : sev ? `var(--${sev === "error" ? "red" : "orange"})` : `color-mix(in srgb, ${tint} 70%, transparent)`;
     if (view !== "cards") {
       nodes.push(
-        <div key={c.id} className={`tile-node${isSel ? " selected" : ""}`} draggable title={`${c.label} (${info.name}): ${canvasSummary(c, doc)}`}
+        <div key={c.id} className={`tile-node${isSel ? " selected" : ""}`} draggable data-id={c.id} data-tip={info.name} data-tip-sub={`${c.label} · ${canvasSummary(c, doc)}`}
           style={{ left: sx(c.slot), top: sy(c.mode), width: SW, height: spanH(c.span), ["--tint" as string]: tint, borderColor: !isSel && sev ? border : undefined }}
           onDragStart={(e) => startDragItem(e, c.id, c.mode, c.mode)} onDragEnd={() => { endDrag(); setOver(null); }} onClick={select(c.id)}>
           <span className={`glyph${c.span > 1 ? " big" : ""}`}><Icon name={componentIcon[c.kind]} size={c.span > 1 ? 24 : 19} weight={2.2} /></span>
@@ -305,7 +306,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
       continue;
     }
     nodes.push(
-      <div key={c.id} className="block" draggable title={`${c.label} (${info.name})`}
+      <div key={c.id} className="block" draggable data-id={c.id} data-tip={info.name} data-tip-sub={`${c.label} · ${canvasSummary(c, doc)}`}
         style={{ left: sx(c.slot), top: sy(c.mode), width: SW, height: spanH(c.span), border: `${isSel || sev ? 2 : 1}px solid ${border}`,
           backgroundImage: `linear-gradient(color-mix(in srgb, ${tint} 12%, transparent), color-mix(in srgb, ${tint} 12%, transparent))` }}
         onDragStart={(e) => startDragItem(e, c.id, c.mode, c.mode)} onDragEnd={() => { endDrag(); setOver(null); }} onClick={select(c.id)}>
@@ -322,7 +323,22 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
   }
 
   return (
-    <section className="card" style={{ gap: 10 }}>
+    <section className="card" style={{ gap: 10 }}
+      onMouseOver={(e) => {
+        const el = (e.target as HTMLElement).closest<HTMLElement>("[data-tip]");
+        if (!el) { if (tip) setTip(null); return; }
+        const r = el.getBoundingClientRect();
+        const title = el.dataset.tip ?? "", sub = el.dataset.tipSub ?? "";
+        if (!tip || tip.title !== title || tip.sub !== sub || tip.x !== r.left + r.width / 2) setTip({ x: r.left + r.width / 2, y: r.top, title, sub });
+      }}
+      onMouseLeave={() => setTip(null)}
+      onMouseDown={() => setTip(null)}
+      onContextMenu={() => setTip(null)}>
+      {tip && (
+        <div className="ws-tip" style={{ left: tip.x, top: tip.y }} role="tooltip">
+          <b>{tip.title}</b>{tip.sub && <span>{tip.sub}</span>}
+        </div>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div className="title3">WorkSpace</div>
         <span className="spacer" />
