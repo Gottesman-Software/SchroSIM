@@ -399,67 +399,48 @@ export function App() {
       if (file) { e.preventDefault(); void openFile(file); }
     }}>
       <header className="topbar">
-        <div className="row">
-          <div className="brand">
-            <Icon name="atom" size={18} style={{ color: "var(--accent)" }} />
-            <span className="title3" style={{ fontWeight: 600 }}>SchroSIM Intelligence</span>
-            <span className="secondary" style={{ fontSize: 13 }}>| Photonic Quantum Circuit Simulator</span>
-            <span className="pill" title="TypeScript engine in your browser; matches schrosim-cli to 1e-12">web</span>
+        <div className="brand">
+          <Icon name="atom" size={26} style={{ color: "var(--accent)" }} />
+          <div className="brand-text">
+            <span className="brand-name">SchroSIM <span className="pill" title="TypeScript engine in your browser; matches schrosim-cli to 1e-12">web</span></span>
+            <span className="brand-tag">Quantum Photonic Circuit <i>|</i> Designer &amp; Simulator</span>
           </div>
-          <div className="spacer" />
-          <div className="seg" role="group" aria-label="Theme">
-            {(["white", "black"] as Theme[]).map((t) => <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t === "white" ? "White" : "Black"}</button>)}
-          </div>
-          <button className="btn" title="File actions (also on right-click anywhere)"
-            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(r.right - 236, r.bottom + 4); }}>File ▾</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
-            const file = e.target.files?.[0]; if (file) void openFile(file); e.target.value = "";
-          }} />
-          <input ref={netlistRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
-            const file = e.target.files?.[0]; if (file) void openFile(file, true); e.target.value = "";
-          }} />
         </div>
-        <div className="row actions">
-          <label className="labeled"><span>Workspace</span>
-            <select className="select" defaultValue="personal"><option value="personal">Personal</option></select>
-          </label>
-          <label className="labeled"><span>Project</span>
-            <select className="select" value={currentExample} style={{ minWidth: 180 }} onChange={async (e) => {
-              const ex = examples.find((x) => x.id === e.target.value);
-              if (!ex) return;
-              try { load(await ex.load(), ex.name); notify(`Loaded ${ex.name}.`); } catch (err) { notify((err as Error).message, true); }
-            }}>
-              {currentExample === "" && <option value="">{doc.name}</option>}
-              {examples.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
-          </label>
-          <label className="labeled"><span>Environment</span>
-            <select className="select" defaultValue="browser"><option value="browser">Browser · local</option></select>
-          </label>
-          <label className="labeled"><span>Role</span>
-            <select className="select" value={role} onChange={(e) => setRole(e.target.value)}>
-              {["Designer", "Reviewer", "Researcher"].map((r) => <option key={r}>{r}</option>)}
-            </select>
-          </label>
-          <label className="labeled"><span>Name</span>
-            <input className="field-input" value={doc.name} onChange={(e) => dispatch({ type: "rename", name: e.target.value })} style={{ width: 120 }} aria-label="Circuit name" />
-          </label>
-          <div className="spacer" />
-          <button className="btn" onClick={() => dispatch({ type: "undo" })} disabled={state.past.length === 0} title="Undo (Cmd/Ctrl+Z)">Undo</button>
-          <button className="btn" onClick={() => dispatch({ type: "redo" })} disabled={state.future.length === 0} title="Redo (Shift+Cmd/Ctrl+Z)">Redo</button>
-          <button className="btn" onClick={validateNow}><Icon name="checkmark" size={12} /> Validate</button>
-          <button className="btn" onClick={compileNow}><Icon name="hammer" size={12} /> Compile</button>
-          <button className="btn prominent" onClick={runNow} disabled={busy}><Icon name="play.fill" size={11} /> Run</button>
-          <label className="check" title={`Re-simulate on every edit (up to ${AUTO_RUN_DETECTOR_LIMIT} detectors)`} style={{ fontSize: 12 }}>
-            <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live
-          </label>
-          <button className="btn" onClick={() => { setAnalysis(true); log("analysis.open", doc.name); }}><Icon name="chart.bar" size={12} /> Analysis</button>
-          <button className="btn" onClick={deleteSelection} disabled={!selected && selectedMode === null}><Icon name="trash" size={12} /> Delete</button>
-          <button className="btn" onClick={exportIR} disabled={blocking.length > 0}><Icon name="square.and.arrow.up" size={12} /> Export</button>
-          <span className={`phase${busy ? " flash" : ""}`} style={{ color: ph.color, borderColor: `color-mix(in srgb, ${ph.color} 55%, transparent)`, background: `color-mix(in srgb, ${ph.color} 12%, transparent)` }}>
-            <i style={{ background: ph.color }} />{ph.label}
-          </span>
+        <div className="topbar-doc">
+          <select className="select" value={currentExample} aria-label="Example circuits" title="Load an example circuit" onChange={async (e) => {
+            const ex = examples.find((x) => x.id === e.target.value);
+            if (!ex) return;
+            try { load(await ex.load(), ex.name); notify(`Loaded ${ex.name}.`); } catch (err) { notify((err as Error).message, true); }
+          }}>
+            {currentExample === "" && <option value="">Examples…</option>}
+            {examples.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+          <input className="field-input" value={doc.name} onChange={(e) => dispatch({ type: "rename", name: e.target.value })} aria-label="Circuit name" title="Circuit name" />
         </div>
+        <div className="spacer" />
+        <span className={`phase${busy ? " flash" : ""}`} style={{ color: ph.color, borderColor: `color-mix(in srgb, ${ph.color} 55%, transparent)`, background: `color-mix(in srgb, ${ph.color} 12%, transparent)` }}>
+          <i style={{ background: ph.color }} />{ph.label}
+        </span>
+        <label className="check" title={`Re-simulate on every edit (up to ${AUTO_RUN_DETECTOR_LIMIT} detectors)`} style={{ fontSize: 12 }}>
+          <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Live
+        </label>
+        <button className="btn prominent" onClick={runNow} disabled={busy}><Icon name="play.fill" size={11} /> Run</button>
+        <button className="btn" onClick={() => { setAnalysis(true); log("analysis.open", doc.name); }}><Icon name="chart.bar" size={12} /> Analysis</button>
+        <span className="topbar-sep" />
+        <button className="btn icon" aria-label={theme === "black" ? "Switch to the white theme" : "Switch to the black theme"} title={theme === "black" ? "Switch to the white theme" : "Switch to the black theme"}
+          aria-pressed={theme === "black"} onClick={() => setTheme(theme === "black" ? "white" : "black")}>
+          <Icon name={theme === "black" ? "moon.fill" : "moon"} size={14} />
+        </button>
+        <button className="btn icon" aria-label="Menu" title="File, edit and circuit actions (also on right-click anywhere)"
+          onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); openMenu(r.right - 236, r.bottom + 4); }}>
+          <Icon name="ellipsis" size={14} />
+        </button>
+        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
+          const file = e.target.files?.[0]; if (file) void openFile(file); e.target.value = "";
+        }} />
+        <input ref={netlistRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
+          const file = e.target.files?.[0]; if (file) void openFile(file, true); e.target.value = "";
+        }} />
       </header>
       <div className="main">
         <LeftRail armed={armed} onArm={setArmed} />
@@ -468,7 +449,7 @@ export function App() {
           onSelectMode={(m) => { setSelectedMode(m); if (m !== null) { dispatch({ type: "select", id: null }); setInspectorTab("selection"); } }}
           onPlaced={() => setArmed(null)} />
         <RightInspector tab={inspectorTab} setTab={setInspectorTab} doc={doc} selected={selected} selectedMode={selectedMode} issues={issues}
-          result={result} setSeed={setSeed} dispatch={dispatch}
+          result={result} setSeed={setSeed} setRole={setRole} dispatch={dispatch}
           onLoadPreset={async (id) => {
             const ex = examples.find((x) => x.id === id);
             if (!ex) return;
@@ -515,7 +496,9 @@ export function App() {
               {selected ? `Delete ${(() => { const it = findItem(doc, selected); return it?.type === "gate" ? gateInfo(it.gate.kind).name : it?.component.label ?? "item"; })()}` : selectedMode !== null ? `Delete Mode ${selectedMode}` : "Delete"}<kbd>⌫</kbd>
             </button>
             <hr />
+            <div className="ctx-title">Circuit</div>
             <button role="menuitem" onClick={validateNow}>Validate</button>
+            <button role="menuitem" onClick={compileNow}>Compile<kbd>IR hash</kbd></button>
             <button role="menuitem" disabled={busy} onClick={runNow}>Run</button>
             <button role="menuitem" onClick={() => { setAnalysis(true); log("analysis.open", doc.name); }}>Analysis…</button>
           </div>

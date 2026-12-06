@@ -105,11 +105,17 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 
 /* ---------- shell */
 .app { display: flex; flex-direction: column; height: 100%; min-width: 1100px; }
-.topbar { background: var(--panel); padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; border-bottom: 0.5px solid var(--border); }
-.topbar .row { display: flex; align-items: center; gap: 10px; }
-.topbar .row.actions { align-items: flex-end; gap: 8px; }
-.brand { display: flex; align-items: center; gap: 7px; }
-.brand .title3 { font-size: 16px; }
+.topbar { background: var(--panel); padding: 8px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 0.5px solid var(--border); }
+.brand { display: flex; align-items: center; gap: 9px; flex: none; }
+.brand-text { display: flex; flex-direction: column; gap: 1px; line-height: 1.15; }
+.brand-name { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 7px; }
+.brand-tag { font-size: 11.5px; color: var(--secondary); white-space: nowrap; }
+.brand-tag i { font-style: normal; opacity: 0.55; margin: 0 3px; }
+.topbar-doc { display: flex; align-items: center; gap: 8px; margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--border); min-width: 0; }
+.topbar-doc .select { width: 190px; }
+.topbar-doc .field-input { width: 170px; }
+.topbar-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
+.btn.icon { width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .labeled { display: flex; flex-direction: column; gap: 4px; }
 .labeled > span { font-size: 11px; font-weight: 600; color: var(--secondary); }
 .spacer { flex: 1; }
