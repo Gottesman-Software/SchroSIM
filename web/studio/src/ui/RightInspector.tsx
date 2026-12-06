@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type CircuitDoc, type RunResult, gateInfo } from "../engine/circuit";
 import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processFields, spectralFields, spectralParams } from "../engine/photonic";
 import { jointSpectralIntensity, schmidtDecomposition } from "../engine/spectral";
 import { examples } from "../examples";
 import { heraldedStatisticsMulti } from "../engine/pnr";
+import { defaultMaxPhotons, jointPatterns, maxPatternDetectors, patternCount, patternsCSV } from "../engine/patterns";
+import { fileSlug, saveText } from "./LineChart";
 import { type Action, findItem } from "../store";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
 import { Icon, componentIcon } from "./icons";
@@ -225,12 +227,12 @@ function Heatmap({ result }: { result: RunResult }) {
   );
 }
 
-function Bars({ rows, max }: { rows: { label: string; value: number; text: string }[]; max: number }) {
+function Bars({ rows, max, labelWidth }: { rows: { label: string; value: number; text: string }[]; max: number; labelWidth?: number }) {
   return (
     <div className="editor" style={{ gap: 3 }}>
       {rows.map((r) => (
-        <div key={r.label} className="bar">
-          <span className="secondary num">{r.label}</span>
+        <div key={r.label} className="bar" style={labelWidth ? { gridTemplateColumns: `${labelWidth}px 1fr 64px` } : undefined}>
+          <span className={labelWidth ? "mono" : "secondary num"}>{r.label}</span>
           <div className="track"><div className="fill" style={{ width: `${max > 0 ? Math.min(100, (100 * r.value) / max) : 0}%` }} /></div>
           <span className="mono num" style={{ textAlign: "right" }}>{r.text}</span>
         </div>
@@ -300,6 +302,39 @@ function PhotonPanel({ result }: { result: RunResult }) {
   );
 }
 
+/** Joint photon-number patterns across all detectors (the GBS output distribution). */
+function PatternPanel({ result, name }: { result: RunResult; name: string }) {
+  const k = result.detectors.length;
+  const limit = defaultMaxPhotons(k);
+  // start with a table that is quick to rebuild on every live update
+  let quick = 0;
+  while (quick < limit && patternCount(k, quick + 1) ** 2 <= 2.5e5) quick++;
+  const [choice, setChoice] = useState<number | null>(null);
+  const n = Math.min(choice ?? Math.max(quick, 1), limit);
+  const joint = useMemo(() => (k > 0 && k <= maxPatternDetectors ? jointPatterns(result.states, result.detectors, n) : null), [result, k, n]);
+  if (k === 0) return null;
+  if (k > maxPatternDetectors) return <div className="caption secondary">Joint patterns need at most {maxPatternDetectors} detectors (this circuit has {k}).</div>;
+  if (!joint) return <div className="caption secondary">Joint patterns could not be computed for this state.</div>;
+  const top = joint.patterns.slice(0, 10);
+  return (
+    <>
+      <div className="caption secondary">Probability of each photon-number pattern (one count per detector, in the order {joint.labels.join(", ")}). Exact; checked against The Walrus.</div>
+      <div className="kv" style={{ alignItems: "center" }}>
+        <span>Photons in total, up to</span>
+        <select className="select" value={n} onChange={(e) => setChoice(Number(e.target.value))} aria-label="Largest total photon number">
+          {Array.from({ length: limit }, (_, i) => i + 1).map((v) => <option key={v} value={v}>{v} ({patternCount(k, v)} patterns)</option>)}
+        </select>
+      </div>
+      <KeyValueRow title={`P(total ≤ ${joint.maxPhotons})`} value={joint.captured.toFixed(5)} />
+      <Bars labelWidth={Math.max(22, (k > 6 ? k : 2 * k - 1) * 7 + 4)} max={Math.max(top[0]?.probability ?? 0, 1e-12)} rows={top.map((p) => ({ label: p.counts.join(k > 6 ? "" : " "), value: p.probability, text: p.probability.toFixed(5) }))} />
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <button className="btn" onClick={() => saveText(`${fileSlug(name)}.patterns.csv`, patternsCSV(joint))}>Export CSV</button>
+        <span className="caption secondary">top {top.length} of {joint.patterns.length} patterns shown</span>
+      </div>
+    </>
+  );
+}
+
 function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc }) {
   if (!result) return <div className="caption secondary">No final state yet. Add components or gates; the circuit runs as you edit (Live), or press Run.</div>;
   const c = result.clicks;
@@ -333,6 +368,8 @@ function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc
       ) : <div className="caption secondary">{result.clickNote ?? "Add SNSPD detectors to get threshold click statistics."}</div>}
       <div className="subheadline" style={{ marginTop: 4 }}>Photon Numbers (PNR)</div>
       <PhotonPanel result={result} />
+      <div className="subheadline" style={{ marginTop: 4 }}>Joint Patterns (GBS)</div>
+      <PatternPanel result={result} name={doc.name} />
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Covariance (first spectral mode)" : "Covariance"}</div>
       <Heatmap result={result} />
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Mode purity (first spectral mode)" : "Mode purity"}</div>

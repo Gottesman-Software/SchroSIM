@@ -4,9 +4,10 @@
 // With VALIDATION_REPORT=1 the measured errors are written to docs/validation/web-studio-pnr.md.
 import { afterAll, describe, expect, it } from "vitest";
 import { type IRGate, simulate } from "../src/engine/gaussian";
-import { clickStatistics } from "../src/engine/clicks";
-import { heraldedStatistics, pnrStatistics, signalDistribution, symmetricEigen, totalPhotonDistribution } from "../src/engine/pnr";
+import { clickStatistics, clickStatisticsMulti } from "../src/engine/clicks";
+import { heraldedStatistics, heraldedStatisticsMulti, pnrStatistics, pnrStatisticsMulti, signalDistribution, symmetricEigen, totalPhotonDistribution } from "../src/engine/pnr";
 import type { Detector } from "../src/engine/photonic";
+import { defaultMaxPhotons, jointPatterns, patternCount, patternsCSV } from "../src/engine/patterns";
 import { writeReport } from "./write-report.mjs";
 import walrus from "./goldens/walrus.json";
 import gatesState from "./goldens/gates.state.json";
@@ -19,6 +20,7 @@ type WalrusCase = {
   marginals: { mode: number; probabilities: number[] }[];
   conditionals: { signal: number; vacuum: number[]; probabilities: number[] }[];
   totals: { modes: number[]; probabilities: number[] }[];
+  joint: { modes: number[]; max_photons: number; patterns: number[][] }[];
   photon_number_mean: number[];
   photon_number_covariance: number[][];
 };
@@ -193,6 +195,76 @@ describe("PNR statistics vs closed forms", () => {
   });
 });
 
+describe("joint photon-number patterns vs The Walrus", () => {
+  const cases: [string, Golden, WalrusCase][] = [
+    ["Gaussian gates (4 modes, displaced, mixed)", gatesState, walrus.gates],
+    ["Heralded pair source (ring, Bragg, AMZI)", chainState, walrus.chain],
+    ["QPP-8 chip (8 modes, 600 IR gates)", qpp8State, walrus.qpp8],
+  ];
+  for (const [name, golden, ref] of cases) {
+    it(name, () => {
+      const state = flat(golden);
+      for (const j of ref.joint) {
+        const res = jointPatterns([state], j.modes.map((m) => det(m)), j.max_photons)!;
+        expect(res.patterns).toHaveLength(j.patterns.length);
+        expect(res.patterns).toHaveLength(patternCount(j.modes.length, j.max_photons));
+        const mine = new Map(res.patterns.map((p) => [p.counts.join(","), p.probability]));
+        let worst = 0;
+        for (const row of j.patterns) worst = Math.max(worst, Math.abs(mine.get(row.slice(0, -1).join(","))! - row[row.length - 1]));
+        record(name, `joint patterns on ${j.modes.length} detector${j.modes.length > 1 ? "s" : ""}, up to ${j.max_photons} photons in total`, j.patterns.length, worst);
+        // and against the generating-function engine, which shares no code with the pattern table
+        const totals = totalPhotonDistribution(state.cov, state.mean, state.dim, j.modes, j.max_photons);
+        record(name, `pattern sums per total photon number vs generating function (${j.modes.length} detector${j.modes.length > 1 ? "s" : ""})`, totals.length, maxDiff(res.totals, totals));
+        expect(res.captured).toBeCloseTo(totals.reduce((a, b) => a + b, 0), 11);
+      }
+    });
+  }
+
+  it("marginals of the patterns are the single-detector distributions", () => {
+    const state = flat(gatesState), modes = [0, 1, 2, 3], n = 8;
+    const res = jointPatterns([state], modes.map((m) => det(m)), n)!;
+    // P(n_0 = a, others vacuum) and P(total): two cuts through the table that the PNR engine gives directly
+    const p = signalDistribution(state.cov, state.mean, state.dim, 0, [1, 2, 3], n);
+    let worst = 0;
+    for (const pat of res.patterns) if (pat.counts.slice(1).every((c) => c === 0)) worst = Math.max(worst, Math.abs(pat.probability - p[pat.counts[0]]));
+    record("Gaussian gates (4 modes, displaced, mixed)", "patterns with one lit detector vs P(n, vacuum elsewhere)", n + 1, worst);
+  });
+
+  it("adds spectral modes and dark counts like the other statistics", () => {
+    const states = [0.9, 0.5, 0.2].map((r) => simulate(2, [
+      { type: "squeeze", r, mode: 0 }, { type: "squeeze", r: -r, mode: 1 }, { type: "beam_splitter", theta: Math.PI / 4, mode_a: 0, mode_b: 1 },
+      { type: "loss", eta: 0.8, mode: 0 }, { type: "loss", eta: 0.6, mode: 1 },
+    ] as IRGate[]));
+    const detectors = [det(0, 0.02), det(1, 0.005)], n = 10;
+    const res = jointPatterns(states, detectors, n)!;
+    const pnr = pnrStatisticsMulti(states, detectors, n)!;
+    // marginal of detector 0, for the counts whose partner patterns are all inside the truncation
+    const clicks = clickStatisticsMulti(states, detectors)!;
+    const p00 = res.patterns.find((p) => p.counts.join() === "0,0")!.probability;
+    record("Three spectral modes, dark counts", "P(0, 0) vs threshold no-click probability", 1, Math.abs(p00 - clicks.noClickProbability));
+    record("Three spectral modes, dark counts", "pattern sums per total photon number vs PNR total distribution", n + 1, maxDiff(res.totals, pnr.total.probabilities));
+    const heralded = heraldedStatisticsMulti(states, detectors[0], detectors[1], n)!;
+    // P(n_0 = 1, n_1 = 0) = P(n_0 = 1) - P(n_0 = 1, herald click)
+    const p10 = res.patterns.find((p) => p.counts.join() === "1,0")!.probability;
+    record("Three spectral modes, dark counts", "P(1, 0) vs heralded statistics", 1, Math.abs(p10 - (pnr.detectors[0].probabilities[1] - heralded.probabilities[1] * heralded.heraldProbability)));
+  });
+
+  it("limits, ordering and CSV", () => {
+    const state = flat(chainState);
+    const res = jointPatterns([state], [det(0), det(1)])!;
+    expect(res.maxPhotons).toBe(defaultMaxPhotons(2));
+    for (let i = 1; i < res.patterns.length; i++) expect(res.patterns[i].probability).toBeLessThanOrEqual(res.patterns[i - 1].probability);
+    expect(res.captured).toBeLessThanOrEqual(1 + 1e-12);
+    expect(defaultMaxPhotons(8)).toBe(4);
+    expect(defaultMaxPhotons(16)).toBeGreaterThanOrEqual(2);
+    expect(jointPatterns([state], [])).toBeNull();
+    expect(jointPatterns([state], Array.from({ length: 17 }, () => det(0)))).toBeNull();
+    const lines = patternsCSV(res).trim().split("\n");
+    expect(lines[0]).toBe('"d0","d1",probability');
+    expect(lines).toHaveLength(res.patterns.length + 1);
+  });
+});
+
 afterAll(() => {
   const rows = report.map((r) => `| ${r.group} | ${r.check} | ${r.points} | ${r.error === 0 ? "0" : r.error.toExponential(1)} |`);
   const worst = Math.max(...report.map((r) => r.error));
@@ -234,6 +306,11 @@ afterAll(() => {
     "- Means, variances and g2 correlations come directly from the covariance matrix (Wick's theorem), not from",
     "  the truncated distributions.",
     "- Heralded statistics condition on a threshold click: P(n, click) = P(n) - P(n, no click).",
+    "- **Joint patterns** P(n_1, ..., n_k) use the loop-hafnian formula, as The Walrus does, but not its algorithm:",
+    "  SchroSIM builds one table with the recurrence L(m) = gamma_i L(m - e_i) + sum_j A_ij (m - e_i)_j L(m - e_i - e_j)",
+    "  over multiplicities m, which yields every pattern up to a total photon number at once. They are checked",
+    "  pattern by pattern against The Walrus, and their sums per total photon number against the generating-function",
+    "  engine above, which shares no code with the table.",
     "- Dark counts are an independent Poisson background with mean -ln(1 - p_dark), which reduces to the factor",
     "  (1 - p_dark) used for threshold clicks.",
     "",
@@ -258,8 +335,11 @@ afterAll(() => {
     "## Scope",
     "",
     "- Covered: Gaussian states with loss, displacement and thermal noise; any number of detectors.",
-    "- Not covered yet: full joint photon-number patterns across many detectors (GBS sampling), spectral",
-    "  (multi-mode) purity of sources, and non-Gaussian states. These need the Fock or hybrid backend.",
+    "- Joint patterns are exact probabilities of every pattern up to a chosen total photon number, for up to",
+    "  16 detectors. The total is limited by table size (for example 12 photons on 2 detectors, 10 on 4, 4 on 8),",
+    "  and the page reports how much probability the listed patterns carry. Drawing samples is not included.",
+    "- Not covered yet: non-Gaussian states, which need the Fock or hybrid backend. Spectral (multi-mode) purity",
+    "  is on its own page, [Spectral Purity Validation](web-studio-spectral.md).",
     "- Strawberry Fields is not a separate reference here: its Gaussian backend computes these quantities",
     "  with The Walrus.",
     "",
