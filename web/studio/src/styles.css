@@ -328,3 +328,17 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 .wigner-axis.h { left: 0; right: 0; top: 50%; height: 1px; }
 .wigner-axis.v { top: 0; bottom: 0; left: 50%; width: 1px; }
 .wigner-tick { position: absolute; font-size: 10px; color: var(--secondary); pointer-events: none; }
+
+/* 3D chip view: a dark stage in both themes */
+.chip3d-viewport { overflow: hidden; padding: 0; background: #05070d; }
+.chip3d { position: relative; width: 100%; height: 100%; min-height: 420px; color: #cbd5e1; }
+.chip3d-canvas { position: absolute; inset: 0; }
+.chip3d-bar { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 9px; border-radius: 8px;
+  background: rgba(10 14 24 / 0.78); border: 1px solid rgba(148 163 184 / 0.22); backdrop-filter: blur(6px); }
+.chip3d-bar .check { color: #cbd5e1; }
+.chip3d-bar input[type="range"] { width: 86px; accent-color: var(--accent); }
+.chip3d-bar .btn { background: rgba(148 163 184 / 0.16); border-color: rgba(148 163 184 / 0.25); color: #e2e8f0; }
+.chip3d-info { position: absolute; left: 10px; right: 10px; bottom: 8px; font-size: 11px; line-height: 1.45; color: #94a3b8; pointer-events: none;
+  text-shadow: 0 1px 2px #000; }
+.chip3d-info b { color: #e2e8f0; }
+.chip3d-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #94a3b8; pointer-events: none; }

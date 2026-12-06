@@ -134,4 +134,16 @@ describe("GDSII export", () => {
     expect(gdsName("...")).toBe("TOP");
     expect(new Set(Object.values(gdsLayers).map((l) => `${l.layer}/${l.datatype}`)).size).toBe(Object.keys(gdsLayers).length);
   });
+
+  it("reports the area of every component, inside the die", () => {
+    const doc = pairSource(), layout = layoutOf(doc);
+    expect(layout.footprints.map((f) => f.id).sort()).toEqual(doc.components.map((c) => c.id).sort());
+    const [x0, y0, x1, y1] = layout.bbox;
+    for (const f of layout.footprints) {
+      expect(f.bbox[0]).toBeGreaterThanOrEqual(x0); expect(f.bbox[2]).toBeLessThanOrEqual(x1);
+      expect(f.bbox[1]).toBeGreaterThanOrEqual(y0); expect(f.bbox[3]).toBeLessThanOrEqual(y1);
+      expect(f.bbox[2]).toBeGreaterThan(f.bbox[0]); expect(f.bbox[3]).toBeGreaterThan(f.bbox[1]);
+    }
+    expect(layout.waveguideWidthUm).toBe(1);
+  });
 });

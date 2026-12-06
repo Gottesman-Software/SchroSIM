@@ -43,6 +43,10 @@ export interface Layout {
   /** [xmin, ymin, xmax, ymax] of the die outline, um. */
   bbox: [number, number, number, number];
   lanePitchUm: number;
+  /** Area of each component: [xmin, ymin, xmax, ymax], um. */
+  footprints: { id: string; label: string; kind: string; bbox: [number, number, number, number] }[];
+  /** Waveguide core width used, um. */
+  waveguideWidthUm: number;
   /** Things the layout leaves out or only approximates. */
   notes: string[];
 }
@@ -65,6 +69,7 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
   const w = options.waveguideWidthUm, ringGap = options.ringGapUm;
   const shapes: Shape[] = [];
   const notes: string[] = [];
+  const footprints: Layout["footprints"] = [];
   const maxRadius = Math.max(0, ...doc.components.filter((c) => c.kind === "ring_sfwm").map((c) => value(c, "radius_um")));
   const pitch = Math.max(MIN_PITCH, 2 * maxRadius + 2 * w + ringGap + 10);
   const bend = pitch; // S-bend length: a gentle slope for half a lane pitch of offset
@@ -126,6 +131,7 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
     /** Straight waveguide from x to the end of the slot on the given lanes. */
     const tail = (x: number, ys: number[]) => { if (xb - x > 1e-9) for (const yy of ys) wg([[x, yy], [xb, yy]]); };
     text(xa + 4, ya + w + 6, c.label);
+    footprints.push({ id: c.id, label: c.label, kind: c.kind, bbox: [xa, y(c.mode + c.span - 1) - pitch / 2, xb, ya + pitch / 2] });
     switch (c.kind) {
       case "ring_sfwm": {
         const r = v("radius_um"), cxr = (xa + xb) / 2, cyr = ya - (r + w + ringGap), n = 128;
@@ -210,7 +216,7 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
   const bbox: [number, number, number, number] = [-MARGIN, bottom, total + MARGIN, top];
   shapes.push({ kind: "polygon", layer: "floorplan", points: rect(bbox[0], bbox[1], bbox[2], bbox[3]) });
   text(bbox[0] + 10, bbox[3] - 10 - 2 * LABEL, `${doc.name} | SchroSIM layout draft | WG ${w} um | not DRC checked`, 2 * LABEL);
-  return { name: doc.name, shapes, bbox, lanePitchUm: pitch, notes };
+  return { name: doc.name, shapes, bbox, lanePitchUm: pitch, footprints, waveguideWidthUm: w, notes };
 }
 
 // ---------------------------------------------------------------- GDSII stream writer
