@@ -669,7 +669,6 @@ function FockPanel({ result, fock }: { result: RunResult; fock: FockRun }) {
       <KeyValueRow title="Cov(q, p)" value={m.cov[1].toFixed(5)} />
       <div className="caption secondary">
         The state is not Gaussian, so these moments do not determine it; the distribution and the Wigner function above do.
-        On the Fock path the runtime's phase gate turns the state clockwise (a → e^(−iθ) a), the opposite sense of its Gaussian path. The web Studio reproduces the runtime on both.
       </div>
     </>
   );
