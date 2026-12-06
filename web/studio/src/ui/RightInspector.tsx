@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { type CircuitDoc, type RunResult, gateInfo } from "../engine/circuit";
 import { type Issue, derivedValues, kindInfo, processFields } from "../engine/photonic";
 import { examples } from "../examples";
+import { heraldedStatistics } from "../engine/pnr";
 import { type Action, findItem } from "../store";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
 import { Icon, componentIcon } from "./icons";
@@ -178,6 +179,67 @@ function Bars({ rows, max }: { rows: { label: string; value: number; text: strin
   );
 }
 
+/** Rows 0 ... n that carry all but a negligible part of the distribution (at most `max` rows). */
+function trimmed(p: number[], max = 12): number[] {
+  let acc = 0, last = 0;
+  for (let n = 0; n < p.length; n++) { acc += p[n]; last = n; if (acc > 1 - 5e-4) break; }
+  return p.slice(0, Math.min(Math.max(last + 1, 3), max));
+}
+
+const num = (v: number | null, d = 4) => (v === null ? "n/a" : v.toFixed(d));
+
+function PhotonPanel({ result }: { result: RunResult }) {
+  const pnr = result.pnr;
+  const [pick, setPick] = useState(0);
+  const [herald, setHerald] = useState(1);
+  if (!pnr) return <div className="caption secondary">Add SNSPD detectors to get photon-number statistics.</div>;
+  const n = pnr.detectors.length;
+  const s = Math.min(pick, n - 1);
+  const h = n > 1 ? (Math.min(herald, n - 1) === s ? (s + 1) % n : Math.min(herald, n - 1)) : -1;
+  const d = pnr.detectors[s];
+  const her = h >= 0 ? heraldedStatistics(result.state.cov, result.state.mean, result.state.dim, result.detectors[s], result.detectors[h]) : null;
+  const bars = (p: number[]) => {
+    const rows = trimmed(p);
+    return <Bars max={Math.max(...rows)} rows={rows.map((v, k) => ({ label: `${k}`, value: v, text: v.toFixed(5) }))} />;
+  };
+  const option = (k: number) => `${pnr.detectors[k].label} (mode ${pnr.detectors[k].mode})`;
+  return (
+    <>
+      <div className="caption secondary">Photon-number-resolving statistics, exact for the Gaussian state (no Fock truncation).</div>
+      <KeyValueRow title="Total photons, mean" value={num(pnr.total.mean)} />
+      <KeyValueRow title="Total photons, variance" value={num(pnr.total.variance)} />
+      <div className="caption secondary">P(N) over all {n} detector{n > 1 ? "s" : ""}{pnr.total.tail > 5e-4 ? `; P(N > ${pnr.cutoff}) = ${pnr.total.tail.toExponential(1)}` : ""}</div>
+      {bars(pnr.total.probabilities)}
+      <div className="kv" style={{ alignItems: "center", marginTop: 4 }}>
+        <span>Detector</span>
+        <select className="select" value={s} onChange={(e) => setPick(Number(e.target.value))} aria-label="Detector">
+          {pnr.detectors.map((_, k) => <option key={k} value={k}>{option(k)}</option>)}
+        </select>
+      </div>
+      <KeyValueRow title="Mean photons" value={num(d.mean)} />
+      <KeyValueRow title="Variance" value={num(d.variance)} />
+      <KeyValueRow title="g2(0)" value={num(d.g2)} />
+      {bars(d.probabilities)}
+      {her && (
+        <>
+          <div className="kv" style={{ alignItems: "center", marginTop: 4 }}>
+            <span>Heralded by a click on</span>
+            <select className="select" value={h} onChange={(e) => setHerald(Number(e.target.value))} aria-label="Herald detector">
+              {pnr.detectors.map((_, k) => (k === s ? null : <option key={k} value={k}>{option(k)}</option>))}
+            </select>
+          </div>
+          <KeyValueRow title="P(herald click)" value={num(her.heraldProbability, 5)} />
+          <KeyValueRow title="Heralding efficiency" value={num(her.heraldingEfficiency)} />
+          <KeyValueRow title="P(1 photon | herald)" value={num(her.singlePhotonProbability)} />
+          <KeyValueRow title="Heralded g2(0)" value={num(her.g2)} />
+          <KeyValueRow title="g2 cross-correlation" value={num(pnr.crossG2[s][h])} />
+          {bars(her.probabilities)}
+        </>
+      )}
+    </>
+  );
+}
+
 function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc }) {
   if (!result) return <div className="caption secondary">No final state yet. Add components or gates; the circuit runs as you edit (Live), or press Run.</div>;
   const c = result.clicks;
@@ -203,6 +265,8 @@ function StatePanel({ result, doc }: { result: RunResult | null; doc: CircuitDoc
           {c.topPatterns.map((p) => <KeyValueRow key={p.bits} title={p.bits} value={p.probability.toFixed(5)} />)}
         </>
       ) : <div className="caption secondary">{result.clickNote ?? "Add SNSPD detectors to get threshold click statistics."}</div>}
+      <div className="subheadline" style={{ marginTop: 4 }}>Photon Numbers (PNR)</div>
+      <PhotonPanel result={result} />
       <div className="subheadline" style={{ marginTop: 4 }}>Covariance</div>
       <Heatmap result={result} />
       <div className="subheadline" style={{ marginTop: 4 }}>Mode purity</div>

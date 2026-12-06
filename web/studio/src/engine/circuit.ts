@@ -12,6 +12,7 @@ import {
   componentGates,
   componentIssues,
   defaultProcess,
+  type Detector,
   detectorsOf,
   isComponentKind,
   kindInfo,
@@ -21,6 +22,7 @@ import {
   perturbComponents,
 } from "./photonic";
 import { type ClickStatistics, clickStatistics } from "./clicks";
+import { type PNRStatistics, pnrStatistics } from "./pnr";
 import { importNetlist, isNetlist } from "./netlist";
 
 export type GateKind =
@@ -233,6 +235,10 @@ export interface RunResult {
   perMode: { mode: number; meanPhotons: number; purity: number }[];
   clicks: ClickStatistics | null;
   clickNote?: string;
+  /** Detectors in lane order, as used for `clicks` and `pnr`. */
+  detectors: Detector[];
+  /** Photon-number-resolving statistics at the detectors (any number of detectors). */
+  pnr: PNRStatistics | null;
   elapsedMs: number;
 }
 
@@ -255,6 +261,8 @@ export function run(doc: CircuitDoc): RunResult {
     perMode: Array.from({ length: doc.modes }, (_, m) => ({ mode: m, meanPhotons: state.meanPhotonNumber(m), purity: state.modePurity(m) })),
     clicks,
     clickNote,
+    detectors,
+    pnr: pnrStatistics(state.cov, state.mean, state.dim, detectors),
     elapsedMs: performance.now() - t0,
   };
 }
