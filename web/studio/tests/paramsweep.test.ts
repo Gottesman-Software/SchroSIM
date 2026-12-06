@@ -28,7 +28,7 @@ describe("parameter sweep", () => {
     const ts = sweepTargets(doc);
     expect(new Set(ts.map((t) => t.id)).size).toBe(ts.length);
     expect(target(doc, "ring", "SFWM gain").value).toBe(2);
-    expect(target(doc, "Rz", "theta (Rz angle)").value).toBe(0.3);
+    expect(target(doc, "Phase Rotation", "θ (rotation, rad)").value).toBe(0.3);
     expect(target(doc, "Process", "Pump pulse duration").value).toBe(200);
     // applying a value changes only that parameter and leaves the original document alone
     const t = target(doc, "ring", "Escape efficiency");

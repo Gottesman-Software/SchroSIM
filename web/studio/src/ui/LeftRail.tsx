@@ -35,7 +35,7 @@ export function LeftRail({ armed, onArm }: Props) {
         if (allowed !== "all" && !allowed.includes(s)) continue;
         const tiles: Tile[] = [
           ...gateKinds.filter((g) => g.section === s).map((g) => ({ kind: g.kind, name: g.hoverName, symbol: g.symbol, icon: g.icon, isComponent: false, summary: g.summary })),
-          ...desktopOnlyGates.filter((g) => g.section === s).map((g) => ({ kind: g.kind, name: g.name, symbol: g.symbol, icon: g.icon, isComponent: false, disabled: true })),
+          ...desktopOnlyGates.filter((g) => g.section === s).map((g) => ({ kind: g.kind, name: g.name, symbol: g.symbol, icon: g.icon, isComponent: false, disabled: true, summary: g.summary })),
         ].filter(match);
         if (tiles.length) out.push({ title: sectionTitle[s], tiles });
       }
@@ -71,7 +71,7 @@ export function LeftRail({ armed, onArm }: Props) {
             <div className="tiles">
               {g.tiles.map((t) => {
                 const on = armed?.kind === t.kind && armed.isComponent === t.isComponent;
-                const label = t.disabled ? `${t.name}: ${DESKTOP_ONLY}` : t.summary ? `${t.name}: ${t.summary}` : t.name;
+                const label = t.disabled ? `${t.name}: ${t.summary}. ${DESKTOP_ONLY}` : t.summary ? `${t.name}: ${t.summary}` : t.name;
                 return (
                   <div
                     key={t.kind}
@@ -84,7 +84,7 @@ export function LeftRail({ armed, onArm }: Props) {
                     onMouseLeave={() => setHover((h) => (h === label ? null : h))}
                     onClick={() => !t.disabled && onArm(on ? null : { isComponent: t.isComponent, kind: t.kind })}
                   >
-                    <Icon name={t.icon} size={16} weight={2.1} style={t.tint ? { color: t.tint } : undefined} />
+                    <Icon name={t.icon} size={21} weight={1.7} style={t.tint ? { color: t.tint } : undefined} />
                     <span className="sym">{t.symbol}</span>
                   </div>
                 );

@@ -162,7 +162,7 @@ function gateShape(g: CanvasGate): ReactNode {
     return <><Wg d={u} /><Wg d={l} /><text x={x0 + W / 2} y={(ya + yb) / 2 + 18} className="chip-small" textAnchor="middle">BS θ {g.a.toFixed(2)}</text></>;
   }
   const y = ly(g.mode);
-  if (g.kind === "phase") return <><Wg d={`M${x0},${y} L${x1},${y}`} /><Heater x1={x0 + W * 0.3} x2={x0 + W * 0.7} y={y} label={`Rz ${g.a.toFixed(2)}`} /></>;
+  if (g.kind === "phase") return <><Wg d={`M${x0},${y} L${x1},${y}`} /><Heater x1={x0 + W * 0.3} x2={x0 + W * 0.7} y={y} label={`θ ${g.a.toFixed(2)}`} /></>;
   return (
     <>
       <Wg d={`M${x0},${y} L${x1},${y}`} />

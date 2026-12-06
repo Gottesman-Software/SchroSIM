@@ -35,6 +35,26 @@ The layout follows the desktop Studio: a two-row top bar (White/Black theme, a F
 - **Examples:** a heralded pair source, two rings into an MZI mesh, a two-mode squeezer built from gates, and the 8-mode QPP-8 chip netlist.
 - **Background computation:** Monte Carlo, both sweeps and large joint-pattern tables run in a Web Worker, so the page stays responsive; each shows a progress bar and a Cancel button. The live run after every edit stays on the main thread. If a worker cannot be started the same code runs in the page instead.
 
+## Gate reference
+
+The palette tiles show what each gate does: states and single-mode operations are drawn in phase space (q to the right, p up), the beam splitter and the loss channels as optics symbols, and the photonic components as the device. Selecting a gate shows its definition and the numbers that follow from its parameters. Every line below is checked against the engine in `tests/gates.test.ts`.
+
+Convention: ħ = 1, q = (a + a†)/√2, p = (a − a†)/(i√2), vacuum covariance I/2, so a coherent state has α = (q + i p)/√2.
+
+| Tile | Gate | Action |
+|---|---|---|
+| \|0⟩ | Vacuum | Marks the input; every lane starts with mean 0 and covariance I/2 |
+| \|α⟩ | Coherent state | Adds (q, p) to the mean; on vacuum ⟨n⟩ = \|α\|² |
+| S\|0⟩ | Squeezed vacuum | q → e^(−r) q, p → e^(r) p; on vacuum Var(q) = e^(−2r)/2, Var(p) = e^(2r)/2, ⟨n⟩ = sinh² r |
+| R(θ) | Phase rotation | a → e^(iθ) a; (q, p) → (q cos θ − p sin θ, q sin θ + p cos θ) |
+| S(r) | Squeezer | q → e^(−r) q, p → e^(r) p; a → a cosh r − a† sinh r |
+| BS(θ) | Beam splitter | a → a cos θ − b sin θ, b → a sin θ + b cos θ (a is the lower lane); transmission cos² θ |
+| D(α) | Displacement | (q, p) → (q + q₀, p + p₀), α = (q₀ + i p₀)/√2 |
+| η | Loss | a → √η a + √(1 − η) v with v in vacuum; V → η V + (1 − η) I/2 |
+| η, n̄ | Thermal loss | As loss, with the environment in a thermal state of n̄ photons; V → η V + (1 − η)(n̄ + ½) I |
+
+The source tiles are applied as gates at their slot (coherent = displacement, squeezed = squeezer), so they prepare the named state when the lane is still in vacuum. Fock, cat and GKP states, homodyne and heterodyne measurements and classical control are shown greyed out: they need the desktop Studio.
+
 ## Physics and parity
 
 `src/engine/` is a TypeScript port of the runtime and the desktop Studio's photonic layer:
