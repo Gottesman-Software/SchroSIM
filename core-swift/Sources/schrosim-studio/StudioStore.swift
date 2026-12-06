@@ -1173,6 +1173,14 @@ final class StudioStore: ObservableObject {
                     rng: &rng
                 )
                 let sampleSeed = monteCarloSeed(baseSeed: seedValue, sampleIndex: sampleIndex, rng: &rng)
+                let perturbedPhotonic = perturbPhotonicForMonteCarlo(
+                    photonicValue,
+                    noiseModel: noiseModel,
+                    calibratedProfile: activeCalibration,
+                    sampleIndex: sampleIndex,
+                    modeCount: modeCountValue,
+                    rng: &rng
+                )
 
                 let runtimeURL = try CLIService.materializeRuntimeCircuitInput(
                     nodes: perturbed,
@@ -1185,7 +1193,7 @@ final class StudioStore: ObservableObject {
                     environment: environmentValue,
                     foundryProfileID: profileID,
                     foundryProfileVersion: profileVersion,
-                    photonic: photonicValue
+                    photonic: perturbedPhotonic
                 )
                 let jsonPath = runtimeURL.path
 
@@ -2262,6 +2270,40 @@ final class StudioStore: ObservableObject {
         return perturbed
     }
 
+    /// Perturb photonic components with the same per-mode phase and loss noise (and drift) as gates.
+    /// Draws nothing when there are no components, so gate-only Monte Carlo runs keep their seeds.
+    private func perturbPhotonicForMonteCarlo(
+        _ layout: PhotonicLayout,
+        noiseModel: MonteCarloNoiseModel,
+        calibratedProfile: CalibratedNoiseTensorProfile?,
+        sampleIndex: Int,
+        modeCount: Int,
+        rng: inout any RandomNumberGenerator
+    ) -> PhotonicLayout {
+        guard !layout.isEmpty else { return layout }
+        let resolvedModeCount = max(modeCount, 1)
+        let driftModel = calibratedProfile?.driftModel ?? .none
+        let driftScale = Double(max(sampleIndex, 0))
+        let phase = sampleCorrelatedModeNoise(
+            modeCount: resolvedModeCount,
+            fallbackSigma: noiseModel.phaseSigmaRad,
+            covariance: calibratedProfile?.correlations.phaseRad,
+            rng: &rng
+        )
+        let eta = sampleCorrelatedModeNoise(
+            modeCount: resolvedModeCount,
+            fallbackSigma: noiseModel.lossEtaSigma,
+            covariance: calibratedProfile?.correlations.lossEta,
+            rng: &rng
+        )
+        return layout.perturbed(by: PhotonicNoiseSample(
+            phase: phase,
+            eta: eta,
+            phaseDrift: driftModel.phaseRadPerSample * driftScale,
+            etaDrift: driftModel.lossEtaPerSample * driftScale
+        ))
+    }
+
     private func sampleCorrelatedModeNoise(
         modeCount: Int,
         fallbackSigma: Double,
@@ -2840,6 +2882,14 @@ final class StudioStore: ObservableObject {
                 rng: &rng
             )
             let sampleSeed = monteCarloSeed(baseSeed: context.seed, sampleIndex: sampleIndex, rng: &rng)
+            let perturbedPhotonic = perturbPhotonicForMonteCarlo(
+                context.photonic,
+                noiseModel: context.noiseModel,
+                calibratedProfile: context.calibratedProfile,
+                sampleIndex: sampleIndex,
+                modeCount: context.modeCount,
+                rng: &rng
+            )
 
             let sampleResult = await Task.detached(priority: .utility) { () -> Result<RunResponse, Error> in
                 do {
@@ -2854,7 +2904,7 @@ final class StudioStore: ObservableObject {
                         environment: context.environment,
                         foundryProfileID: context.foundryProfileID,
                         foundryProfileVersion: context.foundryProfileVersion,
-                        photonic: context.photonic
+                        photonic: perturbedPhotonic
                     )
                     let response = try CLIService.runCircuit(
                         jsonPath: runtimeURL.path,

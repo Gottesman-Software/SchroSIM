@@ -619,7 +619,7 @@ enum CLIService {
         guard let original = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw CLIRunnerError.invalidCircuitDocument("Source netlist \(sourcePath) is not a JSON object.")
         }
-        let (netlist, notes) = PhotonicNetlist.exportNetlist(layout, into: original)
+        let (netlist, notes) = try PhotonicNetlist.exportNetlist(layout, into: original)
         let out = try JSONSerialization.data(withJSONObject: netlist, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         try out.write(to: url, options: [.atomic])
         return notes

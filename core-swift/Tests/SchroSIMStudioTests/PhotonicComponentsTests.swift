@@ -82,7 +82,7 @@ final class PhotonicComponentsTests: XCTestCase {
         let original = try fixtureNetlist()
         var layout = try PhotonicNetlist.importNetlist(original).layout
 
-        let unchanged = PhotonicNetlist.exportNetlist(layout, into: original).netlist
+        let unchanged = try PhotonicNetlist.exportNetlist(layout, into: original).netlist
         XCTAssertEqual(
             try JSONSerialization.data(withJSONObject: unchanged, options: [.sortedKeys]),
             try JSONSerialization.data(withJSONObject: original, options: [.sortedKeys])
@@ -92,7 +92,7 @@ final class PhotonicComponentsTests: XCTestCase {
         layout.components[index].params["theta_rad"] = 1.25
         layout.components[index].params["dc2_gap_um"] = 0.55
         layout.process.pumpEnergyAtFibreNJ = 3.0
-        let edited = PhotonicNetlist.exportNetlist(layout, into: original).netlist
+        let edited = try PhotonicNetlist.exportNetlist(layout, into: original).netlist
         let instances = try XCTUnwrap(edited["instances"] as? [String: Any])
         func param(_ name: String, _ key: String) -> Double? {
             ((instances[name] as? [String: Any])?["params"] as? [String: Any])?[key] as? Double
@@ -101,6 +101,49 @@ final class PhotonicComponentsTests: XCTestCase {
         XCTAssertEqual(param("mzi_c0_k0_dc2", "gap_um"), 0.55)
         let pump = ((edited["globals"] as? [String: Any])?["pump"] as? [String: Any])?["pulse_energy_nJ_at_fibre"] as? Double
         XCTAssertEqual(pump, 3.0)
+    }
+
+    func testNetlistExportWritesTopologyChanges() throws {
+        let original = try fixtureNetlist()
+        var layout = try PhotonicNetlist.importNetlist(original).layout
+        let victim = try XCTUnwrap(layout.components.first { $0.label == "mzi_c3_k3" })
+        layout.components.removeAll { $0.id == victim.id }
+        layout.components.append(PhotonicComponent(kind: .phaseShifter, mode: victim.mode, slot: victim.slot,
+                                                   params: ["phase_rad": 0.7], label: "ps_new"))
+
+        let edited = try PhotonicNetlist.exportNetlist(layout, into: original).netlist
+        let instances = try XCTUnwrap(edited["instances"] as? [String: Any])
+        XCTAssertNil(instances["mzi_c3_k3_dc1"])
+        XCTAssertNil(instances["mzi_c3_k3_ps_ext"])
+        let added = try XCTUnwrap(instances["ps_new"] as? [String: Any])
+        XCTAssertEqual(added["component"] as? String, "phase_shifter")
+        XCTAssertEqual(added["studio_placement"] as? String, "auto")
+
+        let connections = (edited["connections"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+        XCTAssertFalse(connections.contains { ($0["from"] as? String ?? "").hasPrefix("mzi_c3_k3") || ($0["to"] as? String ?? "").hasPrefix("mzi_c3_k3") })
+        XCTAssertTrue(connections.contains { $0["to"] as? String == "ps_new.o1" })
+        XCTAssertTrue(connections.contains { $0["from"] as? String == "ps_new.o2" })
+        let pads = ((edited["electrical"] as? [String: Any])?["pads"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+        XCTAssertFalse(pads.contains { ($0["net"] as? String ?? "").hasPrefix("mzi_c3_k3") })
+
+        // The exported netlist imports back to the edited canvas.
+        let reimported = try PhotonicNetlist.importNetlist(edited).layout
+        XCTAssertEqual(reimported.components.filter { $0.kind == .mzi }.count, 27)
+        XCTAssertEqual(reimported.components.first { $0.label == "ps_new" }?.value("phase_rad") ?? 0, 0.7, accuracy: 1e-12)
+    }
+
+    func testMonteCarloPerturbsComponents() throws {
+        let layout = try PhotonicNetlist.importNetlist(try fixtureNetlist()).layout
+        let noisy = layout.perturbed(by: PhotonicNoiseSample(phase: Array(repeating: 0.01, count: 8),
+                                                            eta: Array(repeating: -0.02, count: 8)))
+        let before = try XCTUnwrap(layout.components.first { $0.kind == .mzi })
+        let after = try XCTUnwrap(noisy.components.first { $0.id == before.id })
+        XCTAssertEqual(after.value("theta_rad") - before.value("theta_rad"), 0.01, accuracy: 1e-12)
+        XCTAssertGreaterThan(after.value("dc_il_dB"), before.value("dc_il_dB"))
+        let ring = try XCTUnwrap(noisy.components.first { $0.kind == .ringSource })
+        XCTAssertEqual(ring.value("escape_efficiency"), 0.73, accuracy: 1e-12)
+        let zero = layout.perturbed(by: PhotonicNoiseSample(phase: Array(repeating: 0, count: 8), eta: Array(repeating: 0, count: 8)))
+        XCTAssertEqual(zero, layout)
     }
 
     func testIRImportPairsBeamSplittersAndFlipsReversedModes() throws {

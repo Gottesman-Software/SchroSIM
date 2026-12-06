@@ -97,6 +97,12 @@ struct PhotonicParameterSpec: Identifiable, Hashable {
 
     var title: String { unit.isEmpty ? label : "\(label) [\(unit)]" }
 
+    /// Values stored as netlist connection lengths rather than instance parameters.
+    static let connectionBackedKeys: Set<String> = ["arm_a_um", "arm_b_um", "ext_b_um", "length_um"]
+
+    /// True when a netlist export cannot write the value back (it is recomputed from the layout).
+    var isDerived: Bool { netlist.isEmpty && !Self.connectionBackedKeys.contains(key) }
+
     init(
         _ key: String,
         _ label: String,
@@ -734,6 +740,73 @@ struct PhotonicLayout: Codable, Hashable {
     }
 }
 
+// MARK: - Monte Carlo perturbation
+
+/// One Monte Carlo draw, per mode: phase error [rad] and transmission error (additive on eta).
+struct PhotonicNoiseSample {
+    var phase: [Double]
+    var eta: [Double]
+    var phaseDrift: Double = 0
+    var etaDrift: Double = 0
+
+    func phase(_ mode: Int) -> Double { (phase.indices.contains(mode) ? phase[mode] : 0) + phaseDrift }
+    func eta(_ mode: Int) -> Double { (eta.indices.contains(mode) ? eta[mode] : 0) + etaDrift }
+}
+
+extension PhotonicLayout {
+    /// Apply one noise draw to every component, using the same per-mode errors that perturb gates:
+    /// heater phases shift by the phase error of their lane, coupler angles by the phase error of
+    /// their upper lane (as a coupling-length change), transmissions (escape, detector, pump share)
+    /// by the eta error, and insertion losses by the equivalent dB change (never below 0 dB).
+    func perturbed(by noise: PhotonicNoiseSample) -> PhotonicLayout {
+        var out = self
+        let p = process
+        func clamp01(_ v: Double) -> Double { min(max(v, 0), 1) }
+        func dB(_ il: Double, lane: Int) -> Double {
+            max(0, il - 10 * log10(max(1 + noise.eta(lane), 1e-6)))
+        }
+        // Coupling length that changes the coupler angle by `dTheta` at this gap.
+        func length(_ L: Double, gap: Double, dTheta: Double) -> Double {
+            let kappa = p.dcKappa0PerUm * exp(-gap / max(p.dcGapDecayUm, 1e-12))
+            return kappa > 0 ? max(0, L + dTheta / kappa) : L
+        }
+        for i in out.components.indices {
+            var c = out.components[i]
+            let a = c.mode, b = c.mode + 1
+            func set(_ key: String, _ v: Double) { c.params[key] = v }
+            switch c.kind {
+            case .ringSource:
+                set("escape_efficiency", clamp01(c.value("escape_efficiency") + noise.eta(a)))
+                set("pump_transmission", max(0, c.value("pump_transmission") * (1 + noise.eta(a))))
+            case .directionalCoupler:
+                set("coupling_length_um", length(c.value("coupling_length_um"), gap: c.value("gap_um"), dTheta: noise.phase(a)))
+                set("il_dB", dB(c.value("il_dB"), lane: a))
+            case .mzi:
+                set("theta_rad", c.value("theta_rad") + noise.phase(b))
+                set("phi_rad", c.value("phi_rad") + noise.phase(b))
+                set("dc1_length_um", length(c.value("dc1_length_um"), gap: c.value("dc1_gap_um"), dTheta: noise.phase(a)))
+                set("dc2_length_um", length(c.value("dc2_length_um"), gap: c.value("dc2_gap_um"), dTheta: noise.phase(a)))
+                set("dc_il_dB", dB(c.value("dc_il_dB"), lane: a))
+                set("ps_il_dB", dB(c.value("ps_il_dB"), lane: b))
+            case .phaseShifter:
+                set("phase_rad", c.value("phase_rad") + noise.phase(a))
+                set("il_dB", dB(c.value("il_dB"), lane: a))
+            case .waveguide:
+                set("extra_il_dB", dB(c.value("extra_il_dB"), lane: a))
+            case .braggFilter:
+                set("il_dB", dB(c.value("il_dB"), lane: a))
+            case .amziDemux:
+                set("heater_phase_rad", c.value("heater_phase_rad") + noise.phase(a))
+                set("il_dB", dB(c.value("il_dB"), lane: a))
+            case .snspd:
+                set("efficiency", clamp01(c.value("efficiency") + noise.eta(a)))
+            }
+            out.components[i] = c
+        }
+        return out
+    }
+}
+
 // MARK: - Netlist import / export (qpp-netlist/0.x)
 
 enum PhotonicNetlistError: LocalizedError {
@@ -1005,8 +1078,11 @@ enum PhotonicNetlist {
                 guard b == a + 1 || a == b + 1 else {
                     throw PhotonicNetlistError.unsupported("\(n) couples non-adjacent lanes \(a), \(b)")
                 }
-                // The physical coupler is symmetric, so lane order does not matter.
-                try place(.directionalCoupler, modes: [a, b], params: numericParams(params, kind: .directionalCoupler), label: n, sources: [n])
+                // The physical coupler is symmetric, so lane order does not matter for the simulation;
+                // `port_swap` remembers that o1 feeds the lower lane, for netlist export.
+                var p = numericParams(params, kind: .directionalCoupler)
+                if a > b { p["port_swap"] = 1 }
+                try place(.directionalCoupler, modes: [a, b], params: p, label: n, sources: [n])
                 outs["o4"] = Signal(modes: [a])
                 outs["o3"] = Signal(modes: [b])
             case "mzi":
@@ -1094,9 +1170,111 @@ enum PhotonicNetlist {
         return ok
     }
 
-    /// Write the layout's parameters back into the netlist it came from. Geometry and topology are
-    /// untouched; components drawn in Studio and derived values (routing, pump share) are reported.
-    static func exportNetlist(_ layout: PhotonicLayout, into original: [String: Any]) -> (netlist: [String: Any], notes: [String]) {
+    /// Netlist component kinds that only carry the classical pump (no simulated mode).
+    static let pumpOnlyComponents: Set<String> = ["edge_coupler", "mmi1x2"]
+
+    private struct PortRef: Hashable {
+        let instance: String
+        let port: String
+        var key: String { "\(instance).\(port)" }
+    }
+
+    /// Netlist ports a component uses on each of its lanes, given its instance names.
+    private static func lanePorts(_ c: PhotonicComponent, _ names: [String]) -> (inputs: [Int: PortRef], outputs: [Int: PortRef]) {
+        let a = c.mode, b = c.mode + 1
+        var inputs: [Int: PortRef] = [:], outputs: [Int: PortRef] = [:]
+        switch c.kind {
+        case .ringSource:
+            for m in c.modes { outputs[m] = PortRef(instance: names[0], port: "o2") }
+        case .braggFilter:
+            for m in c.modes {
+                inputs[m] = PortRef(instance: names[0], port: "o1")
+                outputs[m] = PortRef(instance: names[0], port: "o2")
+            }
+        case .amziDemux:
+            inputs[a] = PortRef(instance: names[0], port: "o2")
+            inputs[b] = PortRef(instance: names[0], port: "o2")
+            outputs[a] = PortRef(instance: names[0], port: "o4")
+            outputs[b] = PortRef(instance: names[0], port: "o3")
+        case .directionalCoupler:
+            let swap = c.value("port_swap") > 0.5
+            inputs[swap ? b : a] = PortRef(instance: names[0], port: "o1")
+            inputs[swap ? a : b] = PortRef(instance: names[0], port: "o2")
+            outputs[swap ? b : a] = PortRef(instance: names[0], port: "o4")
+            outputs[swap ? a : b] = PortRef(instance: names[0], port: "o3")
+        case .mzi:
+            inputs[a] = PortRef(instance: names[0], port: "o1")
+            inputs[b] = PortRef(instance: names[0], port: "o2")
+            outputs[a] = PortRef(instance: names[2], port: "o4")
+            outputs[b] = PortRef(instance: names[3], port: "o2")
+        case .phaseShifter:
+            inputs[a] = PortRef(instance: names[0], port: "o1")
+            outputs[a] = PortRef(instance: names[0], port: "o2")
+        case .snspd:
+            inputs[a] = PortRef(instance: names[0], port: "o1")
+        case .waveguide:
+            break
+        }
+        return (inputs, outputs)
+    }
+
+    private static func couplerParams(_ gap: Double, _ length: Double, il: Double, arm: Double, role: String, process: PhotonicProcess) -> [String: Any] {
+        ["gap_um": gap, "coupling_length_um": length, "bend_dx_um": 200.0, "pitch_um": 200.0, "arm_length_um": arm,
+         "il_dB": il, "theta_rad_nominal": process.dcTheta(gapUm: gap, lengthUm: length), "role": role]
+    }
+
+    /// Netlist instances (name -> component, params) for a component drawn in Studio.
+    private static func newInstances(_ c: PhotonicComponent, names: [String], process p: PhotonicProcess) -> [(String, String, [String: Any])] {
+        func v(_ k: String) -> Double { c.value(k) }
+        switch c.kind {
+        case .ringSource:
+            return [(names[0], "ring_sfwm", [
+                "radius_um": v("radius_um"), "gap_um": 0.5, "escape_efficiency": v("escape_efficiency"),
+                "sfwm_r_per_nJ": v("sfwm_r_per_nJ"), "out_modes": ["signal": c.mode, "idler": c.mode + 1],
+            ])]
+        case .directionalCoupler:
+            return [(names[0], "directional_coupler",
+                     couplerParams(v("gap_um"), v("coupling_length_um"), il: v("il_dB"), arm: v("arm_length_um"), role: "studio", process: p))]
+        case .mzi:
+            let ps: (Double, String) -> [String: Any] = { phase, role in
+                ["length_um": v("ps_length_um"), "il_dB": v("ps_il_dB"), "P_pi_mW": p.heaterPPiMW, "phase_rad": phase, "role": role]
+            }
+            return [
+                (names[0], "directional_coupler", couplerParams(v("dc1_gap_um"), v("dc1_length_um"), il: v("dc_il_dB"), arm: v("dc_arm_length_um"), role: "mzi input", process: p)),
+                (names[1], "phase_shifter", ps(v("theta_rad"), "internal (theta)")),
+                (names[2], "directional_coupler", couplerParams(v("dc2_gap_um"), v("dc2_length_um"), il: v("dc_il_dB"), arm: v("dc_arm_length_um"), role: "mzi output", process: p)),
+                (names[3], "phase_shifter", ps(v("phi_rad"), "external (phi)")),
+            ]
+        case .phaseShifter:
+            return [(names[0], "phase_shifter", ["length_um": v("length_um"), "il_dB": v("il_dB"), "P_pi_mW": p.heaterPPiMW, "phase_rad": v("phase_rad"), "role": "studio"])]
+        case .braggFilter:
+            return [(names[0], "bragg_filter", ["length_um": v("length_um"), "period_um": 0.52, "corrugation_um": 0.3,
+                                                "pump_rejection_dB": v("pump_rejection_dB"), "il_dB": v("il_dB")])]
+        case .amziDemux:
+            return [(names[0], "amzi_demux", [
+                "dc": couplerParams(v("dc_gap_um"), v("dc_length_um"), il: 0.0005, arm: 554.91, role: "amzi 50:50", process: p),
+                "delta_length_um": v("delta_length_um"), "arm_length_um": v("arm_length_um"), "il_dB": v("il_dB"),
+                "fsr_GHz": 299_792.458 / (p.groupIndex * max(v("delta_length_um"), 1e-12)),
+                "heater": ["phase_rad": v("heater_phase_rad"), "length_um": 400.0],
+                "demux": ["signal": "o4", "idler": "o3"],
+                "signal_GHz": v("signal_GHz"), "idler_GHz": v("idler_GHz"),
+            ])]
+        case .snspd:
+            return [(names[0], "snspd", ["length_um": 700.0, "efficiency": v("efficiency"), "dark_count_rate_Hz": v("dark_count_rate_Hz"),
+                                         "gate_window_ns": v("gate_window_ns"), "wire_width_um": 0.09, "film_nm": 5.0])]
+        case .waveguide:
+            return []
+        }
+    }
+
+    /// Write the canvas back into the netlist it came from.
+    ///
+    /// - Parameters and process values are written into their instances.
+    /// - Photon-lane connections are rebuilt from the canvas order: deleted components drop out and
+    ///   their lanes are rewired, components drawn in Studio become new instances (with an estimated
+    ///   placement flagged `studio_placement: auto`), and waveguide lengths become connection lengths.
+    /// - The pump network and the layout waypoints of connections that still exist are kept.
+    static func exportNetlist(_ layout: PhotonicLayout, into original: [String: Any]) throws -> (netlist: [String: Any], notes: [String]) {
         var net = original
         var notes: [String] = []
         var written = 0
@@ -1104,35 +1282,292 @@ enum PhotonicNetlist {
             if set(layout.process[keyPath: keyPath], at: path, in: &net) { written += 1 }
         }
         var instances = dict(net["instances"])
-        var skippedNew = 0
-        var derivedEdits = Set<String>()
+        let originalConnections = (net["connections"] as? [Any] ?? []).map { dict($0) }
+
+        // 1. Instance names per component; delete imported instances whose component is gone.
+        var used = Set(layout.components.flatMap(\.sourceInstances))
+        let photonNames = instances.filter { !pumpOnlyComponents.contains(dict($0.value)["component"] as? String ?? "") }.map(\.key)
+        let deleted = photonNames.filter { !used.contains($0) }.sorted()
+        for name in deleted { instances.removeValue(forKey: name) }
+
+        func uniqueName(_ base: String) -> String {
+            let cleaned = String(base.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" })
+            var name = cleaned.isEmpty ? "studio" : cleaned
+            var i = 1
+            while instances[name] != nil || used.contains(name) { name = "\(cleaned)_\(i)"; i += 1 }
+            used.insert(name)
+            return name
+        }
+        var names: [UUID: [String]] = [:]
+        var added: [PhotonicComponent] = []
         for c in layout.components {
-            if c.sourceInstances.isEmpty {
-                if c.kind != .waveguide { skippedNew += 1 }
-                continue
+            if !c.sourceInstances.isEmpty { names[c.id] = c.sourceInstances; continue }
+            switch c.kind {
+            case .waveguide: names[c.id] = []
+            case .mzi:
+                let base = uniqueName(c.label)
+                names[c.id] = ["dc1", "ps_int", "dc2", "ps_ext"].map { uniqueName("\(base)_\($0)") }
+                added.append(c)
+            default:
+                names[c.id] = [uniqueName(c.label)]
+                added.append(c)
             }
+        }
+
+        // 2. Estimated placement for new instances, from the ports of imported neighbours.
+        func portXY(_ ref: PortRef) -> (Double, Double)? {
+            guard let xy = dict(instances[ref.instance])["ports"].flatMap({ dict($0)[ref.port] as? [Any] }), xy.count >= 2,
+                  let x = number(xy[0]), let y = number(xy[1]) else { return nil }
+            return (x, y)
+        }
+        var laneY: [Int: Double] = [:]
+        var laneX: [Int: [(slot: Int, x: Double)]] = [:]
+        for c in layout.components where !c.sourceInstances.isEmpty {
+            let ports = lanePorts(c, c.sourceInstances)
+            for (lane, ref) in ports.outputs.merging(ports.inputs, uniquingKeysWith: { o, _ in o }) {
+                guard let (x, y) = portXY(ref) else { continue }
+                // Ring and Bragg ports sit on the shared bus, not on one lane.
+                if c.kind != .ringSource && c.kind != .braggFilter {
+                    laneY[lane] = laneY[lane] ?? y
+                }
+                laneX[lane, default: []].append((c.slot, x))
+            }
+        }
+        let pitch = value(dict(net["floorplan"]), ["mode_pitch_u"]) ?? 0.4
+        func y(_ lane: Int) -> Double { laneY[lane] ?? Double(lane) * pitch }
+        func xCenter(_ c: PhotonicComponent) -> Double {
+            let xs = c.modes.flatMap { laneX[$0] ?? [] }
+            let before = xs.filter { $0.slot < c.slot }.map(\.x).max()
+            let after = xs.filter { $0.slot > c.slot }.map(\.x).min()
+            switch (before, after) {
+            case let (b?, a?): return (b + a) / 2
+            case let (b?, nil): return b + 0.6
+            case let (nil, a?): return a - 0.6
+            default: return Double(c.slot) * 1.2
+            }
+        }
+        for c in added {
+            let n = names[c.id]!
+            let xc = xCenter(c)
+            let lanes = Array(c.modes)
+            let yBus = lanes.map(y).reduce(0, +) / Double(max(lanes.count, 1))
+            for (index, (name, component, params)) in newInstances(c, names: n, process: layout.process).enumerated() {
+                var ports: [String: [Double]] = [:]
+                let shift = c.kind == .mzi ? Double(index) * 0.2 - 0.3 : 0
+                let x0 = xc + shift - 0.1, x1 = xc + shift + 0.1
+                switch component {
+                case "directional_coupler":
+                    ports = ["o1": [x0, y(c.mode)], "o2": [x0, y(c.mode + 1)], "o4": [x1, y(c.mode)], "o3": [x1, y(c.mode + 1)]]
+                case "phase_shifter":
+                    let lane = c.kind == .mzi ? c.mode + 1 : c.mode
+                    ports = ["o1": [x0, y(lane)], "o2": [x1, y(lane)]]
+                case "ring_sfwm":
+                    ports = ["o1": [x0, yBus], "o2": [x1, yBus]]
+                case "bragg_filter":
+                    ports = ["o1": [x0, yBus], "o2": [x1, yBus]]
+                case "amzi_demux":
+                    ports = ["o1": [x0, y(c.mode)], "o2": [x0, y(c.mode + 1)], "o4": [x1, y(c.mode)], "o3": [x1, y(c.mode + 1)]]
+                case "snspd":
+                    ports = ["o1": [x0, y(c.mode)]]
+                default:
+                    break
+                }
+                var p = params
+                if component == "ring_sfwm" { p["center_u"] = [xc, yBus] }
+                instances[name] = ["component": component, "params": p, "ports": ports, "studio_placement": "auto"]
+            }
+        }
+
+        // 3. Parameters (imported and new instances alike).
+        for c in layout.components {
+            let n = names[c.id] ?? []
+            guard !n.isEmpty else { continue }
             for spec in c.kind.parameterSpecs {
                 guard let v = c.params[spec.key] else { continue }
-                if spec.netlist.isEmpty {
-                    derivedEdits.insert("\(c.kind.displayName) \(spec.label)")
-                    continue
-                }
-                for target in spec.netlist where target.instance < c.sourceInstances.count {
-                    let name = c.sourceInstances[target.instance]
-                    guard var inst = instances[name] as? [String: Any], var params = inst["params"] as? [String: Any] else { continue }
+                for target in spec.netlist where target.instance < n.count {
+                    guard var inst = instances[n[target.instance]] as? [String: Any], var params = inst["params"] as? [String: Any] else { continue }
                     if set(v, at: target.path, in: &params) { written += 1 }
                     inst["params"] = params
-                    instances[name] = inst
+                    instances[n[target.instance]] = inst
                 }
+            }
+            if c.kind == .ringSource, var inst = instances[n[0]] as? [String: Any], var params = inst["params"] as? [String: Any] {
+                params["out_modes"] = ["signal": c.mode, "idler": c.mode + 1]
+                inst["params"] = params
+                instances[n[0]] = inst
             }
         }
         net["instances"] = instances
-        notes.append("Wrote \(written) parameter values.")
-        if skippedNew > 0 {
-            notes.append("\(skippedNew) component(s) drawn in Studio have no layout geometry and were not added to the netlist.")
+
+        // 4. Connections.
+        struct Link { let from: PortRef; let to: PortRef; var length: Double }
+        var links: [String: Link] = [:]
+        var linkOrder: [String] = []
+        func addLink(_ from: PortRef, _ to: PortRef, _ length: Double) {
+            let key = "\(from.key)->\(to.key)"
+            if var existing = links[key] {
+                if abs(existing.length - length) > 1e-9 {
+                    notes.append("Bus \(key) had different lane lengths; wrote the longer one.")
+                    existing.length = max(existing.length, length)
+                    links[key] = existing
+                }
+                return
+            }
+            links[key] = Link(from: from, to: to, length: length)
+            linkOrder.append(key)
         }
-        if !derivedEdits.isEmpty {
-            notes.append("Derived values are recomputed from the layout, not written: \(derivedEdits.sorted().joined(separator: ", ")).")
+        func ref(_ s: String) -> PortRef? {
+            let parts = s.split(separator: ".", maxSplits: 1).map(String.init)
+            return parts.count == 2 ? PortRef(instance: parts[0], port: parts[1]) : nil
+        }
+        func kind(_ instance: String) -> String { dict(instances[instance])["component"] as? String ?? "" }
+
+        // 4a. Pump network and ring pump feeds stay as they are.
+        for c in originalConnections {
+            guard let f = (c["from"] as? String).flatMap(ref), let t = (c["to"] as? String).flatMap(ref),
+                  instances[f.instance] != nil, instances[t.instance] != nil else { continue }
+            if pumpOnlyComponents.contains(kind(f.instance)) && (pumpOnlyComponents.contains(kind(t.instance)) || (kind(t.instance) == "ring_sfwm" && t.port == "o1")) {
+                addLink(f, t, number(c["length_um"]) ?? 0)
+            }
+        }
+        // 4b. Inside each MZI.
+        for c in layout.components where c.kind == .mzi {
+            let n = names[c.id]!
+            let originalLength = { (f: PortRef, t: PortRef) -> Double? in
+                originalConnections.first { ($0["from"] as? String) == f.key && ($0["to"] as? String) == t.key }.flatMap { number($0["length_um"]) }
+            }
+            let armB1 = (PortRef(instance: n[0], port: "o3"), PortRef(instance: n[1], port: "o1"))
+            let armB2 = (PortRef(instance: n[1], port: "o2"), PortRef(instance: n[2], port: "o2"))
+            let b1 = originalLength(armB1.0, armB1.1), b2 = originalLength(armB2.0, armB2.1)
+            let armB = c.value("arm_b_um")
+            let split = (b1 != nil && b2 != nil && (b1! + b2!) > 0) ? b1! / (b1! + b2!) : 0.5
+            let keepB = b1 != nil && b2 != nil && abs(b1! + b2! - armB) < 1e-9
+            addLink(PortRef(instance: n[0], port: "o4"), PortRef(instance: n[2], port: "o1"), c.value("arm_a_um"))
+            addLink(armB1.0, armB1.1, keepB ? b1! : armB * split)
+            addLink(armB2.0, armB2.1, keepB ? b2! : armB * (1 - split))
+            addLink(PortRef(instance: n[2], port: "o3"), PortRef(instance: n[3], port: "o1"), c.value("ext_b_um"))
+        }
+        // 4c. Photon lanes, from the canvas order.
+        var dangling: [String] = []
+        var trailing: [Int] = []
+        var extraLoss = 0
+        let lanes = Set(layout.components.flatMap(\.modes)).sorted()
+        for lane in lanes {
+            var from: PortRef?
+            var length = 0.0
+            for c in layout.components.filter({ $0.modes.contains(lane) }).sorted(by: { $0.slot < $1.slot }) {
+                if c.kind == .waveguide {
+                    length += c.value("length_um")
+                    if c.value("extra_il_dB") > 0 { extraLoss += 1 }
+                    continue
+                }
+                let ports = lanePorts(c, names[c.id] ?? [])
+                if let to = ports.inputs[lane] {
+                    if let from {
+                        addLink(from, to, length)
+                    } else {
+                        dangling.append("\(c.label) (lane \(lane))")
+                    }
+                }
+                from = ports.outputs[lane]
+                length = 0
+            }
+            if from != nil && length > 0 { trailing.append(lane) }
+        }
+
+        // Keep the original connection objects (waypoints, order) where they still exist.
+        var originalIndex: [String: Int] = [:]
+        for (i, c) in originalConnections.enumerated() {
+            if let f = c["from"] as? String, let t = c["to"] as? String { originalIndex["\(f)->\(t)"] = i }
+        }
+        var rewired = 0, lengthEdits = 0
+        let ordered = linkOrder.sorted { (originalIndex[$0] ?? Int.max, linkOrder.firstIndex(of: $0)!) < (originalIndex[$1] ?? Int.max, linkOrder.firstIndex(of: $1)!) }
+        var connections: [Any] = []
+        for key in ordered {
+            let link = links[key]!
+            if let i = originalIndex[key] {
+                var c = originalConnections[i]
+                if abs((number(c["length_um"]) ?? 0) - link.length) > 1e-9 {
+                    c["length_um"] = link.length
+                    lengthEdits += 1
+                }
+                connections.append(c)
+            } else {
+                rewired += 1
+                var waypoints: [[Double]] = []
+                if let a = portXY(link.from), let b = portXY(link.to) { waypoints = [[a.0, a.1], [b.0, b.1]] }
+                connections.append(["from": link.from.key, "to": link.to.key, "length_um": link.length, "waypoints_u": waypoints])
+            }
+        }
+        let removedConnections = originalConnections.filter {
+            guard let f = $0["from"] as? String, let t = $0["to"] as? String else { return true }
+            return links["\(f)->\(t)"] == nil
+        }.count
+        net["connections"] = connections
+
+        // 5. Electrical pads of deleted heaters, and the detector -> lane map.
+        let deletedSet = Set(deleted)
+        if var electrical = net["electrical"] as? [String: Any], let pads = electrical["pads"] as? [Any] {
+            let kept = pads.filter { pad in
+                let netName = dict(pad)["net"] as? String ?? ""
+                return !deletedSet.contains(String(netName.split(separator: ".").first ?? ""))
+            }
+            let removed = pads.count - kept.count
+            if removed > 0 {
+                let removedHeaters = Set(pads.compactMap { pad -> String? in
+                    let instance = String((dict(pad)["net"] as? String ?? "").split(separator: ".").first ?? "")
+                    return deletedSet.contains(instance) ? instance : nil
+                }).count
+                electrical["pads"] = kept
+                if let n = number(electrical["n_heater_pads"]) { electrical["n_heater_pads"] = Int(n) - removed }
+                if let n = number(electrical["n_heaters"]) { electrical["n_heaters"] = Int(n) - removedHeaters }
+                notes.append("Removed \(removed) electrical pad(s) of deleted heaters.")
+            }
+            let originalInstances = dict(original["instances"])
+            let deletedDetectors = deleted.filter { dict(originalInstances[$0])["component"] as? String == "snspd" }.count
+            if deletedDetectors > 0, let n = number(electrical["n_snspd_pads"]) {
+                electrical["n_snspd_pads"] = Int(n) - 2 * deletedDetectors
+            }
+            net["electrical"] = electrical
+        }
+        if net["outputs"] is [String: Any] {
+            var outputs: [String: Any] = [:]
+            for c in layout.components where c.kind == .snspd {
+                if let name = names[c.id]?.first { outputs[name] = c.mode }
+            }
+            net["outputs"] = outputs
+        }
+        let addedHeaters = added.filter { [.phaseShifter, .mzi, .ringSource, .amziDemux].contains($0.kind) }.count
+        if addedHeaters > 0 {
+            notes.append("\(addedHeaters) new component(s) with heaters have no electrical pads yet; route them in the layout.")
+        }
+
+        notes.append("Wrote \(written) parameter values.")
+        if !added.isEmpty {
+            notes.append("Added \(added.count) component(s) drawn in Studio as new instances with an estimated placement (studio_placement: auto); floorplan them before generating GDS.")
+        }
+        if !deleted.isEmpty {
+            notes.append("Removed \(deleted.count) instance(s) deleted in Studio: \(deleted.joined(separator: ", ")).")
+        }
+        if rewired > 0 || removedConnections > 0 {
+            notes.append("Connections: \(rewired) new, \(removedConnections) removed, \(lengthEdits) length(s) updated.")
+        } else if lengthEdits > 0 {
+            notes.append("Updated \(lengthEdits) connection length(s).")
+        }
+        if added.contains(where: { $0.kind == .ringSource }) {
+            notes.append("New rings have no pump feed in the netlist; connect them to the pump network in the layout.")
+        }
+        if layout.components.contains(where: { $0.kind == .ringSource }) {
+            notes.append("Ring pump share comes from the pump network and is not written.")
+        }
+        if extraLoss > 0 {
+            notes.append("\(extraLoss) waveguide(s) have extra loss, which a netlist connection cannot hold; it was not written.")
+        }
+        if !dangling.isEmpty {
+            notes.append("Inputs without a source: \(dangling.joined(separator: ", ")).")
+        }
+        if !trailing.isEmpty {
+            notes.append("Routing after the last component on lane(s) \(trailing.map(String.init).joined(separator: ", ")) has no endpoint and was dropped.")
         }
         return (net, notes)
     }

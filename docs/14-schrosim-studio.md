@@ -56,7 +56,19 @@ After a run on the Gaussian path, the Quantum State tab shows the SNSPD click st
 
 `docs/examples/photonic/qpp8.netlist.json` (8 modes: 4 SFWM rings, Bragg filters, AMZI demuxes, a 28-MZI Clements mesh, 8 SNSPDs) imports as 128 components in 23 columns. The runtime gates match the netlist compiler of the QPP-8 bridge to machine precision on the CPU backend.
 
-**Export Netlist** writes the edited parameters and process values into a copy of the source netlist; geometry and topology are left untouched. Components drawn in Studio and derived values (routing lengths, pump share) are listed in the run output rather than written. Opening a netlist or IR file never makes Save overwrite it: Save asks for a new Studio document.
+**Export Netlist** writes a copy of the source netlist that matches the canvas:
+
+- Edited parameters and process values are written to their netlist instances.
+- Components deleted in Studio are removed, along with their connections and the electrical pads of their heaters.
+- Components added in Studio become new instances with names from their labels. Their port positions are estimated from neighbouring lanes and marked `"studio_placement": "auto"`, so the layout tool knows to re-place them.
+- Connections are rebuilt by walking each lane in canvas order. Existing connections keep their waypoints; waveguide components set the route lengths.
+- The SNSPD outputs map is rebuilt from the detector lanes.
+
+The run output lists what was written and what needs attention: new rings without a pump feed, new heaters without pads, and values that have no netlist field (pump share, waveguide extra loss). Exporting an unedited import gives back the original netlist. Opening a netlist or IR file never makes Save overwrite it: Save asks for a new Studio document.
+
+### Monte Carlo
+
+Monte Carlo and robustness runs perturb photonic components as well as gates. Each sample draws per-lane phase and transmission noise from the noise model (with calibrated correlations and drift). The phase noise shifts heater phases and coupler angles. The transmission noise scales escape efficiency, AMZI routing, SNSPD efficiency, pump share and insertion losses. The perturbed layout is then expanded to gates for that sample.
 
 Plain SchroSIM IR circuits (`schema_version` 1 with a `gates` list) also open directly. Each gate goes into the earliest free column.
 

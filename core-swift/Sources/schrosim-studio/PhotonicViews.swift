@@ -293,7 +293,7 @@ struct PhotonicComponentInspectorView: View {
                 .padding(.top, 4)
             ForEach(component.kind.parameterSpecs) { spec in
                 NumericParameterEditor(
-                    title: spec.netlist.isEmpty && !component.sourceInstances.isEmpty ? "\(spec.title) (derived)" : spec.title,
+                    title: spec.isDerived && !component.sourceInstances.isEmpty ? "\(spec.title) (derived)" : spec.title,
                     value: Binding(
                         get: { store.selectedComponent?.value(spec.key) ?? spec.defaultValue },
                         set: { store.updateComponentParam(component.id, key: spec.key, value: $0) }

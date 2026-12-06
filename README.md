@@ -32,7 +32,10 @@ The public boundary is reproducible scientific software: design photonic circuit
 SchroSIM Studio is focused on:
 1. project-scoped circuit workflows,
 2. backend-aware execution policies,
-3. analysis views for simulation and QEC outcomes.
+3. analysis views for simulation and QEC outcomes,
+4. photonic component design: drag ring sources, couplers, MZIs, filters, demuxes and SNSPDs onto the canvas, edit their device parameters, and get threshold click statistics after a run.
+
+Studio imports and exports `qpp-netlist` files. An imported netlist becomes components you can edit, add or delete, and **Export Netlist** writes the changes (parameters, instances, connections) back to a netlist. See [docs/14-schrosim-studio.md](docs/14-schrosim-studio.md).
 
 Status: open-source studio active development.
 
@@ -118,6 +121,11 @@ Python 3 is required for helper scripts and packaging workflows.
 Run the open-source Studio UI:
 ```bash
 swift run schrosim-studio
+```
+
+Open a netlist or IR circuit at launch (the sample is the 8-mode QPP-8 chip):
+```bash
+swift run schrosim-studio docs/examples/photonic/qpp8.netlist.json
 ```
 
 ### CLI: Run Demos
