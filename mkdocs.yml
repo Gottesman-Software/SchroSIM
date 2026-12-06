@@ -28,6 +28,7 @@ nav:
       - Validation and Benchmarks: 09-validation-and-benchmarks.md
       - Photon Statistics Validation: validation/web-studio-pnr.md
       - Spectral Purity Validation: validation/web-studio-spectral.md
+      - Wavelength Sweep Validation: validation/web-studio-sweep.md
       - Debugging Playbook: DEBUGGING.md
   - Theory:
       - Exactness Scope: 10-theory-and-exactness-scope.md

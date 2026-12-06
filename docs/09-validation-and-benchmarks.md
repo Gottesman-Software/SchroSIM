@@ -92,3 +92,5 @@ If step 4 fails on routing mismatch, treat it as a policy/routing regression, no
 The web Studio's photon-number statistics (distributions, g2 correlations, heralded statistics) are checked against The Walrus and closed-form results in CI. See [Photon Statistics Validation](validation/web-studio-pnr.md) for the error table, the method and how to reproduce it.
 
 The ring-source spectral model (joint spectral amplitude, Schmidt decomposition, heralded-photon purity, and detection statistics over several spectral modes) is checked against SciPy and NumPy references, a closed form and an explicit multi-mode simulation. See [Spectral Purity Validation](validation/web-studio-spectral.md).
+
+The wavelength sweep (first-order dispersion of path lengths, the AMZI fringe, coupler dispersion) is checked against SAX, the S-parameter circuit simulator of the gdsfactory ecosystem. See [Wavelength Sweep Validation](validation/web-studio-sweep.md). The GDSII export is checked by reading the exported file back with gdstk in `web/studio/tests/gds.test.ts`.

@@ -13,6 +13,20 @@ The layout follows the desktop Studio: a two-row top bar (White/Black theme, a F
 - **Live simulation:** a Gaussian phase-space engine gives ⟨n⟩ per lane, lane purity, the covariance matrix and SNSPD click statistics (P(no click), click-number distribution, most likely patterns, with dark counts). Live updates run for up to 12 detectors; above that, press Run (the limit for click statistics is 16).
 - **Photon numbers (PNR):** photon-number distributions per detector and in total, exact means, variances and g2 correlations, and heralded statistics (herald probability, heralded g2(0), single-photon probability, heralding efficiency). They are exact for the Gaussian state (generating-function power series, no Fock truncation) and checked against The Walrus to 1e-11 in CI: see `docs/validation/web-studio-pnr.md`.
 - **Spectral purity:** for ring sources, the joint spectral intensity, Schmidt weights, Schmidt number and heralded-photon purity from three Circuit Config inputs (ring linewidth, pump resonance linewidth, pump pulse duration). Select a ring to see the plot. **Simulate spectral modes** (off by default) runs the circuit once per Schmidt mode and combines the detectors' click, photon-number and heralded statistics, so g2 and heralded purity reflect the spectral correlations. Model, scope and checks against SciPy/NumPy: `docs/validation/web-studio-spectral.md`.
+- **Wavelength sweep (Analysis):** the circuit evaluated around its design wavelength. Plots the power transmission from one input lane to every lane (sources off) or the detectors' click, coincidence and mean-photon numbers, with a crosshair readout and CSV export. Path-length differences, the AMZI fringe and coupler dispersion (process parameter, 0 by default) depend on wavelength; losses and heater settings do not. Checked against SAX to 1e-10: `docs/validation/web-studio-sweep.md`.
+- **GDS export (right-click > Export GDS Layout):** a GDSII layout draft of the photonic components. To scale: ring radius, coupler gap and coupling length, heater length, Bragg grating length, AMZI arm imbalance, waveguide width (1 um). Not to scale: routing lengths (drawn as straight links, value kept in a label) and bends. It is not checked against any foundry's design rules, so treat it as a starting point for layout, not a tape-out file. Canvas gates have no layout and appear as text only.
+
+  | Layer | Name | Content |
+  |---|---|---|
+  | 1/0 | WG | waveguide core |
+  | 2/0 | GRATING | Bragg grating region |
+  | 11/0 | HEATER | heater filament |
+  | 12/0 | METAL | heater contact pads |
+  | 20/0 | SNSPD | nanowire detector |
+  | 66/0 | LABEL | component labels (text) |
+  | 99/0 | FLOORPLAN | die outline |
+
+  The exported file is read back with gdstk in the tests (units, layers, element counts, path lengths, ring radius, bounding box).
 - **Reproducibility:** right-click, then **Copy Link to This Circuit** makes a URL that holds the whole circuit and seed (compressed in the fragment; nothing is uploaded). **Export Run Bundle** writes the snapshot, IR, SHA-256, seed, engine version and all results to one JSON file.
 - **Monte Carlo:** per-lane phase and transmission errors on every component and phase/loss gate, with mean ± std of ⟨n⟩, P(no click) and mean clicks.
 - **Files:** opens desktop Studio snapshots, SchroSIM IR circuits and `qpp-netlist/0.x` netlists (button or drop a file on the page). **Save** writes a desktop-compatible snapshot; **Export IR** writes a circuit for `schrosim-cli run`. The work in progress is kept in the browser's local storage.

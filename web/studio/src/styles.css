@@ -1,5 +1,7 @@
 /* SchroSIM Studio (web): layout, palette and type follow the desktop app (StudioViews.swift ThemePalette). */
 :root, [data-theme="black"] {
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+  --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
   --chip-bg: #060a13; --chip-die: #0c1322; --chip-edge: #26344f; --chip-wg: #7dd3fc; --chip-glow: rgba(125 211 252 / 0.16);
   --chip-metal: #e3a83b; --chip-det: #c4b5fd; --chip-text: #94a3b8;
   --app-bg: rgb(18 20 26);          /* 0.07 0.08 0.10 */
@@ -24,6 +26,8 @@
   color-scheme: dark;
 }
 [data-theme="white"] {
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
   --chip-bg: #e6ebf2; --chip-die: #f8fafc; --chip-edge: #b8c4d6; --chip-wg: #0e7490; --chip-glow: rgba(14 116 144 / 0.14);
   --chip-metal: #b7791f; --chip-det: #7c3aed; --chip-text: #475569;
   --app-bg: rgb(241 243 246);       /* 0.945 0.952 0.965 */
@@ -287,3 +291,18 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 .ctx-menu kbd { margin-left: auto; font: 11px -apple-system, system-ui, sans-serif; color: var(--secondary); }
 .ctx-menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 6px; }
 .ctx-menu .ctx-title { padding: 3px 9px 4px; font-size: 10.5px; font-weight: 600; color: var(--secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* wavelength sweep chart */
+.sweep-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 18px; }
+.sweep { display: flex; flex-direction: column; gap: 6px; }
+.sweep-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; }
+.sweep-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sweep-legend i, .sweep-tip-row i { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+.sweep-plot { position: relative; }
+.sweep-plot svg { width: 100%; height: auto; display: block; touch-action: none; }
+.sweep-grid { stroke: var(--border); stroke-width: 1; opacity: 0.6; }
+.sweep-axis { stroke: var(--secondary); stroke-width: 1; opacity: 0.6; }
+.sweep-cross { stroke: var(--secondary); stroke-width: 1; stroke-dasharray: 3 3; }
+.sweep-tick { fill: var(--secondary); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.sweep-tip { position: absolute; top: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 11.5px; pointer-events: none; box-shadow: 0 6px 20px rgba(0 0 0 / 0.25); display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+.sweep-tip-row { display: flex; align-items: center; gap: 7px; }

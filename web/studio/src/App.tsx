@@ -5,6 +5,7 @@ import { examples, pairSource } from "./examples";
 import { decodeShare, encodeShare, shareToken } from "./share";
 import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
+import { layoutOf, writeGDS } from "./engine/gds";
 import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
 import { Icon } from "./ui/icons";
 import { LeftRail } from "./ui/LeftRail";
@@ -37,6 +38,15 @@ function loadSaved(): CircuitDoc {
 function download(name: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadBytes(name: string, bytes: Uint8Array, type: string) {
+  const url = URL.createObjectURL(new Blob([bytes.slice().buffer], { type }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -100,7 +110,7 @@ export function App() {
   const [lastRunAt, setLastRunAt] = useState<string | null>(null);
   const [irHash, setIrHash] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const openMenu = (x: number, y: number) => setMenu({ x: Math.max(4, Math.min(x, window.innerWidth - 244)), y: Math.max(4, Math.min(y, window.innerHeight - 440)) });
+  const openMenu = (x: number, y: number) => setMenu({ x: Math.max(4, Math.min(x, window.innerWidth - 244)), y: Math.max(4, Math.min(y, window.innerHeight - 470)) });
   const fileRef = useRef<HTMLInputElement>(null);
   const netlistRef = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
@@ -285,6 +295,14 @@ export function App() {
   const exportIR = () => {
     if (blocking.length) { notify("Fix validation errors before exporting IR", true); return; }
     download(`${slug(doc.name)}.ir.json`, irDocument(doc));
+  };
+  const exportGDS = () => {
+    const layout = layoutOf(doc);
+    const bytes = writeGDS(layout);
+    downloadBytes(`${slug(doc.name)}.gds`, bytes, "application/octet-stream");
+    const [x0, y0, x1, y1] = layout.bbox;
+    log("export.gds", `${slug(doc.name)}.gds  ${(x1 - x0).toFixed(0)} x ${(y1 - y0).toFixed(0)} um, ${layout.shapes.length} shapes, ${bytes.length} bytes`);
+    notify(["Exported GDS layout draft (not DRC checked).", ...layout.notes].join(" "));
     log("export.ir", `${slug(doc.name)}.ir.json`);
   };
   const deleteSelection = () => {
@@ -453,6 +471,7 @@ export function App() {
             <button role="menuitem" onClick={() => save(true)}>Save As…<kbd>⇧⌘S</kbd></button>
             <button role="menuitem" disabled={blocking.length > 0} onClick={exportIR}>Export IR<kbd>schrosim-cli</kbd></button>
             <button role="menuitem" disabled={blocking.length > 0} onClick={() => void exportBundle()}>Export Run Bundle<kbd>circuit + results</kbd></button>
+            <button role="menuitem" disabled={doc.components.length === 0} onClick={exportGDS}>Export GDS Layout<kbd>.gds</kbd></button>
             <button role="menuitem" onClick={() => void copyLink()}>Copy Link to This Circuit</button>
             <hr />
             <div className="ctx-title">Edit</div>
