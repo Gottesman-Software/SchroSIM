@@ -2,6 +2,7 @@
 // Each component expands to SchroSIM IR gates in the same order as the desktop Studio and the
 // qpp-netlist compiler, so the two Studios give identical circuits for the same layout.
 
+import { type SpectralParams, schmidtDecomposition } from "./spectral";
 import type { IRGate } from "./gaussian";
 
 const PI = Math.PI;
@@ -21,6 +22,14 @@ export interface PhotonicProcess {
   max_squeezing_r: number;
   /** Drop every on-chip loss (detector efficiency still applies). */
   lossless: boolean;
+  /** Loaded linewidth (FWHM) of the ring's signal and idler resonances. */
+  ring_linewidth_GHz: number;
+  /** Loaded linewidth (FWHM) of the ring's pump resonance. */
+  pump_linewidth_GHz: number;
+  /** Pump pulse duration (intensity FWHM, transform-limited Gaussian). 0 = much broader than the resonances. */
+  pump_pulse_fwhm_ps: number;
+  /** Simulate every Schmidt (spectral) mode of the ring sources instead of a single mode. */
+  spectral_modes: boolean;
 }
 
 export const defaultProcess = (): PhotonicProcess => ({
@@ -33,10 +42,14 @@ export const defaultProcess = (): PhotonicProcess => ({
   pump_energy_nJ_at_fibre: 0.5,
   max_squeezing_r: 1.5,
   lossless: false,
+  ring_linewidth_GHz: 1.0,
+  pump_linewidth_GHz: 1.0,
+  pump_pulse_fwhm_ps: 200,
+  spectral_modes: false,
 });
 
 export interface ProcessField {
-  key: Exclude<keyof PhotonicProcess, "lossless">;
+  key: Exclude<keyof PhotonicProcess, "lossless" | "spectral_modes">;
   label: string;
   unit: string;
   min: number;
@@ -52,6 +65,13 @@ export const processFields: ProcessField[] = [
   { key: "mzi_extinction_min_dB", label: "MZI extinction spec", unit: "dB", min: 0, max: 100 },
   { key: "pump_energy_nJ_at_fibre", label: "Pump energy at fibre", unit: "nJ", min: 0, max: 10 },
   { key: "max_squeezing_r", label: "Squeezing limit r", unit: "", min: 0, max: 5 },
+];
+
+/** Spectral parameters of the ring sources (shared by all rings on the chip). */
+export const spectralFields: ProcessField[] = [
+  { key: "ring_linewidth_GHz", label: "Ring linewidth (signal, idler)", unit: "GHz", min: 0.05, max: 20 },
+  { key: "pump_linewidth_GHz", label: "Ring linewidth (pump)", unit: "GHz", min: 0.05, max: 50 },
+  { key: "pump_pulse_fwhm_ps", label: "Pump pulse duration", unit: "ps", min: 0, max: 5000 },
 ];
 
 export function dcTheta(p: PhotonicProcess, gapUm: number, lengthUm: number): number {
@@ -319,6 +339,27 @@ export const darkClickProbability = (c: PhotonicComponent) =>
 
 export interface DerivedValue { label: string; value: string }
 
+const positive = (v: number, fallback: number) => (Number.isFinite(v) && v > 0 ? v : fallback);
+
+/** Spectral parameters of the ring sources, with unusable values replaced by the defaults. */
+export function spectralParams(p: PhotonicProcess): SpectralParams {
+  const d = defaultProcess();
+  return {
+    linewidthGHz: positive(p.ring_linewidth_GHz, d.ring_linewidth_GHz),
+    pumpLinewidthGHz: positive(p.pump_linewidth_GHz, d.pump_linewidth_GHz),
+    pulseFwhmPs: Number.isFinite(p.pump_pulse_fwhm_ps) && p.pump_pulse_fwhm_ps >= 0 ? p.pump_pulse_fwhm_ps : d.pump_pulse_fwhm_ps,
+  };
+}
+
+function spectralDerived(p: PhotonicProcess): DerivedValue[] {
+  const d = schmidtDecomposition(spectralParams(p));
+  return [
+    { label: "Spectral purity (heralded photon)", value: d.purity.toFixed(4) },
+    { label: "Schmidt number K", value: d.schmidtNumber.toFixed(4) },
+    { label: "Unheralded g2(0), low gain", value: (1 + d.purity).toFixed(4) },
+  ];
+}
+
 export function derivedValues(c: PhotonicComponent, p: PhotonicProcess): DerivedValue[] {
   const f = (v: number, d = 4) => v.toFixed(d);
   const g = (v: number) => v.toPrecision(4);
@@ -331,6 +372,7 @@ export function derivedValues(c: PhotonicComponent, p: PhotonicProcess): Derived
         { label: "Squeezing", value: `${f(20 * Math.log10(Math.E) * r, 2)} dB` },
         { label: "Pairs per pulse (lossless)", value: f(Math.sinh(r) ** 2) },
         { label: "Signal lane / idler lane", value: `${c.mode} / ${c.mode + 1}` },
+        ...spectralDerived(p),
       ];
     }
     case "directional_coupler": {
@@ -383,7 +425,7 @@ export function derivedValues(c: PhotonicComponent, p: PhotonicProcess): Derived
 // ---------------------------------------------------------------- expansion
 
 /** IR gates for one component, in the order the desktop Studio and the netlist compiler emit them. */
-export function componentGates(c: PhotonicComponent, p: PhotonicProcess): IRGate[] {
+export function componentGates(c: PhotonicComponent, p: PhotonicProcess, ringScale = 1): IRGate[] {
   const out: IRGate[] = [];
   const loss = (mode: number, dB = 0, lengthUm = 0) => {
     const eta = etaOf(p, dB, lengthUm);
@@ -404,7 +446,7 @@ export function componentGates(c: PhotonicComponent, p: PhotonicProcess): IRGate
   const a = c.mode, b = c.mode + 1;
   switch (c.kind) {
     case "ring_sfwm": {
-      const r = ringSqueezing(c, p);
+      const r = ringSqueezing(c, p) * ringScale;
       squeeze(a, r);
       squeeze(b, -r);
       bs(PI / 4, a, b);
