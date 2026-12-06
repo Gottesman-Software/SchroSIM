@@ -28,6 +28,8 @@ export interface PhotonicProcess {
   pump_linewidth_GHz: number;
   /** Pump pulse duration (intensity FWHM, transform-limited Gaussian). 0 = much broader than the resonances. */
   pump_pulse_fwhm_ps: number;
+  /** Relative change of the coupler angle per nm of wavelength (used by wavelength sweeps; 0 = wavelength-independent couplers). */
+  dc_dispersion_per_nm: number;
   /** Simulate every Schmidt (spectral) mode of the ring sources instead of a single mode. */
   spectral_modes: boolean;
 }
@@ -45,6 +47,7 @@ export const defaultProcess = (): PhotonicProcess => ({
   ring_linewidth_GHz: 1.0,
   pump_linewidth_GHz: 1.0,
   pump_pulse_fwhm_ps: 200,
+  dc_dispersion_per_nm: 0,
   spectral_modes: false,
 });
 
@@ -65,6 +68,7 @@ export const processFields: ProcessField[] = [
   { key: "mzi_extinction_min_dB", label: "MZI extinction spec", unit: "dB", min: 0, max: 100 },
   { key: "pump_energy_nJ_at_fibre", label: "Pump energy at fibre", unit: "nJ", min: 0, max: 10 },
   { key: "max_squeezing_r", label: "Squeezing limit r", unit: "", min: 0, max: 5 },
+  { key: "dc_dispersion_per_nm", label: "Coupler dispersion (wavelength sweeps)", unit: "1/nm", min: -0.05, max: 0.05 },
 ];
 
 /** Spectral parameters of the ring sources (shared by all rings on the chip). */
@@ -74,8 +78,16 @@ export const spectralFields: ProcessField[] = [
   { key: "pump_pulse_fwhm_ps", label: "Pump pulse duration", unit: "ps", min: 0, max: 5000 },
 ];
 
-export function dcTheta(p: PhotonicProcess, gapUm: number, lengthUm: number): number {
-  return p.dc_kappa0_per_um * Math.exp(-gapUm / Math.max(p.dc_g_decay_um, 1e-12)) * lengthUm;
+/** Speed of light in um GHz. */
+export const C_UM_GHZ = 299792.458;
+
+/** Offset from the design wavelength at which a circuit is evaluated (both zero at the design point). */
+export interface Detuning { detuningGHz: number; shiftNm: number }
+export const onDesign: Detuning = { detuningGHz: 0, shiftNm: 0 };
+
+export function dcTheta(p: PhotonicProcess, gapUm: number, lengthUm: number, shiftNm = 0): number {
+  const theta = p.dc_kappa0_per_um * Math.exp(-gapUm / Math.max(p.dc_g_decay_um, 1e-12)) * lengthUm;
+  return shiftNm === 0 ? theta : theta * (1 + (p.dc_dispersion_per_nm || 0) * shiftNm);
 }
 
 /** Transmission of `dB` insertion loss plus `lengthUm` of waveguide. */
@@ -297,8 +309,8 @@ export function lanes(c: PhotonicComponent): number[] {
 export interface AMZIRouting { etaSignal: number; etaIdler: number; crosstalkDB: number }
 
 /** AMZI = DC . diag(e^{i phi_heater}, e^{i 2 pi n_g dL f / c}) . DC; signal crosses, idler stays. */
-export function amziRouting(c: PhotonicComponent, p: PhotonicProcess): AMZIRouting {
-  const theta = dcTheta(p, value(c, "dc_gap_um"), value(c, "dc_length_um"));
+export function amziRouting(c: PhotonicComponent, p: PhotonicProcess, d: Detuning = onDesign): AMZIRouting {
+  const theta = dcTheta(p, value(c, "dc_gap_um"), value(c, "dc_length_um"), d.shiftNm);
   const cs = Math.cos(theta), sn = Math.sin(theta);
   type Cx = [number, number];
   const mul = (a: Cx, b: Cx): Cx => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
@@ -320,7 +332,7 @@ export function amziRouting(c: PhotonicComponent, p: PhotonicProcess): AMZIRouti
     }
     return t;
   };
-  const ts = transfer(value(c, "signal_GHz")), ti = transfer(value(c, "idler_GHz"));
+  const ts = transfer(value(c, "signal_GHz") + d.detuningGHz), ti = transfer(value(c, "idler_GHz") + d.detuningGHz);
   const xt = 10 * Math.log10(Math.max(abs2(ts[1][1]), abs2(ti[0][1]), 1e-30));
   return { etaSignal: Math.max(abs2(ts[0][1]), 1e-15), etaIdler: Math.max(abs2(ti[1][1]), 1e-15), crosstalkDB: xt };
 }
@@ -425,11 +437,13 @@ export function derivedValues(c: PhotonicComponent, p: PhotonicProcess): Derived
 // ---------------------------------------------------------------- expansion
 
 /** IR gates for one component, in the order the desktop Studio and the netlist compiler emit them. */
-export function componentGates(c: PhotonicComponent, p: PhotonicProcess, ringScale = 1): IRGate[] {
+export function componentGates(c: PhotonicComponent, p: PhotonicProcess, ringScale = 1, d: Detuning = onDesign): IRGate[] {
   const out: IRGate[] = [];
   const loss = (mode: number, dB = 0, lengthUm = 0) => {
     const eta = etaOf(p, dB, lengthUm);
     if (!p.lossless && eta < 1 - 1e-12) out.push({ type: "loss", eta, mode });
+    // Away from the design wavelength every length adds the phase 2 pi n_g L df / c (first-order dispersion).
+    if (d.detuningGHz !== 0 && lengthUm > 0) out.push({ type: "phase", theta: (2 * PI * p.group_index * lengthUm * d.detuningGHz) / C_UM_GHZ, mode });
   };
   const phase = (mode: number, theta: number) => out.push({ type: "phase", theta, mode });
   const bs = (theta: number, a: number, b: number) => out.push({ type: "beam_splitter", theta, mode_a: a, mode_b: b });
@@ -446,26 +460,29 @@ export function componentGates(c: PhotonicComponent, p: PhotonicProcess, ringSca
   const a = c.mode, b = c.mode + 1;
   switch (c.kind) {
     case "ring_sfwm": {
-      const r = ringSqueezing(c, p) * ringScale;
-      squeeze(a, r);
-      squeeze(b, -r);
-      bs(PI / 4, a, b);
+      // ringScale 0 switches the source off (transmission spectra): the ring is then only its escape loss.
+      if (ringScale !== 0) {
+        const r = ringSqueezing(c, p) * ringScale;
+        squeeze(a, r);
+        squeeze(b, -r);
+        bs(PI / 4, a, b);
+      }
       const escape = Math.max(v("escape_efficiency"), 1e-15);
       loss(a, -10 * Math.log10(escape));
       loss(b, -10 * Math.log10(escape));
       break;
     }
     case "directional_coupler":
-      coupler(a, b, dcTheta(p, v("gap_um"), v("coupling_length_um")), v("il_dB"), v("arm_length_um"));
+      coupler(a, b, dcTheta(p, v("gap_um"), v("coupling_length_um"), d.shiftNm), v("il_dB"), v("arm_length_um"));
       break;
     case "mzi": {
       const il = v("dc_il_dB"), arm = v("dc_arm_length_um");
-      coupler(a, b, dcTheta(p, v("dc1_gap_um"), v("dc1_length_um")), il, arm);
+      coupler(a, b, dcTheta(p, v("dc1_gap_um"), v("dc1_length_um"), d.shiftNm), il, arm);
       loss(a, 0, v("arm_a_um"));
       loss(b, 0, v("arm_b_um"));
       phase(b, v("theta_rad"));
       loss(b, v("ps_il_dB"), v("ps_length_um"));
-      coupler(a, b, dcTheta(p, v("dc2_gap_um"), v("dc2_length_um")), il, arm);
+      coupler(a, b, dcTheta(p, v("dc2_gap_um"), v("dc2_length_um"), d.shiftNm), il, arm);
       loss(b, 0, v("ext_b_um"));
       phase(b, v("phi_rad"));
       loss(b, v("ps_il_dB"), v("ps_length_um"));
@@ -482,7 +499,7 @@ export function componentGates(c: PhotonicComponent, p: PhotonicProcess, ringSca
       for (const m of lanes(c)) loss(m, v("il_dB"), v("length_um"));
       break;
     case "amzi_demux": {
-      const r = amziRouting(c, p);
+      const r = amziRouting(c, p, d);
       const il = v("il_dB"), arm = v("arm_length_um");
       loss(a, il - 10 * Math.log10(r.etaSignal), arm);
       loss(b, il - 10 * Math.log10(r.etaIdler), arm);

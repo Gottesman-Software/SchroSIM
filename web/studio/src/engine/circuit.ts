@@ -13,6 +13,7 @@ import {
   componentIssues,
   defaultProcess,
   type Detector,
+  type Detuning,
   detectorsOf,
   isComponentKind,
   kindInfo,
@@ -172,7 +173,7 @@ export function gateToIR(g: CanvasGate): IRGate | null {
  * (the Schmidt coefficient), and outside the first mode the canvas sources and thermal noise are
  * left out, so that they are counted once.
  */
-export interface SpectralSlice { ringScale: number; primary: boolean }
+export interface SpectralSlice { ringScale: number; primary: boolean; detuning?: Detuning }
 
 function sliceGate(g: IRGate, slice: SpectralSlice): IRGate | null {
   if (slice.primary) return g;
@@ -186,7 +187,7 @@ export function materialize(doc: CircuitDoc, components = doc.components, slice:
   const nodes = [...doc.gates].sort((x, y) => (x.slot === y.slot ? Math.min(...gateLanes(x)) - Math.min(...gateLanes(y)) : x.slot - y.slot));
   const pending = [...components].sort((x, y) => (x.slot === y.slot ? x.mode - y.mode : x.slot - y.slot));
   const flush = (slot: number) => {
-    while (pending.length > 0 && pending[0].slot <= slot) out.push(...componentGates(pending.shift()!, doc.process, slice.ringScale));
+    while (pending.length > 0 && pending[0].slot <= slot) out.push(...componentGates(pending.shift()!, doc.process, slice.ringScale, slice.detuning));
   };
   for (const g of nodes) {
     flush(g.slot);
@@ -266,9 +267,9 @@ export function spectralSummary(doc: CircuitDoc): SpectralSummary | null {
 }
 
 /** Final state of every simulated spectral mode (one state when `spectral` is null). */
-export function simulateModes(doc: CircuitDoc, spectral: SpectralSummary | null, components = doc.components): GaussianState[] {
-  if (!spectral) return [simulate(doc.modes, materialize(doc, components))];
-  return spectral.weights.map((w, k) => simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(w), primary: k === 0 })));
+export function simulateModes(doc: CircuitDoc, spectral: SpectralSummary | null, components = doc.components, detuning?: Detuning): GaussianState[] {
+  if (!spectral) return [simulate(doc.modes, materialize(doc, components, { ringScale: 1, primary: true, detuning }))];
+  return spectral.weights.map((w, k) => simulate(doc.modes, materialize(doc, components, { ringScale: Math.sqrt(w), primary: k === 0, detuning })));
 }
 
 export interface RunResult {

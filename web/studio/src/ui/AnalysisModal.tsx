@@ -3,6 +3,7 @@ import { type CircuitDoc, type MonteCarloResult, type RunResult, type Stat, mate
 import { detectorsOf } from "../engine/photonic";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
 import { Icon } from "./icons";
+import { SweepPanel } from "./SweepPanel";
 
 interface Props { doc: CircuitDoc; result: RunResult | null; seed: number; blocked: boolean; onClose: () => void; onLog: (line: string) => void }
 
@@ -87,6 +88,7 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog }: Pr
               </>
             ) : <div className="caption secondary">{blocked ? "Fix validation errors before running analysis." : "Run Monte Carlo to see the spread under fabrication noise."}</div>}
           </div>
+          <SweepPanel doc={doc} blocked={blocked} onLog={onLog} />
         </div>
       </div>
     </div>
