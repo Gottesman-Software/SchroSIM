@@ -2,13 +2,13 @@
 // (chip3d/scene.ts, with three.js) is fetched when this view is first opened.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CircuitDoc } from "../engine/circuit";
-import { type ProcessId, layoutOf, layoutProcesses } from "../engine/gds";
+import { type Layout, type ProcessId, layoutOf, layoutProcesses } from "../engine/gds";
 import type { ChipScene, SceneOptions, ViewState } from "./chip3d/scene";
 
-interface Props { doc: CircuitDoc; process: ProcessId; selected: string | null; onSelect: (id: string | null) => void }
+interface Props { doc: CircuitDoc; process: ProcessId; selected: string | null; onSelect: (id: string | null) => void; /** Show this layout instead of the circuit's (the calibration chip). */ override?: Layout }
 
-export function Chip3D({ doc, process, selected, onSelect }: Props) {
-  const proc = layoutProcesses[process];
+export function Chip3D({ doc, process, selected, onSelect, override }: Props) {
+  const proc = layoutProcesses[override?.process ?? process];
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ChipScene | null>(null);
   const select = useRef(onSelect);
@@ -20,7 +20,7 @@ export function Chip3D({ doc, process, selected, onSelect }: Props) {
   const [details, setDetails] = useState(false);
   const [viewState, setViewState] = useState<ViewState | null>(null);
   // the layout depends on the components, the lane count and the name only
-  const layout = useMemo(() => layoutOf(doc, null, process), [doc.components, doc.gates, doc.modes, doc.name, doc.process, process]); // eslint-disable-line react-hooks/exhaustive-deps
+  const layout = useMemo(() => override ?? layoutOf(doc, null, process), [doc.components, doc.gates, doc.modes, doc.name, doc.process, process, override]); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useRef({ layout, options, selected });
   latest.current = { layout, options, selected };
 
@@ -67,7 +67,7 @@ export function Chip3D({ doc, process, selected, onSelect }: Props) {
         {toggle("light", "Light")}{toggle("cladding", "Cladding")}{toggle("labels", "Labels")}
       </div>
       <div className="chip3d-info">
-        <div><b>{doc.name}</b> · die {mm(x1 - x0)} × {mm(y1 - y0)} mm · lane pitch {layout.lanePitchUm.toFixed(0)} µm · waveguide {layout.waveguideWidthUm} µm</div>
+        <div><b>{override ? override.name : doc.name}</b> · {override ? "layout" : "die"} {mm(x1 - x0)} × {mm(y1 - y0)} mm · {override ? "grating" : "lane"} pitch {layout.lanePitchUm.toFixed(0)} µm · waveguide {layout.waveguideWidthUm} µm</div>
         {!details && (
           <div>
             Layout checks: {layout.checks.filter((c) => c.ok).length} of {layout.checks.length} pass
@@ -90,7 +90,7 @@ export function Chip3D({ doc, process, selected, onSelect }: Props) {
           {layout.notes.map((n) => <div key={n}>{n}</div>)}
           </>
         )}
-        <div>{hover ?? (panning ? "Drag to move · scroll or − + to zoom · click a device to inspect it" : "Drag to turn · right-drag or Move to move · scroll or − + to zoom · click a device to inspect it")}</div>
+        <div>{hover ?? (panning ? `Drag to move · scroll or − + to zoom · ${override ? "point at a structure to see what it is" : "click a device to inspect it"}` : `Drag to turn · right-drag or Move to move · scroll or − + to zoom · ${override ? "point at a structure to see what it is" : "click a device to inspect it"}`)}</div>
       </div>
       {viewState && state === "ready" && (
         <svg className="chip3d-axes" viewBox="-50 -50 100 100" role="img" aria-label="Chip axes: x along the circuit, y across the lanes, z height">

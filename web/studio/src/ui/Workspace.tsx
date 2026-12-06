@@ -7,6 +7,7 @@ import { Icon, componentIcon } from "./icons";
 import { ChipLayout } from "./ChipLayout";
 import { Chip3D } from "./Chip3D";
 import { type ProcessId, layoutProcesses } from "../engine/gds";
+import { calibrationChip } from "../engine/testchip";
 import { componentTint } from "./theme";
 
 // Desktop CenterWorkspaceView geometry (cards); the icon view uses narrower slots.
@@ -138,6 +139,8 @@ const MIN_ZOOM = 0.2;
 export function Workspace({ doc, selected, selectedMode, issues, armed, flags, setFlags, dispatch, onSelectMode, onPlaced, layoutProcess, setLayoutProcess }: Props) {
   const [zoom, setZoom] = useState(1);
   const [chip3d, setChip3d] = useState(true);
+  const [calibration, setCalibration] = useState(false);
+  const calibrationLayout = useMemo(() => (calibration ? calibrationChip().layout : undefined), [calibration]);
   const [tip, setTip] = useState<{ x: number; y: number; title: string; sub: string } | null>(null);
   const [view, setViewState] = useState<WorkspaceView>(() => (localStorage.getItem(VIEW_KEY) as WorkspaceView) || "icons");
   const setView = (v: WorkspaceView) => { setViewState(v); localStorage.setItem(VIEW_KEY, v); };
@@ -378,11 +381,14 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
             </div>
             <label className="check" title="The process the 3D view and the GDS export are drawn for: layer numbers, widths, couplers and rule checks.">
               Process
-              <select className="select" value={layoutProcess} onChange={(e) => setLayoutProcess(e.target.value as ProcessId)}>
+              <select className="select" value={calibration && chip3d ? "cornerstone_sin300" : layoutProcess} disabled={calibration && chip3d} onChange={(e) => setLayoutProcess(e.target.value as ProcessId)}>
                 {Object.values(layoutProcesses).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
-            <span className="caption secondary">Click a device to inspect it. Edit in Icons or Cards view.</span>
+            {chip3d && (
+              <button className={`btn small${calibration ? " on" : ""}`} aria-pressed={calibration} title="Show the calibration chip instead of this circuit: loop-backs, cut-backs, bends, couplers, rings and a heated interferometer for CORNERSTONE SiN 300 nm. Export it from the menu." onClick={() => setCalibration(!calibration)}>Calibration chip</button>
+            )}
+            <span className="caption secondary">{calibration && chip3d ? "Test structures for a first run. Point at one to see what it is; export from the menu." : "Click a device to inspect it. Edit in Icons or Cards view."}</span>
           </>
         )}
         <span className="spacer" />
@@ -485,7 +491,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
       </div>
       {view === "chip" && (
         chip3d
-          ? <div className="viewport chip-viewport chip3d-viewport"><Chip3D doc={doc} process={layoutProcess} selected={selected} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
+          ? <div className="viewport chip-viewport chip3d-viewport"><Chip3D doc={doc} process={layoutProcess} selected={calibration ? null : selected} override={calibrationLayout} onSelect={(id) => { if (calibration) return; onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
           : <div
               ref={chipViewport}
               className="viewport chip-viewport pannable"

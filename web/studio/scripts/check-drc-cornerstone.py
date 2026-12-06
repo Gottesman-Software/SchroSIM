@@ -1,4 +1,4 @@
-"""Checks the CORNERSTONE SiN 300 nm fixture against the foundry's pre-DRC rules, with KLayout's
+"""Checks the CORNERSTONE SiN 300 nm fixtures (a circuit and the calibration chip) against the foundry's pre-DRC rules, with KLayout's
 geometry engine, and records the result for the tests.
 
 The rules are those of the foundry's KLayout pre-DRC macro for silicon nitride (version 2.1,
@@ -8,7 +8,7 @@ width and space with a 1 degree angle limit on merged polygons, the long-thin-fe
 needs the KLayout application; this uses the same engine through KLayout's Python module. It is
 a pre-check: the foundry runs its full DRC on submitted designs.
 
-    GDS_FIXTURE=1 npm test                                 # writes tests/goldens/pair-source-cornerstone.gds
+    GDS_FIXTURE=1 npm test                                 # writes tests/goldens/pair-source-cornerstone.gds and calibration-chip.gds
     python3 -m venv .venv && .venv/bin/pip install klayout
     PYTHONPATH= .venv/bin/python scripts/check-drc-cornerstone.py [more.gds ...]
 """
@@ -75,12 +75,13 @@ def self_test() -> bool:
 
 if __name__ == "__main__":
     goldens = pathlib.Path(__file__).resolve().parent.parent / "tests" / "goldens"
-    fixture = "pair-source-cornerstone.gds"
-    rules = check(read(goldens / fixture))
-    out = {"reference": f"klayout {kdb.__version__}", "fixture": fixture, "rules": rules, "self_test": {"gap_200nm_flagged": self_test()}}
+    fixture, chip = "pair-source-cornerstone.gds", "calibration-chip.gds"
+    rules, chip_rules = check(read(goldens / fixture)), check(read(goldens / chip))
+    out = {"reference": f"klayout {kdb.__version__}", "fixture": fixture, "rules": rules, "calibration_chip": {"fixture": chip, "rules": chip_rules},
+           "self_test": {"gap_200nm_flagged": self_test()}}
     (goldens / "drc-cornerstone.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
-    failed = sum(rules.values())
+    failed = sum(rules.values()) + sum(chip_rules.values())
     for extra in sys.argv[1:]:
         result = check(read(extra))
         bad = {k: v for k, v in result.items() if v}
