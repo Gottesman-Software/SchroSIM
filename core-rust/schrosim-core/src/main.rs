@@ -4206,9 +4206,10 @@ fn c_expm(a: &CMat, terms: usize) -> CMat {
     result
 }
 
+/// R(theta) = exp(i theta a†a): a -> e^{i theta} a, the sense of the Gaussian path.
 fn fock_apply_phase(state: &mut FockState, theta: f64) {
     for n in 0..state.cutoff {
-        let angle = -theta * n as f64;
+        let angle = theta * n as f64;
         let ph = Complex64 {
             re: angle.cos(),
             im: angle.sin(),
