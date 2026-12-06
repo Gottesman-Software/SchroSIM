@@ -72,6 +72,10 @@ Monte Carlo and robustness runs perturb photonic components as well as gates. Ea
 
 Plain SchroSIM IR circuits (`schema_version` 1 with a `gates` list) also open directly. Each gate goes into the earliest free column.
 
+## Web Studio
+
+A browser version of Studio runs at <https://gottesman-software.github.io/SchroSIM/studio/>. It has the same photonic components, parameters, validation, click statistics and Monte Carlo, and simulates in the page with a TypeScript port of the Gaussian runtime. Its results match `schrosim-cli run --compute-backend cpu` and the desktop Studio to 1e-12 (checked in CI). It opens and saves desktop Studio snapshots, opens IR circuits and `qpp-netlist` files, and exports IR for the CLI. Measurements, non-Gaussian injection, feed-forward and netlist export stay desktop-only for now. Source and details: `web/studio/README.md`.
+
 ## Source Layout
 
 - `core-swift/Sources/schrosim-studio/` contains the SwiftUI app.
@@ -80,5 +84,6 @@ Plain SchroSIM IR circuits (`schema_version` 1 with a `gates` list) also open di
 - `core-swift/Tests/SchroSIMStudioTests/` contains Studio-focused Swift tests.
 - `docs/config/profiles/` contains public sample profiles used by the UI.
 - `docs/examples/photonic/` contains the QPP-8 sample netlist.
+- `web/studio/` contains the web Studio (React + TypeScript) and its parity tests.
 
 Generated exports and local workflow state are intentionally not tracked.

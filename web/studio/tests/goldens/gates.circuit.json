@@ -1,0 +1,14 @@
+[
+  {"type": "squeeze", "r": 0.4, "mode": 0},
+  {"type": "squeeze", "r": -0.25, "mode": 2},
+  {"type": "displace", "q": 0.7, "p": -0.3, "mode": 1},
+  {"type": "beam_splitter", "theta": 0.785398163397448, "mode_a": 0, "mode_b": 1},
+  {"type": "phase", "theta": 1.1, "mode": 1},
+  {"type": "beam_splitter", "theta": 0.3, "mode_a": 2, "mode_b": 0},
+  {"type": "beam_splitter", "theta": -0.9, "mode_a": 1, "mode_b": 3},
+  {"type": "loss", "eta": 0.8, "mode": 0},
+  {"type": "thermal_loss", "eta": 0.7, "n_th": 0.2, "mode": 3},
+  {"type": "phase", "theta": -0.4, "mode": 2},
+  {"type": "squeeze", "r": 0.15, "mode": 3},
+  {"type": "displace", "q": -0.2, "p": 0.5, "mode": 3}
+]

@@ -1,0 +1,31 @@
+{
+  "mode_count": 4,
+  "photonic": {
+    "process": {
+      "propagation_loss_dB_per_cm": 0.5,
+      "group_index": 2.1112,
+      "dc_kappa0_per_um": 0.0957,
+      "dc_g_decay_um": 0.2,
+      "heater_P_pi_mW": 49.0,
+      "mzi_extinction_min_dB": 30.0,
+      "pump_energy_nJ_at_fibre": 0.4,
+      "max_squeezing_r": 1.5,
+      "lossless": false
+    },
+    "components": [
+      {"kind": "ring_sfwm", "mode": 0, "slot": 0, "params": {"pump_transmission": 0.8, "sfwm_r_per_nJ": 2.2, "escape_efficiency": 0.7}, "label": "ringA"},
+      {"kind": "ring_sfwm", "mode": 2, "slot": 0, "params": {"pump_transmission": 0.6}, "label": "ringB"},
+      {"kind": "bragg_filter", "mode": 0, "slot": 1, "span": 4, "params": {"il_dB": 0.2}, "label": "bragg"},
+      {"kind": "amzi_demux", "mode": 0, "slot": 2, "params": {}, "label": "amziA"},
+      {"kind": "amzi_demux", "mode": 2, "slot": 2, "params": {"heater_phase_rad": 3.2}, "label": "amziB"},
+      {"kind": "directional_coupler", "mode": 1, "slot": 3, "params": {"gap_um": 0.42, "coupling_length_um": 140}, "label": "dc"},
+      {"kind": "mzi", "mode": 0, "slot": 4, "params": {"theta_rad": 1.1, "phi_rad": 0.4, "dc2_gap_um": 0.55}, "label": "mzi"},
+      {"kind": "phase_shifter", "mode": 3, "slot": 4, "params": {"phase_rad": 0.9, "il_dB": 0.05}, "label": "ps"},
+      {"kind": "waveguide", "mode": 2, "slot": 5, "span": 2, "params": {"length_um": 2500, "extra_il_dB": 0.1}, "label": "wg"},
+      {"kind": "snspd", "mode": 0, "slot": 6, "params": {"efficiency": 0.9, "dark_count_rate_Hz": 1000}, "label": "d0"},
+      {"kind": "snspd", "mode": 1, "slot": 6, "params": {}, "label": "d1"},
+      {"kind": "snspd", "mode": 2, "slot": 6, "params": {"gate_window_ns": 5}, "label": "d2"},
+      {"kind": "snspd", "mode": 3, "slot": 6, "params": {"efficiency": 0.8}, "label": "d3"}
+    ]
+  }
+}

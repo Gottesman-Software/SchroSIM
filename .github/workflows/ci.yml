@@ -34,3 +34,33 @@ jobs:
 
       - name: Smoke test launcher
         run: schrosim --help
+
+  web-studio:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/studio
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/studio/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Parity tests (goldens from the Swift CLI and desktop Studio)
+        run: npm test
+
+      - name: Build
+        env:
+          STUDIO_BASE: /SchroSIM/studio/
+        run: npm run build

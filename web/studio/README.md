@@ -1,0 +1,45 @@
+# SchroSIM Studio (web)
+
+SchroSIM Studio in the browser. Drag photonic components (ring sources, couplers, MZIs, heaters, waveguides, Bragg filters, AMZI demuxes, SNSPDs) and Gaussian gates onto a circuit, edit their parameters, and the circuit re-simulates as you edit. Nothing is sent to a server: the simulation runs in the page.
+
+Live: <https://gottesman-software.github.io/SchroSIM/studio/> (deployed from `master` by `.github/workflows/docs-pages.yml`).
+
+## What it does
+
+- **Drag and drop:** drag from the palette onto a lane, or click a palette entry and then a cell. Drag placed items to move them. Delete removes the selection; Cmd/Ctrl+Z undoes.
+- **Parameters:** the inspector edits every device parameter (number box and slider), shows derived values (squeezing, pair rate, MZI extinction, heater power, AMZI routing) and validation.
+- **Live simulation:** a Gaussian phase-space engine gives ⟨n⟩ per lane, lane purity, the covariance matrix and SNSPD click statistics (P(no click), click-number distribution, most likely patterns, with dark counts). Live updates run for up to 12 detectors; above that, press Run (the limit for click statistics is 16).
+- **Monte Carlo:** per-lane phase and transmission errors on every component and phase/loss gate, with mean ± std of ⟨n⟩, P(no click) and mean clicks.
+- **Files:** opens desktop Studio snapshots, SchroSIM IR circuits and `qpp-netlist/0.x` netlists (button or drop a file on the page). **Save** writes a desktop-compatible snapshot; **Export IR** writes a circuit for `schrosim-cli run`. The work in progress is kept in the browser's local storage.
+- **Examples:** a heralded pair source, two rings into an MZI mesh, a two-mode squeezer built from gates, and the 8-mode QPP-8 chip netlist.
+
+## Physics and parity
+
+`src/engine/` is a TypeScript port of the runtime and the desktop Studio's photonic layer:
+
+| File | Port of |
+| --- | --- |
+| `gaussian.ts` | `core-swift/Sources/SchroSIM` Gaussian gates and channels (hbar = 1, vacuum I/2, xp-interleaved) |
+| `photonic.ts` | `schrosim-studio/PhotonicComponents.swift`: components, device physics, gate expansion, validation, Monte Carlo perturbation |
+| `netlist.ts` | the desktop netlist import |
+| `clicks.ts` | the desktop threshold-detector click statistics |
+| `circuit.ts` | the desktop materialization order and snapshot format |
+
+`tests/parity.test.ts` checks the port against goldens from the Swift code to 1e-12: final states from `schrosim-cli run --compute-backend cpu` (every gate type; the QPP-8 chip; a chain with every component kind), gate lists from the desktop photonic layer, and click statistics from the desktop code. Regenerate the goldens on macOS after changing the Swift physics:
+
+```bash
+swift build --product schrosim-cli
+bash web/studio/scripts/make-goldens.sh
+```
+
+Not supported yet in the web Studio: homodyne/heterodyne measurement, non-Gaussian injection, feed-forward, and netlist export (use the desktop Studio for those). Files that contain them open with those gates skipped and a note.
+
+## Develop
+
+```bash
+cd web/studio
+npm install
+npm run dev        # http://127.0.0.1:5180
+npm test           # parity tests
+npm run build      # STUDIO_BASE=/SchroSIM/studio/ for the Pages path
+```
