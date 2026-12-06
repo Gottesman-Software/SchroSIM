@@ -8,7 +8,8 @@
 //   bends          many bends at the minimum radius: loss per bend, against the cut-back line
 //   coupler        one input, two outputs; a sweep of coupling length and gap: the coupling law
 //   ring           all-pass ring on a loop-back; a sweep of the gap: quality factor and coupling
-//   interferometer two couplers and a heater on one arm: the heater power per pi
+//   interferometer two couplers and a heater on one arm, with metal traces to two bond pads at the top edge
+//                  of the die: the heater power per pi
 //
 // Geometry uses the same layers, widths and rules as the circuit layout (gds.ts). Each block has a
 // two-digit number drawn as polygons on the label layer (text elements do not print); the list
@@ -17,7 +18,7 @@
 import { GC, GC_LENGTH, type Layout, type LayoutCheck, type Shape, defaultGdsOptions, layoutProcesses, sbendLength, sbendRadius } from "./gds";
 
 type Point = [number, number];
-const PITCH = 127, HEATER_WIDTH = 2.5, PAD = 100, PAD_CLEAR = 12, LEAD = 11;
+const PITCH = 127, HEATER_WIDTH = 2.5, PAD = 100, PAD_PITCH = 200, PAD_CLEAR = 12, LEAD = 11, TRACE = 20;
 
 export interface TestStructure {
   number: number;
@@ -136,9 +137,16 @@ export function calibrationChip(): TestChip {
       if (heater > 0 && i === 0) {
         const x0 = upper.x + PAD + 20, x1 = x0 + heater;
         shapes.push({ kind: "path", layer: "heater", width: HEATER_WIDTH, points: [[x0, 0], [x1, 0]] });
-        for (const [x, px] of [[x0 - LEAD / 2, x0 - PAD], [x1 + LEAD / 2, x1]] as const) {
+        // Two bond pads in a row on a fixed pitch, centred over the heater. A metal trace runs from each heater
+        // lead straight up, then sideways into its pad. This block is placed at the top of the die, so the
+        // pads end at the layout margin from the edge of the design area.
+        const xm = (x0 + x1) / 2, yt = PAD_CLEAR + 40; // centre line of the sideways run
+        for (const side of [-1, 1]) {
+          const x = side < 0 ? x0 - LEAD / 2 : x1 + LEAD / 2, xp = xm + (side * PAD_PITCH) / 2;
           shapes.push({ kind: "polygon", layer: "heater", points: rect(x - LEAD / 2, -HEATER_WIDTH / 2, x + LEAD / 2, PAD_CLEAR + LEAD) });
-          shapes.push({ kind: "polygon", layer: "metal", points: rect(px, PAD_CLEAR, px + PAD, PAD_CLEAR + PAD) });
+          shapes.push({ kind: "polygon", layer: "metal", points: rect(x - TRACE / 2, PAD_CLEAR, x + TRACE / 2, yt + TRACE / 2) });
+          shapes.push({ kind: "polygon", layer: "metal", points: rect(Math.min(x, xp) - TRACE / 2, yt - TRACE / 2, Math.max(x, xp) + TRACE / 2, yt + TRACE / 2) });
+          shapes.push({ kind: "polygon", layer: "metal", points: rect(xp - PAD / 2, yt - TRACE / 2, xp + PAD / 2, yt - TRACE / 2 + PAD) });
         }
         upper.straight(heater + 2 * PAD + 40);
         lower.straight(heater + 2 * PAD + 40);
@@ -153,7 +161,7 @@ export function calibrationChip(): TestChip {
     const title = heater > 0
       ? `Interferometer: two couplers (gap ${gap} um, length ${lc} um) and a ${heater} um heater on one arm`
       : `Coupler: gap ${gap} um, coupling length ${lc} um`;
-    return block(heater > 0 ? "mzi" : "coupler", title, heater > 0 ? { gap_um: gap, coupling_length_um: lc, heater_length_um: heater } : { gap_um: gap, coupling_length_um: lc },
+    return block(heater > 0 ? "mzi" : "coupler", title, heater > 0 ? { gap_um: gap, coupling_length_um: lc, heater_length_um: heater, pad_um: PAD, pad_pitch_um: PAD_PITCH } : { gap_um: gap, coupling_length_um: lc },
       shapes, upper, { 0: "in", [crossCh]: "cross", [throughCh]: "through" }, [lower], gap);
   };
 
@@ -170,11 +178,10 @@ export function calibrationChip(): TestChip {
   const blocks: Block[][] = [
     // column 1: propagation and bend loss. Every cut-back has the same bends; only the straights differ.
     [...[500, 1500, 3000, 5000].map((s) => serpentine("cutback", s, 10, R)), serpentine("bends", 200, 40, RMIN)],
-    // column 2: gratings, couplers, rings, heater
-    [loopback(), loopback(),
+    // column 2: the heated interferometer first, so that its pads are at the top edge of the die; then gratings, couplers, rings
+    [twoOutput(0.3, 30, 300), loopback(), loopback(),
       ...[0, 15, 30, 60, 120].map((lc) => twoOutput(0.3, lc)), twoOutput(0.25, 30), twoOutput(0.4, 30),
-      ...[0.3, 0.4, 0.5, 0.6].map((g) => ring(g, 113)),
-      twoOutput(0.3, 30, 300)],
+      ...[0.3, 0.4, 0.5, 0.6].map((g) => ring(g, 113))],
   ];
 
   // seven-segment digits as polygons on the label layer, to the left of the gratings
@@ -232,6 +239,12 @@ export function calibrationChip(): TestChip {
     { name: "Layout long side", value: Math.max(wide, high) / 1000, limit: area[0] / 1000, unit: "mm", ok: Math.max(wide, high) <= area[0], max: true, detail: "the foundry's design area" },
     { name: "Layout short side", value: Math.min(wide, high) / 1000, limit: area[1] / 1000, unit: "mm", ok: Math.min(wide, high) <= area[1], max: true, detail: "the foundry's design area" },
   ];
+  const pads = shapes.filter((sh) => sh.layer === "metal" && sh.kind === "polygon");
+  if (pads.length) {
+    const edge = Math.min(...pads.map((sh) => bbox[3] - Math.max(...(sh.kind === "polygon" ? sh.points : []).map((q) => q[1]))));
+    checks.push({ name: "Pads to the die edge", value: edge, limit: 2 * MARGIN, unit: "um", ok: edge <= 2 * MARGIN + 1e-9, max: true, detail: "bond pads are in a row at the top edge" });
+    checks.push({ name: "Pad pitch", value: PAD_PITCH, limit: PAD + 10, unit: "um", ok: PAD_PITCH - PAD >= 10, detail: "the gap between pads must be at least 10 um" });
+  }
   const layout: Layout = {
     name: "Calibration chip", process: "cornerstone_sin300", rows: 1, turns: [], shapes, bbox, lanePitchUm: PITCH, footprints, waveguideWidthUm: w, ports: [], checks,
     notes: [
