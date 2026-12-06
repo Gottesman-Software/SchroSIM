@@ -33,6 +33,7 @@ The layout follows the desktop Studio: a two-row top bar (White/Black theme, a F
 - **Monte Carlo:** per-lane phase and transmission errors on every component and phase/loss gate, with mean ± std of ⟨n⟩, P(no click) and mean clicks.
 - **Files:** opens desktop Studio snapshots, SchroSIM IR circuits and `qpp-netlist/0.x` netlists (button or drop a file on the page). **Save** writes a desktop-compatible snapshot; **Export IR** writes a circuit for `schrosim-cli run`. The work in progress is kept in the browser's local storage.
 - **Examples:** a heralded pair source, two rings into an MZI mesh, a two-mode squeezer built from gates, and the 8-mode QPP-8 chip netlist.
+- **Background computation:** Monte Carlo, both sweeps and large joint-pattern tables run in a Web Worker, so the page stays responsive; each shows a progress bar and a Cancel button. The live run after every edit stays on the main thread. If a worker cannot be started the same code runs in the page instead.
 
 ## Physics and parity
 
@@ -42,6 +43,7 @@ The layout follows the desktop Studio: a two-row top bar (White/Black theme, a F
 | --- | --- |
 | `gaussian.ts` | `core-swift/Sources/SchroSIM` Gaussian gates and channels (hbar = 1, vacuum I/2, xp-interleaved) |
 | `photonic.ts` | `schrosim-studio/PhotonicComponents.swift`: components, device physics, gate expansion, validation, Monte Carlo perturbation |
+| `jobs.ts`, `worker.ts` | Web only: the long computations as jobs (`execute`), the Web Worker entry, progress and cancellation |
 | `netlist.ts` | the desktop netlist import |
 | `clicks.ts` | the desktop threshold-detector click statistics |
 | `circuit.ts` | the desktop materialization order and snapshot format |

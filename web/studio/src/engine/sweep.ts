@@ -13,7 +13,7 @@
 //   - the detector statistics of the full circuit.
 
 import { simulate } from "./gaussian";
-import { type CircuitDoc, materialize, simulateModes, spectralSummary } from "./circuit";
+import { type CircuitDoc, type Progress, materialize, simulateModes, spectralSummary } from "./circuit";
 import { C_UM_GHZ, type Detuning, detectorsOf } from "./photonic";
 import { clickStatisticsMulti } from "./clicks";
 import { pnrStatisticsMulti } from "./pnr";
@@ -67,7 +67,7 @@ export function transferColumn(doc: CircuitDoc, inputLane: number, detuning: Det
   return Array.from({ length: doc.modes }, (_, m) => [state.mean[2 * m], state.mean[2 * m + 1]] as [number, number]);
 }
 
-export function sweep(doc: CircuitDoc, options: SweepOptions): SweepResult {
+export function sweep(doc: CircuitDoc, options: SweepOptions, onProgress?: Progress): SweepResult {
   const t0 = performance.now();
   const n = Math.max(2, Math.round(options.points));
   const input = Math.min(Math.max(Math.round(options.inputLane), 0), doc.modes - 1);
@@ -75,6 +75,7 @@ export function sweep(doc: CircuitDoc, options: SweepOptions): SweepResult {
   const spectral = spectralSummary(doc);
   const points: SweepPoint[] = [];
   for (let i = 0; i < n; i++) {
+    onProgress?.(i, n);
     const wavelengthNm = options.centerNm - options.spanNm + (2 * options.spanNm * i) / (n - 1);
     const detuning = detuningAt(options.centerNm, wavelengthNm);
     const transmission = transferColumn(doc, input, detuning).map(([re, im]) => re * re + im * im);

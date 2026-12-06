@@ -2,7 +2,8 @@
 // statistics against wavelength) with a crosshair readout, and CSV export.
 import { useMemo, useState } from "react";
 import type { CircuitDoc } from "../engine/circuit";
-import { type SweepResult, defaultSweep, sweep, sweepCSV } from "../engine/sweep";
+import { type SweepResult, defaultSweep, sweepCSV } from "../engine/sweep";
+import { JobButton, useJob } from "./useJob";
 import { NumericParameterEditor } from "./Editor";
 import { LineChart, fileSlug, saveText } from "./LineChart";
 
@@ -48,14 +49,12 @@ export function SweepPanel({ doc, blocked, onLog }: { doc: CircuitDoc; blocked: 
   const [opts, setOpts] = useState(defaultSweep);
   const [quantity, setQuantity] = useState<Quantity>("transmission");
   const [result, setResult] = useState<SweepResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const job = useJob();
   const runSweep = () => {
-    setBusy(true);
-    setTimeout(() => {
-      const r = sweep(doc, opts);
-      setResult(r); setBusy(false);
+    job.run({ kind: "wavelengthSweep", doc, options: opts }, (r) => {
+      setResult(r);
       onLog(`wavelength_sweep center=${opts.centerNm}nm span=±${opts.spanNm}nm points=${r.options.points} input_lane=${r.options.inputLane} (${r.elapsedMs.toFixed(0)} ms)`);
-    }, 20);
+    });
   };
   const save = () => { if (result) saveText(`${fileSlug(doc.name)}.sweep.csv`, sweepCSV(result)); };
   const input = Math.min(opts.inputLane, doc.modes - 1);
@@ -83,7 +82,7 @@ export function SweepPanel({ doc, blocked, onLog }: { doc: CircuitDoc; blocked: 
             <button key={q} className={quantity === q ? "on" : ""} onClick={() => setQuantity(q)}>{label}</button>
           ))}
         </div>
-        <button className="btn prominent" disabled={blocked || busy} onClick={runSweep}>{busy ? "Running…" : "Run Sweep"}</button>
+        <JobButton job={job} label="Run Sweep" disabled={blocked} onRun={runSweep} />
         <button className="btn" disabled={!result} onClick={save}>Export CSV</button>
         {result && <span className="caption secondary">{result.options.points} points · {result.elapsedMs.toFixed(0)} ms</span>}
       </div>
