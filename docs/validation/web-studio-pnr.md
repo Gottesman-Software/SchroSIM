@@ -8,7 +8,7 @@ and heralded statistics. This page compares those numbers with two independent r
 ## Result
 
 - Reference library: thewalrus 0.22.0 (hafnian-based Fock probabilities of Gaussian states).
-- 577 compared values; largest absolute error 8.9e-16.
+- 1571 compared values; largest absolute error 8.9e-16.
 - CI fails if any value differs by more than 1e-11 (job `web-studio`).
 
 | Circuit | Quantity | Values | Max abs. error |
@@ -32,6 +32,22 @@ and heralded statistics. This page compares those numbers with two independent r
 | Closed forms | two-mode squeezing: photon-number correlation and pair distribution | 62 | 3.5e-16 |
 | Closed forms | heralded source: herald rate, heralded g2(0), single-photon probability, Klyshko efficiency | 5 | 6.7e-16 |
 | Closed forms | dark counts: P(N=0) equals threshold P(no click); mean shifts by -ln(1 - p_dark) | 3 | 3.3e-16 |
+| Gaussian gates (4 modes, displaced, mixed) | joint patterns on 4 detectors, up to 6 photons in total | 210 | 3.3e-16 |
+| Gaussian gates (4 modes, displaced, mixed) | pattern sums per total photon number vs generating function (4 detectors) | 7 | 2.5e-16 |
+| Gaussian gates (4 modes, displaced, mixed) | joint patterns on 2 detectors, up to 9 photons in total | 55 | 1.1e-16 |
+| Gaussian gates (4 modes, displaced, mixed) | pattern sums per total photon number vs generating function (2 detectors) | 10 | 2.2e-16 |
+| Gaussian gates (4 modes, displaced, mixed) | joint patterns on 1 detector, up to 10 photons in total | 11 | 1.4e-17 |
+| Gaussian gates (4 modes, displaced, mixed) | pattern sums per total photon number vs generating function (1 detector) | 11 | 1.2e-16 |
+| Heralded pair source (ring, Bragg, AMZI) | joint patterns on 2 detectors, up to 10 photons in total | 66 | 1.2e-16 |
+| Heralded pair source (ring, Bragg, AMZI) | pattern sums per total photon number vs generating function (2 detectors) | 11 | 1.1e-16 |
+| QPP-8 chip (8 modes, 600 IR gates) | joint patterns on 8 detectors, up to 4 photons in total | 495 | 4.9e-17 |
+| QPP-8 chip (8 modes, 600 IR gates) | pattern sums per total photon number vs generating function (8 detectors) | 5 | 1.8e-16 |
+| QPP-8 chip (8 modes, 600 IR gates) | joint patterns on 3 detectors, up to 6 photons in total | 84 | 9.0e-17 |
+| QPP-8 chip (8 modes, 600 IR gates) | pattern sums per total photon number vs generating function (3 detectors) | 7 | 2.8e-17 |
+| Gaussian gates (4 modes, displaced, mixed) | patterns with one lit detector vs P(n, vacuum elsewhere) | 9 | 1.1e-16 |
+| Three spectral modes, dark counts | P(0, 0) vs threshold no-click probability | 1 | 5.6e-17 |
+| Three spectral modes, dark counts | pattern sums per total photon number vs PNR total distribution | 11 | 1.9e-16 |
+| Three spectral modes, dark counts | P(1, 0) vs heralded statistics | 1 | 9.7e-17 |
 
 The three circuits are the final states of `schrosim-cli run --compute-backend cpu`, so the chain is:
 Swift runtime state (checked against the TypeScript engine to 1e-12) and then photon statistics
@@ -52,6 +68,11 @@ The two sides use different algorithms, which is what makes the comparison meani
 - Means, variances and g2 correlations come directly from the covariance matrix (Wick's theorem), not from
   the truncated distributions.
 - Heralded statistics condition on a threshold click: P(n, click) = P(n) - P(n, no click).
+- **Joint patterns** P(n_1, ..., n_k) use the loop-hafnian formula, as The Walrus does, but not its algorithm:
+  SchroSIM builds one table with the recurrence L(m) = gamma_i L(m - e_i) + sum_j A_ij (m - e_i)_j L(m - e_i - e_j)
+  over multiplicities m, which yields every pattern up to a total photon number at once. They are checked
+  pattern by pattern against The Walrus, and their sums per total photon number against the generating-function
+  engine above, which shares no code with the table.
 - Dark counts are an independent Poisson background with mean -ln(1 - p_dark), which reduces to the factor
   (1 - p_dark) used for threshold clicks.
 
@@ -76,7 +97,10 @@ python3 -m venv .venv && .venv/bin/pip install thewalrus numpy
 ## Scope
 
 - Covered: Gaussian states with loss, displacement and thermal noise; any number of detectors.
-- Not covered yet: full joint photon-number patterns across many detectors (GBS sampling), spectral
-  (multi-mode) purity of sources, and non-Gaussian states. These need the Fock or hybrid backend.
+- Joint patterns are exact probabilities of every pattern up to a chosen total photon number, for up to
+  16 detectors. The total is limited by table size (for example 12 photons on 2 detectors, 10 on 4, 4 on 8),
+  and the page reports how much probability the listed patterns carry. Drawing samples is not included.
+- Not covered yet: non-Gaussian states, which need the Fock or hybrid backend. Spectral (multi-mode) purity
+  is on its own page, [Spectral Purity Validation](web-studio-spectral.md).
 - Strawberry Fields is not a separate reference here: its Gaussian backend computes these quantities
   with The Walrus.

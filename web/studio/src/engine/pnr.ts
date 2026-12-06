@@ -167,7 +167,7 @@ function sub(cov: Float64Array, dim: number, idx: number[]): Float64Array {
 }
 
 /** Poisson mean of the dark-count background that gives a per-gate dark-click probability p. */
-const darkMean = (p: number) => (p > 0 ? -Math.log(1 - Math.min(p, 1 - 1e-15)) : 0);
+export const darkMean = (p: number) => (p > 0 ? -Math.log(1 - Math.min(p, 1 - 1e-15)) : 0);
 
 // ---------------------------------------------------------------- moments
 

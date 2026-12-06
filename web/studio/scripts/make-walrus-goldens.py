@@ -48,7 +48,17 @@ def total_by_enumeration(mu, cov, modes, nmax):
     return out
 
 
-def case(name, marginals, conditionals, totals, cutoff=14):
+def patterns(mu, cov, modes, nmax):
+    """Every joint pattern on `modes` with at most nmax photons in total: [n_1, ..., n_k, probability]."""
+    m, c = twq.reduced_gaussian(mu, cov, list(modes))
+    out = []
+    for pattern in itertools.product(range(nmax + 1), repeat=len(modes)):
+        if sum(pattern) <= nmax:
+            out.append([*pattern, float(np.real(twq.density_matrix_element(m, c, list(pattern), list(pattern), hbar=HBAR)))])
+    return out
+
+
+def case(name, marginals, conditionals, totals, joints=(), cutoff=14):
     mu, cov, n = load(name)
     out = {"modes": n, "marginals": [], "conditionals": [], "totals": []}
     for mode in marginals:
@@ -65,6 +75,7 @@ def case(name, marginals, conditionals, totals, cutoff=14):
         out["conditionals"].append({"signal": signal, "vacuum": vacuum, "probabilities": probs})
     for modes, nmax in totals:
         out["totals"].append({"modes": modes, "probabilities": total_by_enumeration(mu, cov, modes, nmax)})
+    out["joint"] = [{"modes": modes, "max_photons": nmax, "patterns": patterns(mu, cov, modes, nmax)} for modes, nmax in joints]
     means = twq.photon_number_mean_vector(mu, cov, hbar=HBAR)
     covmat = twq.photon_number_covmat(mu, cov, hbar=HBAR)
     out["photon_number_mean"] = np.real(means).tolist()
@@ -77,12 +88,12 @@ result = {
     "hbar": HBAR,
     # 4 modes, every Gaussian gate type, displaced and mixed
     "gates": case("gates", marginals=[0, 1, 2, 3], conditionals=[(0, [1]), (2, [3]), (3, [0]), (1, [0, 2])],
-                  totals=[([0, 1], 8), ([0, 1, 2, 3], 6)]),
+                  totals=[([0, 1], 8), ([0, 1, 2, 3], 6)], joints=[([0, 1, 2, 3], 6), ([1, 3], 9), ([2], 10)]),
     # heralded pair source: ring, Bragg filter, AMZI demux, two SNSPDs
-    "chain": case("chain", marginals=[0, 1], conditionals=[(0, [1]), (1, [0])], totals=[([0, 1], 10)]),
+    "chain": case("chain", marginals=[0, 1], conditionals=[(0, [1]), (1, [0])], totals=[([0, 1], 10)], joints=[([0, 1], 10)]),
     # QPP-8 chip: 4 rings into a 28-MZI mesh, 8 SNSPDs
     "qpp8": case("qpp8", marginals=[0, 3, 7], conditionals=[(0, [1]), (5, [2]), (4, [0, 7])],
-                 totals=[([0, 1, 2], 8), (list(range(8)), 5)]),
+                 totals=[([0, 1, 2], 8), (list(range(8)), 5)], joints=[(list(range(8)), 4), ([1, 4, 6], 6)]),
 }
 (GOLDENS / "walrus.json").write_text(json.dumps(result, indent=1) + "\n")
 print(f"wrote {GOLDENS / 'walrus.json'} with {result['reference']}")

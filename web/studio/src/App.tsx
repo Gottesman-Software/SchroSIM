@@ -6,6 +6,7 @@ import { decodeShare, encodeShare, shareToken } from "./share";
 import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
 import { layoutOf, writeGDS } from "./engine/gds";
+import { jointPatterns } from "./engine/patterns";
 import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
 import { Icon } from "./ui/icons";
 import { LeftRail } from "./ui/LeftRail";
@@ -285,6 +286,7 @@ export function App() {
         covariance: r.state.covariance(),
         clicks: r.clicks,
         photon_numbers: r.pnr,
+        photon_patterns: jointPatterns(r.states, r.detectors),
         spectral: r.spectral,
         // with spectral modes on, `mean` and `covariance` above are the first Schmidt mode
         spectral_states: r.spectral ? r.states.map((st) => ({ mean: Array.from(st.mean), covariance: st.covariance() })) : undefined,
