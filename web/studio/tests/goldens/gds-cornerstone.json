@@ -1,0 +1,81 @@
+{
+ "reference": "gdstk 1.0.2",
+ "cell": "HERALDED_PAIR_SOURCE",
+ "unit_m": 9.999999999999997e-07,
+ "precision_m": 9.999999999999999e-10,
+ "bbox_um": [
+  -250.04,
+  -11100.61,
+  15199.960000000001,
+  369.39
+ ],
+ "layers": {
+  "203/0": {
+   "layer": 203,
+   "datatype": 0,
+   "paths": 11,
+   "polygons": 118,
+   "texts": 0,
+   "pathLengthUm": 4170.28051769331
+  },
+  "39/0": {
+   "layer": 39,
+   "datatype": 0,
+   "paths": 1,
+   "polygons": 2,
+   "texts": 0,
+   "pathLengthUm": 240.0
+  },
+  "41/0": {
+   "layer": 41,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 2,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "204/0": {
+   "layer": 204,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 88,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "99/0": {
+   "layer": 99,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 1,
+   "texts": 0,
+   "pathLengthUm": 0.0
+  },
+  "100/0": {
+   "layer": 100,
+   "datatype": 0,
+   "paths": 0,
+   "polygons": 0,
+   "texts": 8,
+   "pathLengthUm": 0.0
+  }
+ },
+ "path_widths_um": {
+  "203/0": [
+   1.2
+  ],
+  "39/0": [
+   2.5
+  ]
+ },
+ "ring_radius_um": 112.9999381653981,
+ "labels": [
+  "Heralded pair source | SchroSIM layout draft | CORNERSTONE SiN 300 nm layers | NITRIDE 1.2 um | no foundry DRC",
+  "bragg",
+  "demux",
+  "idler",
+  "in0",
+  "in1",
+  "ring",
+  "signal"
+ ]
+}

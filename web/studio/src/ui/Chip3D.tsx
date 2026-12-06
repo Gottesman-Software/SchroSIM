@@ -2,14 +2,13 @@
 // (chip3d/scene.ts, with three.js) is fetched when this view is first opened.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CircuitDoc } from "../engine/circuit";
-import { layoutOf } from "../engine/gds";
+import { type ProcessId, layoutOf, layoutProcesses } from "../engine/gds";
 import type { ChipScene, SceneOptions } from "./chip3d/scene";
 
-interface Props { doc: CircuitDoc; selected: string | null; onSelect: (id: string | null) => void }
+interface Props { doc: CircuitDoc; process: ProcessId; selected: string | null; onSelect: (id: string | null) => void }
 
-const STACK_NOTE = "Si substrate · 4 µm oxide · 0.8 µm SiN core · 3 µm oxide · heater · via stack · top-metal pads";
-
-export function Chip3D({ doc, selected, onSelect }: Props) {
+export function Chip3D({ doc, process, selected, onSelect }: Props) {
+  const proc = layoutProcesses[process];
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<ChipScene | null>(null);
   const select = useRef(onSelect);
@@ -18,7 +17,7 @@ export function Chip3D({ doc, selected, onSelect }: Props) {
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [hover, setHover] = useState<string | null>(null);
   // the layout depends on the components, the lane count and the name only
-  const layout = useMemo(() => layoutOf(doc), [doc.components, doc.gates, doc.modes, doc.name, doc.process]); // eslint-disable-line react-hooks/exhaustive-deps
+  const layout = useMemo(() => layoutOf(doc, null, process), [doc.components, doc.gates, doc.modes, doc.name, doc.process, process]); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useRef({ layout, options, selected });
   latest.current = { layout, options, selected };
 
@@ -60,15 +59,15 @@ export function Chip3D({ doc, selected, onSelect }: Props) {
       </div>
       <div className="chip3d-info">
         <div><b>{doc.name}</b> · die {mm(x1 - x0)} × {mm(y1 - y0)} mm · lane pitch {layout.lanePitchUm.toFixed(0)} µm · waveguide {layout.waveguideWidthUm} µm</div>
-        <div>In the plane: to scale, as in the GDS export (gdsfactory generic layers). Heights: {options.heightScale === 1 ? "true" : `× ${options.heightScale}`}. Stack (assumed): {STACK_NOTE}.</div>
+        <div>In the plane: to scale, as in the GDS export ({proc.name} layers). Heights: {options.heightScale === 1 ? "true" : `× ${options.heightScale}`}. Stack: {proc.stackNote}.</div>
         {options.light && <div>The moving light is decoration, not a field simulation.</div>}
         <div>
           Layout checks: {layout.checks.map((c) => (
             <span key={c.name} title={c.detail} style={{ marginRight: 10, color: c.ok ? undefined : "#fca5a5" }}>
-              {c.ok ? "✓" : "✗"} {c.name.toLowerCase()} {c.unit ? `${c.value.toFixed(c.value < 10 ? 2 : 0)} ${c.unit}` : c.value}
+              {c.ok ? "✓" : "✗"} {c.name.toLowerCase()} {c.unit ? `${c.value.toFixed(c.value < 10 ? 2 : 0)} ${c.unit}` : c.value}{c.max && !c.ok ? ` (limit ${c.limit} ${c.unit})` : ""}
             </span>
           ))}
-          <span>(this tool's own checks, not a foundry DRC)</span>
+          <span>(this tool's own checks against {proc.source}; not a foundry DRC)</span>
         </div>
         {layout.notes.map((n) => <div key={n}>{n}</div>)}
         <div>{hover ?? "Drag to orbit · right-drag to pan · scroll to zoom · click a device to inspect it"}</div>

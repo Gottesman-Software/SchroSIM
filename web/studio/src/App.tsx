@@ -6,7 +6,7 @@ import { examples, pairSource } from "./examples";
 import { decodeShare, encodeShare, shareToken } from "./share";
 import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
-import { layoutOf, writeGDS } from "./engine/gds";
+import { type ProcessId, layoutOf, layoutProcesses, writeGDS } from "./engine/gds";
 import { jointPatterns } from "./engine/patterns";
 import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
 import { Icon } from "./ui/icons";
@@ -16,6 +16,7 @@ import { type ViewFlags, Workspace } from "./ui/Workspace";
 
 const STORAGE_KEY = "schrosim-web-studio:doc";
 const THEME_KEY = "schrosim-web-studio:theme";
+const PROCESS_KEY = "schrosim-web-studio:layout-process";
 /** Above this many detectors the click statistics get slow, so runs wait for the Run button. */
 const AUTO_RUN_DETECTOR_LIMIT = 12;
 
@@ -105,6 +106,8 @@ export function App() {
   const { state, dispatch } = useEditor(loadSaved);
   const { doc, selected } = state;
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem(THEME_KEY) as Theme) || "black");
+  const [layoutProcess, setLayoutProcessState] = useState<ProcessId>(() => { const p = localStorage.getItem(PROCESS_KEY); return p && p in layoutProcesses ? (p as ProcessId) : "generic"; });
+  const setLayoutProcess = (p: ProcessId) => { setLayoutProcessState(p); localStorage.setItem(PROCESS_KEY, p); };
   const [armed, setArmed] = useState<{ isComponent: boolean; kind: string } | null>(null);
   const [selectedMode, setSelectedMode] = useState<number | null>(null);
   const [flags, setFlags] = useState<ViewFlags>({ grid: true, connector: true, photon: true, selection: true, validation: true });
@@ -325,13 +328,13 @@ export function App() {
     download(`${slug(doc.name)}.ir.json`, irDocument(seeded));
   };
   const exportGDS = () => {
-    const layout = layoutOf(doc);
+    const layout = layoutOf(doc, null, layoutProcess);
     const bytes = writeGDS(layout);
     downloadBytes(`${slug(doc.name)}.gds`, bytes, "application/octet-stream");
     const [x0, y0, x1, y1] = layout.bbox;
     log("export.gds", `${slug(doc.name)}.gds  ${(x1 - x0).toFixed(0)} x ${(y1 - y0).toFixed(0)} um, ${layout.shapes.length} shapes, ${bytes.length} bytes`);
     const failed = layout.checks.filter((c) => !c.ok).length;
-    notify([`Exported GDS layout draft (gdsfactory generic layers; ${layout.checks.length - failed} of ${layout.checks.length} own checks pass; no foundry DRC).`, ...layout.notes].join(" "), failed > 0);
+    notify([`Exported GDS layout draft (${layoutProcesses[layoutProcess].name} layers; ${layout.checks.length - failed} of ${layout.checks.length} own checks pass; no foundry DRC).`, ...layout.notes].join(" "), failed > 0);
     log("export.ir", `${slug(doc.name)}.ir.json`);
   };
   const deleteSelection = () => {
@@ -445,7 +448,7 @@ export function App() {
       </header>
       <div className="main">
         <LeftRail armed={armed} onArm={setArmed} />
-        <Workspace doc={doc} selected={selected} selectedMode={selectedMode} issues={issues} armed={armed} flags={flags} setFlags={setFlags}
+        <Workspace layoutProcess={layoutProcess} setLayoutProcess={setLayoutProcess} doc={doc} selected={selected} selectedMode={selectedMode} issues={issues} armed={armed} flags={flags} setFlags={setFlags}
           dispatch={dispatch}
           onSelectMode={(m) => { setSelectedMode(m); if (m !== null) { dispatch({ type: "select", id: null }); setInspectorTab("selection"); } }}
           onPlaced={() => setArmed(null)} />

@@ -14,6 +14,14 @@
 // geometry. What is not drawn: routing waveguides to their length (the value is kept in a text
 // label), metal routing from the pads, and cell hierarchy (one flat cell).
 //
+// A second target, CORNERSTONE SiN 300 nm (University of Southampton MPW), follows that foundry's
+// published design guide (Silicon Nitride 300 nm MPW #11, July 2025) and its open gdsfactory kit
+// (gdsfactory/cspdk, cspdk.sin300): layers 203/0 nitride, 204/0 nitride etch, 39/0 heater filament,
+// 41/0 contact pad, 99/0 cell outline, 100/0 labels; 1.2 um waveguide, 30 um bend radius, 250 nm
+// minimum feature and gap, pads straight on the heater layer (no vias), grating couplers for light
+// in and out (period 1.32 um, 22 periods, 200 um taper, 11 um wide, as in the kit's cell), and no
+// detector layer: a detector lane ends at a grating coupler and the detector is off the chip.
+//
 // `checks` reports this file's own geometric checks. It is not a foundry design-rule check.
 //
 // Coordinates are micrometres, x along the slots and y downwards in lane order (lane 0 on top).
@@ -36,7 +44,50 @@ export const gdsLayers = {
   devrec: { layer: 68, datatype: 0, name: "DEVREC", purpose: "device outline" },
   port: { layer: 1, datatype: 10, name: "PORT", purpose: "optical port pins" },
 } as const;
-export type GdsLayer = keyof typeof gdsLayers;
+export type GdsLayer = keyof typeof gdsLayers | "etch";
+type LayerInfo = { layer: number; datatype: number; name: string; purpose: string };
+
+export type ProcessId = "generic" | "cornerstone_sin300";
+/** Layer thicknesses for the 3D view, um. */
+export interface LayerStack { box: number; core: number; topCladding: number; heater: number; via: number; metal: number }
+export interface LayoutProcess {
+  id: ProcessId;
+  name: string;
+  /** Where the layer numbers and rules come from. */
+  source: string;
+  /** Layers the process has. A shape on a layer that is missing here is not drawn. */
+  layers: Partial<Record<GdsLayer, LayerInfo>>;
+  /** Light in and out: inverse tapers at the facets, or grating couplers. */
+  io: "edge" | "grating";
+  /** Smallest gap between two contact pads, um (0: they only must not overlap). */
+  padGapUm: number;
+  /** Largest layout the foundry accepts: [long side, short side], um. */
+  designAreaUm?: [number, number];
+  /** Thicknesses for the 3D view; `stackNote` says which are from the foundry and which are assumed. */
+  stack: LayerStack;
+  stackNote: string;
+}
+export const layoutProcesses: Record<ProcessId, LayoutProcess> = {
+  generic: {
+    id: "generic", name: "Generic (gdsfactory generic PDK)", source: "gdsfactory generic PDK", layers: gdsLayers, io: "edge", padGapUm: 0,
+    stack: { box: 4.0, core: 0.8, topCladding: 3.0, heater: 0.4, via: 1.5, metal: 1.0 },
+    stackNote: "Si substrate · 4 µm oxide · 0.8 µm SiN core · 3 µm oxide · heater · via stack · top-metal pads (all assumed)",
+  },
+  cornerstone_sin300: {
+    id: "cornerstone_sin300", name: "CORNERSTONE SiN 300 nm", source: "CORNERSTONE SiN 300 nm MPW #11 design guidelines (July 2025) and gdsfactory/cspdk",
+    layers: {
+      waveguide: { layer: 203, datatype: 0, name: "NITRIDE", purpose: "silicon nitride that stays (light field)" },
+      etch: { layer: 204, datatype: 0, name: "NITRIDE_ETCH", purpose: "silicon nitride etched away (dark field): grating trenches" },
+      heater: { layer: 39, datatype: 0, name: "HEATER", purpose: "heater filament and its leads" },
+      metal: { layer: 41, datatype: 0, name: "PAD", purpose: "heater contact pads" },
+      label: { layer: 100, datatype: 0, name: "LBL", purpose: "labels (text)" },
+      floorplan: { layer: 99, datatype: 0, name: "FLOORPLAN", purpose: "cell outline" },
+    },
+    io: "grating", padGapUm: 10, designAreaUm: [15450, 11470],
+    stack: { box: 3.0, core: 0.3, topCladding: 2.0, heater: 0.15, via: 0, metal: 0.22 },
+    stackNote: "Si substrate · oxide (3 µm assumed) · 0.3 µm LPCVD SiN core · 2 µm oxide · heater · pads on the heater layer",
+  },
+};
 
 export interface GdsOptions {
   /** Waveguide core width, um. */
@@ -55,10 +106,13 @@ export interface GdsOptions {
   braggPeriodUm: number;
   braggCorrugationUm: number;
 }
-export const defaultGdsOptions = (): GdsOptions => ({
-  waveguideWidthUm: 1.0, ringGapUm: 0.3, minBendRadiusUm: 100, minGapUm: 0.2, minWidthUm: 0.1,
-  edgeTipWidthUm: 0.2, edgeTaperLengthUm: 100, braggPeriodUm: 0.5, braggCorrugationUm: 0.1,
-});
+export const defaultGdsOptions = (process: ProcessId = "generic"): GdsOptions => (process === "cornerstone_sin300"
+  // width and radius: the kit's C-band strip waveguide; minimum feature and gap: the design guide's table 2.
+  // The Bragg values are the coarsest the 250 nm rule allows, not a designed filter.
+  ? { waveguideWidthUm: 1.2, ringGapUm: 0.3, minBendRadiusUm: 30, minGapUm: 0.25, minWidthUm: 0.25,
+      edgeTipWidthUm: 0.25, edgeTaperLengthUm: 200, braggPeriodUm: 0.5, braggCorrugationUm: 0.5 }
+  : { waveguideWidthUm: 1.0, ringGapUm: 0.3, minBendRadiusUm: 100, minGapUm: 0.2, minWidthUm: 0.1,
+      edgeTipWidthUm: 0.2, edgeTaperLengthUm: 100, braggPeriodUm: 0.5, braggCorrugationUm: 0.1 });
 
 type Point = [number, number];
 export type Shape =
@@ -66,10 +120,12 @@ export type Shape =
   | { kind: "polygon"; layer: GdsLayer; points: Point[] }
   | { kind: "text"; layer: GdsLayer; at: Point; text: string; height: number };
 
-export interface LayoutCheck { name: string; value: number; limit: number; unit: string; ok: boolean; detail?: string }
+export interface LayoutCheck { name: string; value: number; limit: number; unit: string; ok: boolean; detail?: string; /** The limit is an upper limit. */ max?: boolean }
 
 export interface Layout {
   name: string;
+  /** The process the layout is drawn for. */
+  process: ProcessId;
   shapes: Shape[];
   /** [xmin, ymin, xmax, ymax] of the die outline, um. */
   bbox: [number, number, number, number];
@@ -88,6 +144,9 @@ export interface Layout {
 
 const HEATER_WIDTH = 2.5, PAD = 100, PAD_OPEN_INSET = 5, VIA = 11, PAD_CLEAR = 12, MIN_PITCH = 127, LABEL = 10;
 const WIRE = 0.1, WIRE_PITCH = 0.4, WIRE_LENGTH = 40, PIN = 0.1;
+// grating coupler, as the cspdk.sin300 cell grating_coupler_rectangular_nc: trenches on the etch layer in a nitride slab
+const GC = { period: 1.32, periods: 22, fill: 0.5, width: 11, taper: 200 };
+const GC_LENGTH = GC.taper + GC.periods * GC.period + 1;
 
 /** Sine S-bend from (x0, y0) to (x1, y1), excluding the first point. Its smallest radius is 2 L^2 / (pi^2 |dy|), at the two ends. */
 function sbend(x0: number, y0: number, x1: number, y1: number, n = 48): Point[] {
@@ -126,15 +185,18 @@ export function detourDepth(extra: number, R: number): number {
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
-export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOptions()): Layout {
+export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, processId: ProcessId = "generic"): Layout {
+  const proc = layoutProcesses[processId], options = given ?? defaultGdsOptions(processId), grating = proc.io === "grating";
   const w = options.waveguideWidthUm, ringGap = options.ringGapUm, R = options.minBendRadiusUm;
-  const shapes: Shape[] = [];
+  const drawn: Shape[] = [];
+  // shapes on a layer the process does not have are dropped
+  const shapes = { push: (s: Shape) => { if (proc.layers[s.layer]) drawn.push(s); } };
   const notes: string[] = [];
   const footprints: Layout["footprints"] = [];
   const ports: Layout["ports"] = [];
   const maxRadius = Math.max(0, ...doc.components.filter((c) => c.kind === "ring_sfwm").map((c) => value(c, "radius_um")));
   const pitch = Math.max(MIN_PITCH, 2 * maxRadius + 2 * w + ringGap + 10);
-  const MARGIN = options.edgeTaperLengthUm;
+  const MARGIN = grating ? GC_LENGTH + 20 : options.edgeTaperLengthUm;
   const y = (mode: number) => -mode * pitch;
 
   // what the checks look at
@@ -204,8 +266,21 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
       case "waveguide": return 100;
       case "bragg_filter": return Math.max(v("length_um"), 20);
       case "amzi_demux": return 2 * couplerLength(v("dc_length_um"), v("dc_gap_um")) + Math.max(240 + 2 * HEATER_SIDE, 2 * detourOf(c).L + 40);
-      case "snspd": return 2 * PAD + WIRE_LENGTH + 50;
+      case "snspd": return grating ? GC_LENGTH + 40 : 2 * PAD + WIRE_LENGTH + 50;
     }
+  };
+
+  /** Grating coupler on the waveguide ending at (x, yy), opening towards `dir` (+1: right, -1: left). */
+  let gratings = 0;
+  const gratingCoupler = (x: number, yy: number, dir: 1 | -1) => {
+    const xg = x + dir * GC.taper, xe = xg + dir * (GC.periods * GC.period + 1), h = GC.width / 2;
+    poly("waveguide", [[x, yy - w / 2], [xg, yy - h], [xg, yy + h], [x, yy + w / 2]]);
+    poly("waveguide", rect(Math.min(xg, xe), yy - h, Math.max(xg, xe), yy + h));
+    for (let k = 0; k < GC.periods; k++) {
+      const a = xg + dir * (k + 1 - GC.fill) * GC.period, b = xg + dir * (k + 1) * GC.period;
+      poly("etch", rect(Math.min(a, b), yy - h, Math.max(a, b), yy + h));
+    }
+    gratings++;
   };
 
   // Slot widths: the longest component in the slot.
@@ -291,6 +366,14 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
       }
       case "snspd": {
         for (const m of lanes(c)) {
+          if (m < doc.modes) ended[m] = Math.min(ended[m], c.slot);
+          if (grating) {
+            // no detector layer in this process: the lane leaves the chip through a grating coupler
+            wg([[xa, y(m)], [xa + 20, y(m)]]);
+            gratingCoupler(xa + 20, y(m), 1);
+            ports.push({ name: `det${m}`, lane: m, side: "out", at: [xa + 20 + GC_LENGTH, y(m)] });
+            continue;
+          }
           const yy = y(m), xw = xa + PAD + 10, half = WIRE_PITCH / 2;
           // the waveguide ends under the far end of the nanowire
           wg([[xa, yy], [xw + WIRE_LENGTH + 5, yy]]);
@@ -302,7 +385,6 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
           const xr = xw + WIRE_LENGTH + 20;
           poly("detector", [[xw, yy - half], [xw + WIRE, yy - half], [xr + VIA, yy - PAD_CLEAR], [xr + VIA, yy - PAD_CLEAR - VIA], [xr, yy - PAD_CLEAR - VIA]]);
           pad(xr, yy - PAD_CLEAR - PAD, xr + VIA / 2, yy - PAD_CLEAR - VIA / 2);
-          if (m < doc.modes) ended[m] = Math.min(ended[m], c.slot);
         }
         break;
       }
@@ -320,12 +402,22 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
   };
   for (let m = 0; m < doc.modes; m++) {
     if (!used[m]) continue;
-    taper(-MARGIN, 0, y(m));
-    pin(`in${m}`, m, "in", -MARGIN);
+    if (grating) {
+      gratingCoupler(0, y(m), -1);
+      ports.push({ name: `in${m}`, lane: m, side: "in", at: [-GC_LENGTH, y(m)] });
+      text(-GC_LENGTH, y(m) + GC.width, `in${m}`, LABEL * 0.6);
+    } else {
+      taper(-MARGIN, 0, y(m));
+      pin(`in${m}`, m, "in", -MARGIN);
+    }
     for (let s = 0; s < slots; s++) {
       if (!covered.has(`${m}:${s}`) && s < ended[m]) wg([[x0s[s], y(m)], [x0s[s] + widths[s], y(m)]]);
     }
-    if (ended[m] === Number.POSITIVE_INFINITY) {
+    if (ended[m] === Number.POSITIVE_INFINITY && grating) {
+      gratingCoupler(total, y(m), 1);
+      ports.push({ name: `out${m}`, lane: m, side: "out", at: [total + GC_LENGTH, y(m)] });
+      text(total + GC.taper, y(m) + GC.width, `out${m}`, LABEL * 0.6);
+    } else if (ended[m] === Number.POSITIVE_INFINITY) {
       taper(total + MARGIN, total, y(m));
       pin(`out${m}`, m, "out", total + MARGIN);
     }
@@ -337,8 +429,19 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
 
   const top = pitch / 2 + MARGIN, bottom = -(doc.modes - 1) * pitch - pitch / 2 - MARGIN;
   const bbox: [number, number, number, number] = [-MARGIN, bottom, total + MARGIN, top];
-  poly("floorplan", rect(bbox[0], bbox[1], bbox[2], bbox[3]));
-  text(bbox[0] + 10, bbox[3] - 10 - 2 * LABEL, `${doc.name} | SchroSIM layout draft | gdsfactory generic layers | WGN ${w} um | no foundry DRC`, 2 * LABEL);
+  // The outline is the foundry's design area when the process has one and the layout fits it (layout in the top-left corner).
+  const wide = bbox[2] - bbox[0], high = bbox[3] - bbox[1], area = proc.designAreaUm;
+  const fits = area !== undefined && wide <= area[0] && high <= area[1];
+  if (area && fits) poly("floorplan", rect(bbox[0], bbox[3] - area[1], bbox[0] + area[0], bbox[3]));
+  else poly("floorplan", rect(bbox[0], bbox[1], bbox[2], bbox[3]));
+  text(bbox[0] + 10, bbox[3] - 10 - 2 * LABEL, grating
+    ? `${doc.name} | SchroSIM layout draft | CORNERSTONE SiN 300 nm layers | NITRIDE ${w} um | no foundry DRC`
+    : `${doc.name} | SchroSIM layout draft | gdsfactory generic layers | WGN ${w} um | no foundry DRC`, 2 * LABEL);
+  if (grating) {
+    if (doc.components.some((c) => c.kind === "snspd")) notes.push("This process has no detector layer: each detector lane ends at a grating coupler, and the detector is off the chip.");
+    if (doc.components.some((c) => c.kind === "bragg_filter")) notes.push("The Bragg corrugation is the coarsest the 250 nm rule allows, not a designed filter.");
+    notes.push("Labels are GDS text elements and will not print. Before submission the top cell must be named Cell_<your institution>.");
+  }
 
   const checks: LayoutCheck[] = [];
   const atLeast = (name: string, v: number, limit: number, unit: string, detail?: string) => {
@@ -346,7 +449,12 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
   };
   atLeast("Smallest bend radius", minRadius, R, "um", "rings, coupler S-bends and the AMZI detour");
   atLeast("Smallest gap", minGap, options.minGapUm, "um", "couplers and ring to bus");
-  atLeast("Smallest feature width", Math.min(w - options.braggCorrugationUm, tip, WIRE), options.minWidthUm, "um", "waveguide, taper tip and nanowire");
+  if (grating) {
+    const hasBragg = doc.components.some((c) => c.kind === "bragg_filter");
+    const features = [w, HEATER_WIDTH, ...(gratings > 0 ? [GC.period * GC.fill, GC.period * (1 - GC.fill)] : []),
+      ...(hasBragg ? [w - options.braggCorrugationUm, options.braggCorrugationUm / 2, options.braggPeriodUm / 2] : [])];
+    atLeast("Smallest feature width", Math.min(...features), options.minWidthUm, "um", "waveguide, heater, grating trenches and ridges, Bragg teeth");
+  } else atLeast("Smallest feature width", Math.min(w - options.braggCorrugationUm, tip, WIRE), options.minWidthUm, "um", "waveguide, taper tip and nanowire");
   atLeast("Pad to the neighbouring waveguide", pitch - PAD_CLEAR - PAD, 10, "um", "top-metal pads sit beside their own lane");
   if (maxDetour > 0) atLeast("AMZI detour to the other arm", pitch - maxDetour, 10, "um", "the detour bends into the space between the two arms");
   let overlaps = 0;
@@ -354,9 +462,22 @@ export function layoutOf(doc: CircuitDoc, options: GdsOptions = defaultGdsOption
     if (Math.abs(pads[i][0] - pads[j][0]) < PAD - 1e-9 && Math.abs(pads[i][1] - pads[j][1]) < PAD - 1e-9) overlaps++;
   }
   if (pads.length > 0) checks.push({ name: "Pads that overlap", value: overlaps, limit: 0, unit: "", ok: overlaps === 0, detail: `${pads.length} pads` });
+  if (proc.padGapUm > 0 && pads.length > 1) {
+    let gap = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < pads.length; i++) for (let j = i + 1; j < pads.length; j++) {
+      const dx = Math.max(0, Math.abs(pads[i][0] - pads[j][0]) - PAD), dy = Math.max(0, Math.abs(pads[i][1] - pads[j][1]) - PAD);
+      gap = Math.min(gap, Math.hypot(dx, dy));
+    }
+    atLeast("Smallest gap between pads", gap, proc.padGapUm, "um", "contact pads of different heaters and of the two ends of one heater");
+  }
+  if (area) {
+    const long = Math.max(wide, high) / 1000, short = Math.min(wide, high) / 1000;
+    checks.push({ name: "Layout long side", value: long, limit: area[0] / 1000, unit: "mm", ok: long <= area[0] / 1000, max: true, detail: "the foundry's design area" });
+    checks.push({ name: "Layout short side", value: short, limit: area[1] / 1000, unit: "mm", ok: short <= area[1] / 1000, max: true, detail: "the foundry's design area" });
+  }
   for (const c of checks) if (!c.ok && c.unit === "")  notes.push(`Check failed: ${overlaps} pair${overlaps > 1 ? "s" : ""} of contact pads overlap.`);
-  for (const c of checks) if (!c.ok && c.unit !== "") notes.push(`Check failed: ${c.name.toLowerCase()} is ${c.value.toFixed(3)} ${c.unit}, below ${c.limit} ${c.unit}.`);
-  return { name: doc.name, shapes, bbox, lanePitchUm: pitch, footprints, waveguideWidthUm: w, ports, checks, notes };
+  for (const c of checks) if (!c.ok && c.unit !== "") notes.push(`Check failed: ${c.name.toLowerCase()} is ${c.value.toFixed(3)} ${c.unit}, ${c.max ? "above" : "below"} ${c.limit} ${c.unit}.`);
+  return { name: doc.name, process: processId, shapes: drawn, bbox, lanePitchUm: pitch, footprints, waveguideWidthUm: w, ports, checks, notes };
 }
 
 // ---------------------------------------------------------------- GDSII stream writer
@@ -441,7 +562,8 @@ export function writeGDS(layout: Layout, date = new Date()): Uint8Array {
   s.int16(R.BGNSTR, [...stamp, ...stamp]);
   s.ascii(R.STRNAME, gdsName(layout.name));
   for (const shape of layout.shapes) {
-    const l = gdsLayers[shape.layer];
+    const l = layoutProcesses[layout.process].layers[shape.layer];
+    if (!l) continue;
     if (shape.kind === "path") {
       s.record(R.PATH, 0);
       s.int16(R.LAYER, [l.layer]);
@@ -475,7 +597,8 @@ export function writeGDS(layout: Layout, date = new Date()): Uint8Array {
 export function layoutSummary(layout: Layout): Record<string, { layer: number; datatype: number; paths: number; polygons: number; texts: number; pathLengthUm: number }> {
   const out: ReturnType<typeof layoutSummary> = {};
   for (const shape of layout.shapes) {
-    const l = gdsLayers[shape.layer];
+    const l = layoutProcesses[layout.process].layers[shape.layer];
+    if (!l) continue;
     const row = (out[l.name] ??= { layer: l.layer, datatype: l.datatype, paths: 0, polygons: 0, texts: 0, pathLengthUm: 0 });
     if (shape.kind === "path") {
       row.paths++;

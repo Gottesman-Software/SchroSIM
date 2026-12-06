@@ -6,6 +6,7 @@ import { activeDrag, beginDrag, endDrag, readDrop } from "./drag";
 import { Icon, componentIcon } from "./icons";
 import { ChipLayout } from "./ChipLayout";
 import { Chip3D } from "./Chip3D";
+import { type ProcessId, layoutProcesses } from "../engine/gds";
 import { componentTint } from "./theme";
 
 // Desktop CenterWorkspaceView geometry (cards); the icon view uses narrower slots.
@@ -27,6 +28,9 @@ const sectionTint: Record<string, string> = { source: "var(--green)", gaussian: 
 export interface ViewFlags { grid: boolean; connector: boolean; photon: boolean; selection: boolean; validation: boolean }
 
 interface Props {
+  /** Fabrication process the chip layout (3D view and GDS export) is drawn for. */
+  layoutProcess: ProcessId;
+  setLayoutProcess: (p: ProcessId) => void;
   doc: CircuitDoc;
   selected: string | null;
   selectedMode: number | null;
@@ -128,7 +132,7 @@ function Minimap({ doc }: { doc: CircuitDoc }) {
   );
 }
 
-export function Workspace({ doc, selected, selectedMode, issues, armed, flags, setFlags, dispatch, onSelectMode, onPlaced }: Props) {
+export function Workspace({ doc, selected, selectedMode, issues, armed, flags, setFlags, dispatch, onSelectMode, onPlaced, layoutProcess, setLayoutProcess }: Props) {
   const [zoom, setZoom] = useState(1);
   const [chip3d, setChip3d] = useState(true);
   const [tip, setTip] = useState<{ x: number; y: number; title: string; sub: string } | null>(null);
@@ -367,6 +371,12 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
               <button className={chip3d ? "on" : ""} onClick={() => setChip3d(true)}>3D, to scale</button>
               <button className={chip3d ? "" : "on"} onClick={() => setChip3d(false)}>Schematic</button>
             </div>
+            <label className="check" title="The process the 3D view and the GDS export are drawn for: layer numbers, widths, couplers and rule checks.">
+              Process
+              <select className="select" value={layoutProcess} onChange={(e) => setLayoutProcess(e.target.value as ProcessId)}>
+                {Object.values(layoutProcesses).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
             <span className="caption secondary">Click a device to inspect it. Edit in Icons or Cards view.</span>
           </>
         )}
@@ -470,7 +480,7 @@ export function Workspace({ doc, selected, selectedMode, issues, armed, flags, s
       </div>
       {view === "chip" && (
         chip3d
-          ? <div className="viewport chip-viewport chip3d-viewport"><Chip3D doc={doc} selected={selected} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
+          ? <div className="viewport chip-viewport chip3d-viewport"><Chip3D doc={doc} process={layoutProcess} selected={selected} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
           : <div className="viewport chip-viewport"><ChipLayout doc={doc} selected={selected} zoom={zoom} onSelect={(id) => { onSelectMode(null); dispatch({ type: "select", id }); }} /></div>
       )}
       <Minimap doc={doc} />

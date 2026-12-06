@@ -15,10 +15,10 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import type { Layout, Shape } from "../../engine/gds";
+import { type Layout, type Shape, layoutProcesses } from "../../engine/gds";
 
 /** Layer stack, um above the top of the substrate (true values, before the height factor). */
-export const stack = {
+const baseStack = {
   substrateShown: 30, // silicon handle, cut short (a wafer is ~725 um)
   box: 4.0, // buried oxide under the core
   core: 0.8, // silicon nitride waveguide core
@@ -27,7 +27,8 @@ export const stack = {
   via: 1.5, // via stack between the heater level and the top metal
   metal: 1.0, // top metal: contact pads
   detector: 0.05, // nanowire film on the core (drawn thicker than the ~0.01 um film)
-} as const;
+};
+let stack = baseStack;
 
 export interface SceneOptions {
   /** Height factor: 1 = true heights. */
@@ -219,6 +220,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
     scene.add(content);
     footprints.length = 0;
     if (!layout) return;
+    stack = { ...baseStack, ...layoutProcesses[layout.process].stack };
     const k = options.heightScale;
     const zBox = stack.box * k, zCore = (stack.box + stack.core) * k, zTop = (stack.box + stack.core + stack.topCladding) * k;
     const [x0, y0, x1, y1] = layout.bbox;
@@ -249,7 +251,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
       return g;
     };
     for (const s of layout.shapes) {
-      if (s.kind === "text" || s.layer === "floorplan" || s.layer === "label") continue;
+      if (s.kind === "text" || s.layer === "floorplan" || s.layer === "label" || s.layer === "etch") continue;
       if (s.layer === "waveguide" && s.kind === "path") {
         ribbon(s.points, s.width, zBox, zCore, positions, along, indices, s.points[0][0]);
         for (let i = 0; i + 1 < s.points.length; i++) {
