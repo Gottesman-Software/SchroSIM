@@ -1,7 +1,8 @@
 import { gateModes } from "../engine/gaussian";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { type CircuitDoc, type MonteCarloResult, type RunResult, type Stat, isFockPath, materialize } from "../engine/circuit";
 import { detectorsOf } from "../engine/photonic";
+import { budgetOf } from "../engine/budget";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
 import { Icon } from "./icons";
 import { SweepPanel } from "./SweepPanel";
@@ -34,6 +35,8 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
   const gates = blocked ? 0 : materialize(doc).length;
   const d = blocked ? 0 : depth(doc);
   const detectors = detectorsOf(doc.components).length;
+  const budget = useMemo(() => budgetOf(doc), [doc.components, doc.process, doc.modes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dB = (v: number) => `${v.toFixed(2)} dB`;
   const runMc = () => {
     job.run({ kind: "monteCarlo", doc, options: { samples, phaseSigma, etaSigma, seed } }, (r) => {
       setMc(r);
@@ -93,6 +96,34 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
               </>
             ) : <div className="caption secondary">{blocked ? "Fix validation errors before running analysis." : "Run Monte Carlo to see the spread under fabrication noise."}</div>}
           </div>
+          {doc.components.length > 0 && (
+            <div className="card panel-box" aria-label="Loss and power budget">
+              <div className="headline">Loss and Power Budget</div>
+              <div className="caption secondary">Read from the same loss the simulation applies, with the process values in Circuit Config. Each lane is followed from its source (or the chip input) to its detector.</div>
+              {budget.worst ? (
+                <>
+                  <div className="subheadline">Worst detector lane: lane {budget.worst.lane}{budget.worst.source ? `, ${budget.worst.source}` : ""} to {budget.worst.detector}</div>
+                  {budget.worst.items.map((i) => <KeyValueRow key={i.label} title={i.label} value={dB(i.dB)} />)}
+                  <KeyValueRow title="Total" value={dB(budget.worst.totalDB)} />
+                  <KeyValueRow title="Photons that are detected" value={`${(budget.worst.transmission * 100).toFixed(1)} %`} />
+                  <KeyValueRow title="Largest measurable squeezing" value={Number.isFinite(budget.worst.squeezingLimitDB) ? dB(budget.worst.squeezingLimitDB) : "no limit"} />
+                  {budget.lanes.filter((l) => l.detector).length > 1 && (
+                    <KeyValueRow title="All detector lanes" value={budget.lanes.filter((l) => l.detector).map((l) => `${l.lane}: ${l.totalDB.toFixed(1)}`).join("  ")} />
+                  )}
+                </>
+              ) : <div className="caption secondary">No lane ends in a detector, so there is no source-to-detector loss to add up.</div>}
+              {budget.pumpFactor > 1 + 1e-9 && <KeyValueRow title="Pump energy needed at the fibre" value={`× ${budget.pumpFactor.toFixed(2)} (input coupler)`} />}
+              <div className="subheadline" style={{ marginTop: 6 }}>Heaters ({budget.heaters.count}, at {doc.process.heater_P_pi_mW} mW per π)</div>
+              {budget.heaters.count > 0 ? (
+                <>
+                  <KeyValueRow title="Total at the set phases" value={`${budget.heaters.setW.toFixed(2)} W`} />
+                  <KeyValueRow title="Largest single heater" value={`${budget.heaters.maxMW.toFixed(0)} mW`} />
+                  <KeyValueRow title="Total with every heater at π" value={`${budget.heaters.allPiW.toFixed(2)} W`} />
+                </>
+              ) : <div className="caption secondary">The circuit has no heaters.</div>}
+              <div className="caption secondary">The squeezing limit is −10 log₁₀(1 − detected fraction): no source, however strong, shows more through this loss. Loss gates on the canvas are not included.</div>
+            </div>
+          )}
           <ParameterSweepPanel doc={doc} blocked={blocked} onLog={onLog} onApply={onApply} />
           {!fock && <SweepPanel doc={doc} blocked={blocked} onLog={onLog} />}
         </div>
