@@ -40,6 +40,7 @@ interface Props {
   result: RunResult | null;
   session: SessionInfo;
   setSeed: (s: number) => void;
+  setRole: (role: string) => void;
   dispatch: (a: Action) => void;
   onLoadPreset: (id: string) => void;
 }
@@ -785,7 +786,12 @@ export function RightInspector(p: Props) {
               <KeyValueRow title="Workspace" value={session.workspace} />
               <KeyValueRow title="Project" value={session.project} />
               <KeyValueRow title="Environment" value={session.environment} />
-              <KeyValueRow title="Role" value={session.role} />
+              <div className="kv" style={{ alignItems: "center" }}>
+                <span>Role (audit trail)</span>
+                <select className="select" value={session.role} aria-label="Role" onChange={(e) => p.setRole(e.target.value)}>
+                  {["Designer", "Reviewer", "Researcher"].map((r) => <option key={r}>{r}</option>)}
+                </select>
+              </div>
               <KeyValueRow title="Live updates" value={session.live ? "on" : "off"} />
               <KeyValueRow title="Components / gates" value={`${doc.components.length} / ${doc.gates.length}`} />
               <KeyValueRow title="Last Save" value={session.lastSave ?? "never"} />

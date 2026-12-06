@@ -63,6 +63,9 @@ const paths: Record<string, JSX.Element> = {
   "chart.bar": <path d="M5 19V11M10 19V6M15 19v-9M20 19V14M3 20.5h18" />,
   trash: (<><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5" /><path d="M10 10.5v6M14 10.5v6" /></>),
   "square.and.arrow.up": (<><path d="M12 15V3.5M8 7.5l4-4 4 4" /><path d="M6.5 11H5v9.5h14V11h-1.5" /></>),
+  "moon": <path d="M20 14.2A8.3 8.3 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z" />,
+  "moon.fill": <path d="M20 14.2A8.3 8.3 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z" fill="currentColor" />,
+  "ellipsis": (<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></g>),
   "atom": (<><circle cx="12" cy="12" r="1.6" fill="currentColor" /><ellipse cx="12" cy="12" rx="9.5" ry="3.8" /><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(60 12 12)" /><ellipse cx="12" cy="12" rx="9.5" ry="3.8" transform="rotate(120 12 12)" /></>),
 };
 
