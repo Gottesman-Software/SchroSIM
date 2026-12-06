@@ -454,7 +454,13 @@ export function App() {
       <BottomPanel tab={bottomTab} setTab={setBottomTab} issues={issues} status={statusText} output={shownLog} audit={audit}
         locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }} />
       {analysis && <AnalysisModal doc={doc} result={result} seed={seed} blocked={blocking.length > 0} onClose={() => setAnalysis(false)}
-        onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log("analysis.monte_carlo", line.split(" (")[0]); }} />}
+        onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log(`analysis.${line.split(" ")[0]}`, line.split(" (")[0]); }}
+        onApply={(target, value) => {
+          // one undoable edit: the whole document with that parameter changed
+          dispatch({ type: "load", doc: target.apply(doc, value) });
+          notify(`${target.group}: ${target.label} set to ${Number(value.toPrecision(6))}${target.unit ? ` ${target.unit}` : ""}`);
+          log("analysis.apply", `${target.id} = ${value}`);
+        }} />}
       {embedded && (
         <a className="embed-note" href={window.location.href} target="_blank" rel="noreferrer"
           style={{ position: "fixed", right: 12, bottom: 228, zIndex: 25 }}>Open in a full window ↗</a>
