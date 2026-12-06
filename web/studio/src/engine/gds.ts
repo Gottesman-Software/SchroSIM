@@ -222,7 +222,9 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
     }
   };
   /** Heater filament over a waveguide from x0 to x1, with a lead and a pad at each end (pads on the +y side). */
+  let minHeater = Number.POSITIVE_INFINITY;
   const heater = (x0: number, x1: number, yy: number) => {
+    minHeater = Math.min(minHeater, x1 - x0);
     shapes.push({ kind: "path", layer: "heater", width: HEATER_WIDTH, points: [[x0, yy], [x1, yy]] });
     for (const [x, px] of [[x0, x0 - PAD], [x1, x1]] as const) {
       const vx = x === x0 ? x0 - VIA / 2 : x1 + VIA / 2, vy = yy + PAD_CLEAR + VIA / 2;
@@ -437,7 +439,7 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   // each row is the previous one turned by 180 degrees about a point beside its end, so nothing
   // inside a row changes. The lanes go round the turn on concentric half circles. Turns alternate
   // sides, so over two turns every lane travels the same length; an odd number of rows keeps it so.
-  const ROW_GAP = 20, TURN_SEGMENTS = 120;
+  const ROW_GAP = 20, TURN_SEGMENTS = 120, TURN_STUB = 2;
   type Rigid = { s: 1 | -1; ax: number; ay: number };
   const move = (t: Rigid, [px, py]: Point): Point => [t.ax + t.s * px, t.ay + t.s * py];
   const turns: Layout["turns"] = [];
@@ -472,10 +474,13 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
       for (let m = 0; m < doc.modes; m++) {
         if (!used[m] || ended[m] < first[k + 1]) continue;
         const c = centres[k], dy = y(m) - c;
-        out.push({ kind: "path", layer: "waveguide", width: w, points: Array.from({ length: TURN_SEGMENTS + 1 }, (_, i) => {
+        // a short straight stub at each end overlaps the row's waveguide, so the tilted end of the first
+        // chord leaves no sliver between the two (the foundry's gap rule flags a 0 nm gap there)
+        const arc = Array.from({ length: TURN_SEGMENTS + 1 }, (_, i): Point => {
           const phi = (Math.PI * i) / TURN_SEGMENTS;
-          return move(frames[k], [X + Math.abs(dy) * Math.sin(phi), c + dy * Math.cos(phi)]);
-        }) });
+          return [X + Math.abs(dy) * Math.sin(phi), c + dy * Math.cos(phi)];
+        });
+        out.push({ kind: "path", layer: "waveguide", width: w, points: [[X - TURN_STUB, c + dy] as Point, ...arc, [X - TURN_STUB, c - dy] as Point].map((q) => move(frames[k], q)) });
         made.push({ lane: m, radiusUm: Math.abs(dy) });
       }
     });
@@ -547,6 +552,8 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
     }
     atLeast("Smallest gap between pads", gap, proc.padGapUm, "um", "contact pads of different heaters and of the two ends of one heater");
   }
+  // the two leads of one heater face each other across its length (the foundry's heater gap rule)
+  if (proc.padGapUm > 0) atLeast("Smallest gap between heater leads", minHeater, proc.padGapUm, "um", "the shortest heater filament");
   if (area) {
     const long = Math.max(wide, high) / 1000, short = Math.min(wide, high) / 1000;
     checks.push({ name: "Layout long side", value: long, limit: area[0] / 1000, unit: "mm", ok: long <= area[0] / 1000, max: true, detail: "the foundry's design area" });
@@ -591,6 +598,12 @@ class Stream {
     const data = new Uint8Array(2 * values.length), view = new DataView(data.buffer);
     values.forEach((v, i) => view.setInt16(2 * i, v));
     this.record(type, 2, data);
+  }
+  /** A 16-bit flag word (GDSII data type 1, "bit array"): PRESENTATION and STRANS. KLayout rejects them as integers. */
+  bits(type: number, value: number) {
+    const data = new Uint8Array(2);
+    new DataView(data.buffer).setUint16(0, value);
+    this.record(type, 1, data);
   }
   int32(type: number, values: number[]) {
     const data = new Uint8Array(4 * values.length), view = new DataView(data.buffer);
@@ -657,8 +670,8 @@ export function writeGDS(layout: Layout, date = new Date()): Uint8Array {
       s.record(R.TEXT, 0);
       s.int16(R.LAYER, [l.layer]);
       s.int16(R.TEXTTYPE, [l.datatype]);
-      s.int16(R.PRESENTATION, [0]);
-      s.int16(R.STRANS, [0]);
+      s.bits(R.PRESENTATION, 0);
+      s.bits(R.STRANS, 0);
       s.real(R.MAG, [shape.height]);
       s.int32(R.XY, xy([shape.at]));
       s.ascii(R.STRING, shape.text);

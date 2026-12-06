@@ -8,6 +8,7 @@ import { defaultGdsOptions, detourDepth, gdsLayers, gdsName, gdsReal, layoutOf, 
 import { readFixture, writeFixture } from "./write-report.mjs";
 import golden from "./goldens/gds.json";
 import goldenCs from "./goldens/gds-cornerstone.json";
+import goldenDrc from "./goldens/drc-cornerstone.json";
 import { importNetlist } from "../src/engine/netlist";
 import qpp8Netlist from "../public/examples/qpp8.netlist.json";
 
@@ -278,6 +279,28 @@ describe("layout conventions and checks", () => {
   });
 });
 
+describe("records KLayout is strict about", () => {
+  it("writes the text flag words as bit arrays, and every record with its standard data type", () => {
+    // GDSII data types: 0 none, 1 bit array, 2 int16, 3 int32, 5 real8, 6 string. gdstk accepts
+    // PRESENTATION and STRANS as integers; KLayout refuses the file ("XY record expected").
+    const standard: Record<number, number> = { 0x00: 2, 0x01: 2, 0x02: 6, 0x03: 5, 0x04: 0, 0x05: 2, 0x06: 6, 0x07: 0, 0x08: 0, 0x09: 0, 0x0c: 0, 0x0d: 2, 0x0e: 2, 0x0f: 3, 0x10: 3, 0x11: 0, 0x16: 2, 0x17: 1, 0x19: 6, 0x1a: 1, 0x1b: 5, 0x21: 2 };
+    const recs = records(writeGDS(layoutOf(pairSource()), DATE));
+    expect(recs.some((r) => r.type === 0x17)).toBe(true);
+    expect(recs.some((r) => r.type === 0x1a)).toBe(true);
+    for (const r of recs) expect(r.dataType, `record 0x${r.type.toString(16)}`).toBe(standard[r.type]);
+  });
+
+  it("passes the foundry's pre-DRC rules as recorded by scripts/check-drc-cornerstone.py", () => {
+    // the recorded run is of the stored fixture, which the gdstk test pins to today's export
+    expect(goldenDrc.reference).toMatch(/^klayout /);
+    expect(goldenDrc.fixture).toBe("pair-source-cornerstone.gds");
+    expect(Object.keys(goldenDrc.rules)).toHaveLength(16);
+    for (const [rule, count] of Object.entries(goldenDrc.rules)) expect(count, rule).toBe(0);
+    // the same rules do flag a layout that breaks them
+    expect(goldenDrc.self_test.gap_200nm_flagged).toBe(true);
+  });
+});
+
 describe("CORNERSTONE SiN 300 nm target", () => {
   const CS = "cornerstone_sin300" as const;
   const polys = (l: ReturnType<typeof layoutOf>, layer: string) => l.shapes.filter((s) => s.kind === "polygon" && s.layer === layer) as { points: [number, number][] }[];
@@ -355,6 +378,12 @@ describe("CORNERSTONE SiN 300 nm target", () => {
     const bad = layoutOf(doc, null, CS);
     expect(bad.checks.find((c) => c.name === "Smallest gap")!.ok).toBe(false);
     expect(layoutOf(doc).checks.find((c) => c.name === "Smallest gap")!.ok).toBe(true);
+    // a 6 um heater puts its two leads (and pads) 6 um apart, under the 10 um rules
+    const short = emptyDoc(2, 2);
+    short.components.push(makeComponent("phase_shifter", 0, 0, { params: { length_um: 6 } }));
+    const shortChecks = layoutOf(short, null, CS).checks;
+    expect(shortChecks.find((c) => c.name === "Smallest gap between heater leads")!.ok).toBe(false);
+    expect(shortChecks.find((c) => c.name === "Smallest gap between pads")!.ok).toBe(false);
     // a 20 um ring is under the 30 um bend radius
     const ring = emptyDoc(2, 2);
     ring.components.push(makeComponent("ring_sfwm", 0, 0, { params: { radius_um: 20 } }));
@@ -400,13 +429,19 @@ describe("CORNERSTONE SiN 300 nm target", () => {
     for (const v of sums) expect(v).toBeCloseTo(sums[0], 6);
     expect(Math.min(...folded.turns.map((t) => t.radiusUm))).toBeGreaterThanOrEqual(30);
     // the turns are half circles of the stated radius, drawn as waveguide
-    const arcs = folded.shapes.filter((s) => s.kind === "path" && s.layer === "waveguide" && s.points.length === 121) as { points: [number, number][] }[];
+    const arcs = folded.shapes.filter((s) => s.kind === "path" && s.layer === "waveguide" && s.points.length === 123) as { points: [number, number][] }[];
     expect(arcs).toHaveLength(folded.turns.length);
     arcs.forEach((arc, i) => {
-      const len = arc.points.slice(1).reduce((acc, q, k) => acc + Math.hypot(q[0] - arc.points[k][0], q[1] - arc.points[k][1]), 0);
+      // a 2 um straight stub at each end overlaps the row's waveguide (no sliver at the joint), then the half circle
+      const half = arc.points.slice(1, 122);
+      for (const [a, b2] of [[arc.points[0], arc.points[1]], [arc.points[122], arc.points[121]]]) {
+        expect(a[1]).toBeCloseTo(b2[1], 9);
+        expect(Math.abs(a[0] - b2[0])).toBeCloseTo(2, 9);
+      }
+      const len = half.slice(1).reduce((acc, q, k) => acc + Math.hypot(q[0] - half[k][0], q[1] - half[k][1]), 0);
       expect(len / (Math.PI * folded.turns[i].radiusUm)).toBeCloseTo(1, 4);
       // start and end are one above the other: a 180 degree turn
-      expect(arc.points[120][0]).toBeCloseTo(arc.points[0][0], 6);
+      expect(half[120][0]).toBeCloseTo(half[0][0], 6);
     });
     // folding moves shapes rigidly: same shapes besides the turns, same sizes
     const unfolded = layoutOf(qpp, { ...defaultGdsOptions(CS) }, CS).shapes.length - folded.turns.length;
