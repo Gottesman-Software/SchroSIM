@@ -81,6 +81,9 @@ function runLines(doc: CircuitDoc, r: RunResult): string[] {
     const what = m.kind === "homodyne" ? `homodyne phi=${(m.theta ?? 0).toFixed(6)}` : "heterodyne";
     lines.push(`measurement gate ${m.index} · mode ${m.mode} · ${what} · outcome=[${m.values.map((v) => v.toFixed(8)).join(", ")}] · mean=[${m.mean.map((v) => v.toFixed(8)).join(", ")}] · cov=[${m.cov.map((v) => v.toFixed(8)).join(", ")}]`);
   }
+  for (const ff of r.feedForward) {
+    lines.push(`feed_forward gate ${ff.index} · mode ${ff.mode} · reads measurement ${ff.on} (y=${ff.value.toFixed(8)}) · ${ff.kind === "displace" ? `dq=${(ff.q ?? 0).toFixed(8)} dp=${(ff.p ?? 0).toFixed(8)}` : ff.applied ? "applied" : "not applied"}`);
+  }
   if (r.spectral) {
     lines.push(`spectral: ${r.spectral.weights.length} Schmidt modes (${(100 * r.spectral.captured).toFixed(2)}% of pairs)  purity=${r.spectral.purity.toFixed(6)}  K=${r.spectral.schmidtNumber.toFixed(4)}`);
   }
@@ -290,6 +293,7 @@ export function App() {
         mean_photon_number: r.meanPhotonNumber,
         per_mode: r.perMode,
         measurements: r.measurements,
+        feed_forward: r.feedForward,
         mean: Array.from(r.state.mean),
         covariance: r.state.covariance(),
         clicks: r.clicks,

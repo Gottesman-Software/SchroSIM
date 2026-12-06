@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type CircuitDoc, type RunResult, gateDerived, gateInfo } from "../engine/circuit";
+import { type CircuitDoc, type RunResult, type CanvasGate, type GateControl, controlSource, gateDerived, gateInfo, isControl, isMeasurement, orderedGates } from "../engine/circuit";
 import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processFields, spectralFields, spectralParams } from "../engine/photonic";
 import { jointSpectralIntensity, schmidtDecomposition } from "../engine/spectral";
 import { examples } from "../examples";
@@ -107,6 +107,54 @@ function SpectrumPanel({ process }: { process: PhotonicProcess }) {
   );
 }
 
+const conditionLabels: [NonNullable<GateControl["comparator"]>, string][] = [
+  ["always", "Always"], ["gt", "y > t"], ["ge", "y ≥ t"], ["lt", "y < t"], ["le", "y ≤ t"],
+];
+
+/** Which measurement outcome a feed-forward gate reads, and (conditional gates) when it acts. */
+function ControlEditor({ doc, gate, dispatch }: { doc: CircuitDoc; gate: CanvasGate; dispatch: Props["dispatch"] }) {
+  const control = gate.control ?? {};
+  const set = (patch: Partial<GateControl>) => dispatch({ type: "updateGate", id: gate.id, patch: { control: { ...control, ...patch } } });
+  const candidates = orderedGates(doc).filter((m) => isMeasurement(m) && m.slot < gate.slot);
+  const source = controlSource(doc, gate);
+  const describe = (m: CanvasGate) => `Lane ${m.mode}, slot ${m.slot} (${m.kind === "measure_homodyne" ? "homodyne" : "heterodyne"})`;
+  return (
+    <div className="editor">
+      <div className="subheadline">Reads</div>
+      <div className="kv" style={{ alignItems: "center" }}>
+        <span>Measurement</span>
+        <select className="select" aria-label="Measurement to read" value={control.source ?? ""} onChange={(e) => set({ source: e.target.value || undefined })}>
+          <option value="">Latest earlier{source && !control.source ? `: ${describe(source.gate)}` : ""}</option>
+          {candidates.map((m) => <option key={m.id} value={m.id}>{describe(m)}</option>)}
+        </select>
+      </div>
+      {source?.gate.kind === "measure_heterodyne" && (
+        <div className="kv" style={{ alignItems: "center" }}>
+          <span>Outcome</span>
+          <select className="select" aria-label="Outcome to read" value={control.valueIndex ?? 0} onChange={(e) => set({ valueIndex: Number(e.target.value) })}>
+            <option value={0}>q</option>
+            <option value={1}>p</option>
+          </select>
+        </div>
+      )}
+      {gate.kind === "if_then" && (
+        <>
+          <div className="kv" style={{ alignItems: "center" }}>
+            <span>Apply when</span>
+            <select className="select" aria-label="Condition" value={control.comparator ?? "always"} onChange={(e) => set({ comparator: e.target.value as GateControl["comparator"], threshold: control.threshold ?? 0 })}>
+              {conditionLabels.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            </select>
+          </div>
+          {(control.comparator ?? "always") !== "always" && (
+            <NumericParameterEditor title="t (threshold)" value={control.threshold ?? 0} range={[-3, 3]} onChange={(threshold) => set({ threshold })} />
+          )}
+        </>
+      )}
+      {!source && <div className="caption secondary">Place a homodyne or heterodyne measurement in an earlier slot.</div>}
+    </div>
+  );
+}
+
 function SelectionPanel({ doc, selected, selectedMode, issues, dispatch }: Pick<Props, "doc" | "selected" | "selectedMode" | "issues" | "dispatch">) {
   const item = findItem(doc, selected);
   if (item?.type === "gate") {
@@ -132,6 +180,7 @@ function SelectionPanel({ doc, selected, selectedMode, issues, dispatch }: Pick<
           onChange={(a) => dispatch({ type: "updateGate", id: g.id, patch: { a } })} />}
         {info.paramB && <NumericParameterEditor title={info.paramB.label} value={g.b} range={[info.paramB.min, info.paramB.max]}
           onChange={(b) => dispatch({ type: "updateGate", id: g.id, patch: { b } })} />}
+        {isControl(g) && <ControlEditor doc={doc} gate={g} dispatch={dispatch} />}
         <div className="editor">
           <div className="subheadline">Definition</div>
           {info.definition.map((line) => <div key={line} className="caption gate-def">{line}</div>)}
@@ -390,6 +439,10 @@ function MeasurementPanel({ result, seed }: { result: RunResult; seed: number })
             </>
           )}
         </div>
+      ))}
+      {result.feedForward.map((ff) => (
+        <KeyValueRow key={ff.index} title={`Feed-forward on lane ${ff.mode} (y = ${f(ff.value)})`}
+          value={ff.kind === "displace" ? `Δq = ${f(ff.q ?? 0)}, Δp = ${f(ff.p ?? 0)}` : ff.applied ? "phase applied" : "not applied"} />
       ))}
       <div className="caption secondary">
         The outcome is one random shot; the expected value and σ are exact. The other lanes below are in the state conditioned on these outcomes.

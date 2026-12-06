@@ -35,7 +35,7 @@ import { sweepParameter, sweepTargets } from "../src/engine/paramsweep";
 import { GaussianState } from "../src/engine/gaussian";
 
 const r = 0.7;
-/** Two-mode squeezed vacuum on lanes 0 and 1: q0 - q1 and p0 + p1 are squeezed. */
+/** Two-mode squeezed vacuum on lanes 0 and 1: q0 + q1 and p0 - p1 are squeezed. */
 const epr: IRGate[] = [
   { type: "squeeze", r, mode: 0 }, { type: "squeeze", r, mode: 1 }, { type: "phase", theta: Math.PI / 2, mode: 1 },
   { type: "beam_splitter", theta: Math.PI / 4, mode_a: 0, mode_b: 1 },

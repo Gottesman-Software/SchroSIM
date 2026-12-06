@@ -3,7 +3,7 @@
 // gates of that slot, both sorted by lane), and the snapshot format is the desktop's
 // `schrosim_circuit_snapshot_v1`, so files move between the two Studios.
 
-import { type IRGate, type MeasurementRecord, GaussianState, SplitMix64, defaultSeed, simulate } from "./gaussian";
+import { type Comparator, type FeedForwardRecord, type IRGate, type MeasurementRecord, GaussianState, SplitMix64, defaultSeed, simulate } from "./gaussian";
 import {
   type Issue,
   type NoiseSample,
@@ -39,7 +39,9 @@ export type GateKind =
   | "loss"
   | "thermal_loss"
   | "measure_homodyne"
-  | "measure_heterodyne";
+  | "measure_heterodyne"
+  | "feedback_displace"
+  | "if_then";
 
 export type PaletteSection = "source" | "gaussian" | "nonGaussian" | "channels" | "measurements" | "control";
 
@@ -117,6 +119,20 @@ export const gateKinds: GateInfo[] = [
       "The other lanes are conditioned on the outcome y: mean → mean + C (V + I/2)⁻¹ (y − mean), V → V − C (V + I/2)⁻¹ Cᵀ.",
       "The measured lane is used up: what the engine keeps there is a record of the outcome, not a physical state.",
     ] },
+  { kind: "feedback_displace", name: "Feed-forward Displacement", hoverName: "Feed-forward Displacement D(g·y)", symbol: "D(gy)", icon: "ckt.feedforward", section: "control",
+    summary: "Displaces this lane in proportion to an earlier measurement outcome",
+    paramA: { label: "g_q (gain on q)", default: 1, min: -3, max: 3 }, paramB: { label: "g_p (gain on p)", default: 0, min: -3, max: 3 },
+    definition: [
+      "Reads one outcome y of an earlier measurement and displaces this lane: q → q + g_q y, p → p + g_p y.",
+      "The covariance is unchanged, so with the right gain the outcome-dependent mean of a conditioned lane is cancelled in every shot.",
+    ] },
+  { kind: "if_then", name: "Conditional Phase", hoverName: "Conditional Phase: if y, R(θ)", symbol: "if R(θ)", icon: "ckt.control", section: "control",
+    summary: "Applies a phase rotation when an earlier measurement outcome meets a condition",
+    paramA: { label: "θ (rotation, rad)", default: Math.PI, min: -Math.PI, max: Math.PI },
+    definition: [
+      "Reads one outcome y of an earlier measurement and applies R(θ) to this lane if the condition holds (y > t, y ≥ t, y < t or y ≤ t).",
+      "With the condition set to Always the rotation is applied in every shot, as the desktop Studio does.",
+    ] },
 ];
 
 /** Numbers that follow from a gate's current parameters, for the inspector. */
@@ -148,6 +164,9 @@ export function gateDerived(g: CanvasGate): { label: string; value: string }[] {
       return [{ label: "Quadrature", value: `${f(Math.cos(g.a))} q ${Math.sin(g.a) < 0 ? "−" : "+"} ${f(Math.abs(Math.sin(g.a)))} p` }, { label: "Vacuum variance", value: "0.5000" }];
     case "measure_heterodyne":
       return [{ label: "Vacuum variance of each outcome", value: "1.0000" }];
+    case "feedback_displace":
+      return [{ label: "Displacement for y = 1", value: `(${f(g.a)}, ${f(g.b)})` }];
+    case "if_then": return [{ label: "Rotation when applied", value: `${f((g.a * 180) / Math.PI, 2)}°` }];
   }
 }
 
@@ -156,7 +175,6 @@ export const desktopOnlyGates: { kind: string; name: string; symbol: string; ico
   { kind: "inject_fock", name: "Fock State |n⟩", symbol: "|n⟩", icon: "ps.fock", section: "nonGaussian", summary: "Photon-number state with exactly n photons" },
   { kind: "inject_cat", name: "Cat State", symbol: "|cat⟩", icon: "ps.cat", section: "nonGaussian", summary: "Superposition of the coherent states |α⟩ and |−α⟩" },
   { kind: "inject_gkp", name: "GKP State", symbol: "|GKP⟩", icon: "ps.gkp", section: "nonGaussian", summary: "Grid state: a lattice of peaks in phase space" },
-  { kind: "if_then", name: "Classical Control", symbol: "if", icon: "ckt.control", section: "control", summary: "Applies a gate conditioned on a measurement result" },
 ];
 
 const gateMap = new Map(gateKinds.map((g) => [g.kind, g]));
@@ -172,7 +190,21 @@ export interface CanvasGate {
   slot: number;
   a: number;
   b: number;
+  /** Feed-forward gates only: which outcome they read and when they act. */
+  control?: GateControl;
 }
+
+export interface GateControl {
+  /** Id of the measurement gate to read; the latest earlier measurement when not set. */
+  source?: string;
+  /** 0 = homodyne outcome or heterodyne q, 1 = heterodyne p. */
+  valueIndex?: number;
+  /** Conditional gates: when to act. */
+  comparator?: Comparator | "always";
+  threshold?: number;
+}
+
+export const isControl = (g: CanvasGate): boolean => g.kind === "feedback_displace" || g.kind === "if_then";
 
 export function makeGate(kind: GateKind, mode: number, slot: number, opts: Partial<CanvasGate> = {}): CanvasGate {
   const info = gateInfo(kind);
@@ -184,6 +216,8 @@ export function makeGate(kind: GateKind, mode: number, slot: number, opts: Parti
     mode2: kind === "beam_splitter" ? (opts.mode2 ?? mode + 1) : undefined,
     a: opts.a ?? info.paramA?.default ?? 0,
     b: opts.b ?? info.paramB?.default ?? 0,
+    ...(kind === "feedback_displace" ? { control: opts.control ?? { valueIndex: 0 } } : {}),
+    ...(kind === "if_then" ? { control: opts.control ?? { valueIndex: 0, comparator: "gt" as const, threshold: 0 } } : {}),
   };
 }
 
@@ -220,8 +254,32 @@ export const maxSlots = 160;
 
 // ---------------------------------------------------------------- materialize
 
-export function gateToIR(g: CanvasGate): IRGate | null {
+/** Gates in the order they run: by slot, then by lane. */
+export const orderedGates = (doc: CircuitDoc): CanvasGate[] =>
+  [...doc.gates].sort((x, y) => (x.slot === y.slot ? Math.min(...gateLanes(x)) - Math.min(...gateLanes(y)) : x.slot - y.slot));
+
+/**
+ * The measurement a feed-forward gate reads: the one it names, or the latest one in an earlier slot.
+ * `index` is the measurement's position among the measurements of the run; null when there is none
+ * (or the named one is not an earlier measurement).
+ */
+export function controlSource(doc: CircuitDoc, g: CanvasGate): { gate: CanvasGate; index: number } | null {
+  const measurements = orderedGates(doc).filter(isMeasurement);
+  const earlier = measurements.filter((m) => m.slot < g.slot);
+  const gate = g.control?.source ? earlier.find((m) => m.id === g.control!.source) : earlier[earlier.length - 1];
+  return gate ? { gate, index: measurements.indexOf(gate) } : null;
+}
+
+/** `on` is the index of the measurement a feed-forward gate reads (see controlSource). */
+export function gateToIR(g: CanvasGate, on = -1): IRGate | null {
   switch (g.kind) {
+    case "feedback_displace":
+      return { type: "feedback_displace", on, source_value_index: g.control?.valueIndex ?? 0, gain_q: g.a, gain_p: g.b, bias_q: 0, bias_p: 0, mode: g.mode };
+    case "if_then": {
+      const c = g.control?.comparator ?? "always";
+      const condition = c === "always" ? {} : { on_value_index: g.control?.valueIndex ?? 0, on_comparator: c, on_threshold: g.control?.threshold ?? 0 };
+      return { type: "if_then", on, ...condition, apply_type: "phase", apply_mode: g.mode, apply_theta: g.a };
+    }
     case "source_vacuum": return null;
     case "source_coherent": return { type: "displace", q: g.a, p: g.b, mode: g.mode };
     case "source_squeezed": return { type: "squeeze", r: g.a, mode: g.mode };
@@ -240,7 +298,7 @@ export function gateToIR(g: CanvasGate): IRGate | null {
   }
 }
 
-export const isMeasurement = (g: CanvasGate): boolean => g.kind === "measure_homodyne" || g.kind === "measure_heterodyne";
+export function isMeasurement(g: CanvasGate): boolean { return g.kind === "measure_homodyne" || g.kind === "measure_heterodyne"; }
 export const hasMeasurements = (doc: CircuitDoc): boolean => doc.gates.some(isMeasurement);
 
 /**
@@ -253,20 +311,21 @@ export interface SpectralSlice { ringScale: number; primary: boolean; detuning?:
 function sliceGate(g: IRGate, slice: SpectralSlice): IRGate | null {
   if (slice.primary) return g;
   if (g.type === "squeeze" || g.type === "displace" || g.type === "measure_homodyne" || g.type === "measure_heterodyne") return null;
+  if (g.type === "feedback_displace" || g.type === "if_then" || g.type === "classical_control") return null;
   if (g.type === "thermal_loss") return { type: "loss", eta: g.eta, mode: g.mode };
   return g;
 }
 
 export function materialize(doc: CircuitDoc, components = doc.components, slice: SpectralSlice = { ringScale: 1, primary: true }): IRGate[] {
   const out: IRGate[] = [];
-  const nodes = [...doc.gates].sort((x, y) => (x.slot === y.slot ? Math.min(...gateLanes(x)) - Math.min(...gateLanes(y)) : x.slot - y.slot));
+  const nodes = orderedGates(doc);
   const pending = [...components].sort((x, y) => (x.slot === y.slot ? x.mode - y.mode : x.slot - y.slot));
   const flush = (slot: number) => {
     while (pending.length > 0 && pending[0].slot <= slot) out.push(...componentGates(pending.shift()!, doc.process, slice.ringScale, slice.detuning));
   };
   for (const g of nodes) {
     flush(g.slot);
-    const ir = gateToIR(g);
+    const ir = gateToIR(g, isControl(g) ? (controlSource(doc, g)?.index ?? -1) : -1);
     const kept = ir && sliceGate(ir, slice);
     if (kept) out.push(kept);
   }
@@ -335,6 +394,29 @@ export function validate(doc: CircuitDoc): Issue[] {
     for (const g of doc.gates) late(gateLanes(g), g.slot, g.id, gateInfo(g.kind).name);
     for (const c of doc.components) late(Array.from({ length: c.span }, (_, i) => c.mode + i), c.slot, c.id, c.label);
   }
+  // Feed-forward
+  for (const g of doc.gates) {
+    if (!isControl(g)) continue;
+    const name = gateInfo(g.kind).name;
+    const err = (code: string, message: string) => issues.push({ severity: "error", code, message, itemId: g.id });
+    const source = controlSource(doc, g);
+    if (!source) {
+      err("FEEDFORWARD_NO_MEASUREMENT", g.control?.source
+        ? `${name}: the measurement it reads is missing or not in an earlier slot.`
+        : `${name} needs a measurement in an earlier slot to read.`);
+      continue;
+    }
+    const index = g.control?.valueIndex ?? 0;
+    if (index !== 0 && !(index === 1 && source.gate.kind === "measure_heterodyne")) {
+      err("FEEDFORWARD_VALUE", `${name}: a homodyne measurement has one outcome; the p outcome exists only for heterodyne.`);
+    }
+    if (g.kind === "if_then" && (g.control?.comparator ?? "always") !== "always" && !Number.isFinite(g.control?.threshold ?? 0)) {
+      err("FEEDFORWARD_THRESHOLD", `${name}: the threshold is not a number.`);
+    }
+    if (source.gate.mode === g.mode) {
+      issues.push({ severity: "warning", code: "FEEDFORWARD_SAME_LANE", itemId: g.id, message: `${name} acts on the lane it reads from, which was used up by the measurement.` });
+    }
+  }
   issues.push(...componentIssues(doc.components, doc.process, doc.modes, (m, s) => gateCells.has(`${m}:${s}`)));
   for (const c of doc.components) {
     if (c.slot >= doc.slots) issues.push({ severity: "error", code: "PHOTONIC_SLOT_OUT_OF_RANGE", message: `${c.label} is past the last slot.`, itemId: c.id });
@@ -384,6 +466,8 @@ export interface RunResult {
   perMode: { mode: number; meanPhotons: number; purity: number; measured: boolean }[];
   /** Homodyne and heterodyne outcomes of this shot, in gate order. */
   measurements: MeasurementRecord[];
+  /** What each feed-forward gate did in this shot, in gate order. */
+  feedForward: FeedForwardRecord[];
   clicks: ClickStatistics | null;
   clickNote?: string;
   /** Detectors in lane order, as used for `clicks` and `pnr`. */
@@ -416,6 +500,7 @@ export function run(doc: CircuitDoc): RunResult {
     meanPhotonNumber: sum((s) => s.totalMeanPhotonNumber()),
     perMode: Array.from({ length: doc.modes }, (_, m) => ({ mode: m, meanPhotons: sum((s) => s.meanPhotonNumber(m)), purity: state.modePurity(m), measured: state.measuredModes().includes(m) })),
     measurements: state.measurements,
+    feedForward: state.feedForward,
     clicks,
     clickNote,
     detectors,
@@ -522,7 +607,7 @@ export function toSnapshot(doc: CircuitDoc): Json {
         nodes.push({ id: i === 0 ? g.id : newId(), kind: g.kind, mode: m, slot: g.slot, param_a: g.a, param_b: 0 });
       }
     } else {
-      nodes.push({ id: g.id, kind: g.kind, mode: g.mode, slot: g.slot, param_a: g.a, param_b: g.b });
+      nodes.push({ id: g.id, kind: g.kind, mode: g.mode, slot: g.slot, param_a: g.a, param_b: g.b, ...(g.control ? { control: g.control } : {}) });
     }
   }
   return {
@@ -544,6 +629,20 @@ export function toSnapshot(doc: CircuitDoc): Json {
 
 export class FileFormatError extends Error {}
 
+const comparators: readonly string[] = ["lt", "le", "gt", "ge", "eq", "ne", "always"];
+const comparatorAlias: Record<string, Comparator> = { "<": "lt", "<=": "le", ">": "gt", ">=": "ge", "==": "eq", "!=": "ne" };
+function readControl(x: unknown): GateControl {
+  const c = dict(x);
+  const raw = String(c.comparator ?? "").trim().toLowerCase();
+  const comparator = comparatorAlias[raw] ?? (comparators.includes(raw) ? (raw as GateControl["comparator"]) : undefined);
+  return {
+    ...(typeof c.source === "string" ? { source: c.source } : {}),
+    valueIndex: Math.max(0, Math.round(num(c.valueIndex))),
+    ...(comparator ? { comparator } : {}),
+    ...(c.threshold !== undefined ? { threshold: num(c.threshold) } : {}),
+  };
+}
+
 function fromSnapshot(payload: Json): CircuitDoc {
   const doc = emptyDoc(Math.max(1, Math.round(num(payload.mode_count, 4))), Math.max(1, Math.round(num(payload.slot_count, 10))));
   const notes: string[] = [];
@@ -563,7 +662,9 @@ function fromSnapshot(payload: Json): CircuitDoc {
       skipped.add(kind);
       continue;
     }
-    doc.gates.push(makeGate(kind, mode, slot, { id: typeof n.id === "string" ? n.id : undefined, a: num(n.param_a), b: num(n.param_b) }));
+    // an if-then node without a condition comes from the desktop Studio, which always applies it
+    const control = n.control !== undefined ? readControl(n.control) : kind === "if_then" ? { valueIndex: 0, comparator: "always" as const } : undefined;
+    doc.gates.push(makeGate(kind, mode, slot, { id: typeof n.id === "string" ? n.id : undefined, a: num(n.param_a), b: num(n.param_b), control }));
   }
   for (const [slot, list] of bsBySlot) {
     list.sort((x, y) => num(x.mode) - num(y.mode));
@@ -606,8 +707,28 @@ function fromIR(payload: Json): CircuitDoc {
   const last = new Map<number, number>();
   const slotFor = (ls: number[]) => Math.max(...ls.map((m) => last.get(m) ?? -1)) + 1;
   const skipped = new Set<string>();
+  const measured: CanvasGate[] = [];
   gates.forEach((g, i) => {
     const type = String(g.type ?? "");
+    if (type === "feedback_displace" || type === "if_then" || type === "classical_control") {
+      const source = measured[Math.round(num(g.on, -1))];
+      if (!source) throw new FileFormatError(`gate ${i}: ${type} refers to a measurement that has not been made`);
+      let gate: CanvasGate;
+      if (type === "feedback_displace") {
+        if (typeof g.decoder === "string" && g.decoder.trim() !== "") { skipped.add("feedback_displace with a decoder"); return; }
+        if (num(g.bias_q) !== 0 || num(g.bias_p) !== 0) doc.notes.push(`Gate ${i}: the constant part (bias) of the feed-forward displacement was dropped.`);
+        gate = makeGate("feedback_displace", Math.round(num(g.mode)), 0, { a: num(g.gain_q, 1), b: num(g.gain_p), control: { source: source.id, valueIndex: Math.round(num(g.source_value_index)) } });
+      } else {
+        if (String(g.apply_type ?? "").toLowerCase() !== "phase") { skipped.add(`${type} applying ${String(g.apply_type)}`); return; }
+        const conditional = g.on_comparator !== undefined;
+        gate = makeGate("if_then", Math.round(num(g.apply_mode)), 0, { a: num(g.apply_theta), control: readControl({
+          source: source.id, valueIndex: num(g.on_value_index), comparator: conditional ? g.on_comparator : "always", threshold: conditional ? num(g.on_threshold) : undefined }) });
+      }
+      gate.slot = Math.max(slotFor([gate.mode]), source.slot + 1);
+      last.set(gate.mode, gate.slot);
+      doc.gates.push(gate);
+      return;
+    }
     if (type === "beam_splitter" || type === "beamsplitter") {
       const a = Math.round(num(g.mode_a)), b = Math.round(num(g.mode_b));
       if (a === b) throw new FileFormatError(`gate ${i}: beam splitter on one mode`);
@@ -632,8 +753,11 @@ function fromIR(payload: Json): CircuitDoc {
     }
     if (!gate) return;
     gate.slot = slotFor([mode]);
+    // measurements keep their order, because the outcomes are drawn in that order
+    if (isMeasurement(gate) && measured.length > 0) gate.slot = Math.max(gate.slot, measured[measured.length - 1].slot + 1);
     last.set(mode, gate.slot);
     doc.gates.push(gate);
+    if (isMeasurement(gate)) measured.push(gate);
   });
   if (skipped.size > 0) doc.notes.push(`Not supported in the web Studio yet, skipped: ${[...skipped].join(", ")}.`);
   const meta = dict(payload.metadata);

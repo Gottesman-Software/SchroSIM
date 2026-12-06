@@ -296,6 +296,244 @@
      0.04170226308513181
     ]
    ]
+  },
+  {
+   "name": "feed-forward displacement with gains and a constant part",
+   "modes": 2,
+   "seed": "99",
+   "gates": [
+    {
+     "type": "squeeze",
+     "r": 0.7,
+     "mode": 0
+    },
+    {
+     "type": "squeeze",
+     "r": 0.7,
+     "mode": 1
+    },
+    {
+     "type": "phase",
+     "theta": 1.5707963267948966,
+     "mode": 1
+    },
+    {
+     "type": "beam_splitter",
+     "theta": 0.7853981633974483,
+     "mode_a": 0,
+     "mode_b": 1
+    },
+    {
+     "type": "measure_homodyne",
+     "theta": 0.0,
+     "mode": 0
+    },
+    {
+     "type": "feedback_displace",
+     "on": 0,
+     "source_value_index": 0,
+     "gain_q": 0.9,
+     "gain_p": -0.3,
+     "bias_q": 0.1,
+     "bias_p": -0.05,
+     "mode": 1
+    }
+   ],
+   "mean": [
+    0.521565288462229,
+    -2.827517727212621e-17,
+    0.10764007183088309,
+    -0.20646958653866868
+   ],
+   "covariance": [
+    [
+     0,
+     0,
+     0,
+     1.232595164407831e-32
+    ],
+    [
+     0,
+     1.0754492326965708,
+     6.684276182158146e-18,
+     0.9521507507257673
+    ],
+    [
+     0,
+     6.684276182158146e-18,
+     0.2324609962044909,
+     -6.6842761821581335e-18
+    ],
+    [
+     1.232595164407831e-32,
+     0.9521507507257673,
+     -6.6842761821581335e-18,
+     1.0754492326965703
+    ]
+   ]
+  },
+  {
+   "name": "heterodyne, feed-forward on the p outcome, conditional and unconditional gates",
+   "modes": 3,
+   "seed": "5",
+   "gates": [
+    {
+     "type": "squeeze",
+     "r": 0.7,
+     "mode": 0
+    },
+    {
+     "type": "squeeze",
+     "r": 0.7,
+     "mode": 1
+    },
+    {
+     "type": "phase",
+     "theta": 1.5707963267948966,
+     "mode": 1
+    },
+    {
+     "type": "beam_splitter",
+     "theta": 0.7853981633974483,
+     "mode_a": 0,
+     "mode_b": 1
+    },
+    {
+     "type": "squeeze",
+     "r": 0.3,
+     "mode": 2
+    },
+    {
+     "type": "beam_splitter",
+     "theta": 0.5,
+     "mode_a": 1,
+     "mode_b": 2
+    },
+    {
+     "type": "measure_heterodyne",
+     "mode": 0
+    },
+    {
+     "type": "feedback_displace",
+     "on": 0,
+     "source_value_index": 1,
+     "gain_q": 0.0,
+     "gain_p": 1.2,
+     "mode": 1
+    },
+    {
+     "type": "if_then",
+     "on": 0,
+     "on_value_index": 0,
+     "on_comparator": "gt",
+     "on_threshold": 0.0,
+     "apply_type": "phase",
+     "apply_mode": 1,
+     "apply_theta": 0.7
+    },
+    {
+     "type": "if_then",
+     "on": 0,
+     "on_value_index": 0,
+     "on_comparator": "le",
+     "on_threshold": 0.0,
+     "apply_type": "phase",
+     "apply_mode": 2,
+     "apply_theta": -0.4
+    },
+    {
+     "type": "if_then",
+     "on": 0,
+     "apply_type": "squeeze",
+     "apply_mode": 2,
+     "apply_r": 0.2
+    },
+    {
+     "type": "classical_control",
+     "on": 0,
+     "on_value_index": 1,
+     "on_comparator": "lt",
+     "on_threshold": 0.3,
+     "apply_type": "displace",
+     "apply_mode": 1,
+     "apply_q": 0.4,
+     "apply_p": -0.1
+    },
+    {
+     "type": "measure_homodyne",
+     "theta": 0.3,
+     "mode": 2
+    },
+    {
+     "type": "classical_control",
+     "on": 1,
+     "on_value_index": 0,
+     "on_comparator": "ge",
+     "on_threshold": -0.2,
+     "apply_type": "beam_splitter",
+     "apply_mode_a": 0,
+     "apply_mode_b": 1,
+     "apply_theta": 0.3
+    }
+   ],
+   "mean": [
+    -0.24622198917752364,
+    -0.8819427963702211,
+    0.596600186797963,
+    -2.1576114748055892,
+    -0.17975782932456075,
+    -0.7129916328816576
+   ],
+   "covariance": [
+    [
+     0.3253156615519116,
+     0.01757728572320753,
+     -0.25470918492290245,
+     -0.02098326551203387,
+     -0.05049182095387151,
+     0.1632263306275656
+    ],
+    [
+     0.01757728572320753,
+     0.3220043669409967,
+     -0.01151586027625469,
+     0.2882439198841645,
+     -0.01836276595596137,
+     0.059361830303221313
+    ],
+    [
+     -0.25470918492290257,
+     -0.01151586027625469,
+     0.44128001186967647,
+     0.013747307609450459,
+     0.03308000816250874,
+     -0.1069386733829453
+    ],
+    [
+     -0.02098326551203387,
+     0.2882439198841645,
+     0.013747307609450459,
+     0.5669619781926527,
+     0.021920949551416977,
+     -0.07086447055293649
+    ],
+    [
+     -0.05049182095387151,
+     -0.01836276595596137,
+     0.03308000816250879,
+     0.021920949551416956,
+     0.052748160635637475,
+     -0.17052046341870608
+    ],
+    [
+     0.1632263306275656,
+     0.059361830303221313,
+     -0.10693867338294534,
+     -0.07086447055293657,
+     -0.17052046341870608,
+     0.5512463011816422
+    ]
+   ]
   }
  ]
 }

@@ -20,7 +20,46 @@ export type IRGate =
   | { type: "loss"; eta: number; mode: number }
   | { type: "thermal_loss"; eta: number; n_th: number; mode: number }
   | { type: "measure_homodyne"; theta: number; mode: number }
-  | { type: "measure_heterodyne"; mode: number };
+  | { type: "measure_heterodyne"; mode: number }
+  /** Displacement set by an earlier outcome y = measurement[on][source_value_index]: q += gain_q y + bias_q, p += gain_p y + bias_p. */
+  | { type: "feedback_displace"; on: number; source_value_index?: number; gain_q?: number; gain_p?: number; bias_q?: number; bias_p?: number; mode: number }
+  /** A gate applied if an earlier outcome meets a condition (always, when no condition is given). */
+  | ({ type: "if_then" | "classical_control"; on: number; on_value_index?: number; on_comparator?: Comparator; on_threshold?: number } & ControlledGate);
+
+export type Comparator = "lt" | "le" | "gt" | "ge" | "eq" | "ne";
+export type ControlledGate =
+  | { apply_type: "phase"; apply_mode: number; apply_theta: number }
+  | { apply_type: "squeeze"; apply_mode: number; apply_r: number }
+  | { apply_type: "displace"; apply_mode: number; apply_q: number; apply_p: number }
+  | { apply_type: "beam_splitter"; apply_mode_a: number; apply_mode_b: number; apply_theta: number };
+
+/** The runtime's comparison (ClassicalComparator.evaluate), with its 1e-12 tolerance for eq and ne. */
+export function compare(value: number, comparator: Comparator, threshold: number): boolean {
+  switch (comparator) {
+    case "lt": return value < threshold;
+    case "le": return value <= threshold;
+    case "gt": return value > threshold;
+    case "ge": return value >= threshold;
+    case "eq": return Math.abs(value - threshold) <= 1e-12;
+    case "ne": return Math.abs(value - threshold) > 1e-12;
+  }
+}
+
+/** What a feed-forward gate did in this shot. */
+export interface FeedForwardRecord {
+  /** Index of the gate in the IR gate list. */
+  index: number;
+  /** Index of the measurement it read, and the outcome value used. */
+  on: number;
+  value: number;
+  mode: number;
+  kind: "displace" | "conditional";
+  /** False when the condition was not met (conditional gates only). */
+  applied: boolean;
+  /** Displacement applied (feedback displacement only). */
+  q?: number;
+  p?: number;
+}
 
 /**
  * The runtime's seeded generator (schrosim-cli SeededGenerator): SplitMix64, uniform numbers from
@@ -51,6 +90,15 @@ export class SplitMix64 {
 
 export const defaultSeed = 42;
 
+/** Lanes an IR gate acts on. */
+export function gateModes(g: IRGate): number[] {
+  if (g.type === "beam_splitter") return [g.mode_a, g.mode_b];
+  if ("apply_type" in g) return g.apply_type === "beam_splitter" ? [g.apply_mode_a, g.apply_mode_b] : [g.apply_mode];
+  return [g.mode];
+}
+
+const controlledMode = (g: ControlledGate): number => (g.apply_type === "beam_splitter" ? g.apply_mode_a : g.apply_mode);
+
 /** One measurement of a run: what was measured, the sampled outcome and the distribution it came from. */
 export interface MeasurementRecord {
   /** Index of the gate in the IR gate list. */
@@ -76,6 +124,8 @@ export class GaussianState {
   readonly cov: Float64Array;
   /** Measurements made so far, in gate order. */
   readonly measurements: MeasurementRecord[] = [];
+  /** Feed-forward gates applied so far, in gate order. */
+  readonly feedForward: FeedForwardRecord[] = [];
 
   constructor(modes: number) {
     if (!Number.isInteger(modes) || modes < 1) throw new Error(`modes must be a positive integer (got ${modes})`);
@@ -241,8 +291,40 @@ export class GaussianState {
     return [...new Set(this.measurements.map((m) => m.mode))].sort((x, y) => x - y);
   }
 
+  /** Outcome `valueIndex` of measurement `on`, as a feed-forward gate reads it. */
+  private outcome(on: number, valueIndex: number, what: string): number {
+    if (!Number.isInteger(on) || on < 0 || on >= this.measurements.length) throw new Error(`${what} refers to measurement ${on}, which has not been made`);
+    const values = this.measurements[on].values;
+    if (!Number.isInteger(valueIndex) || valueIndex < 0 || valueIndex >= values.length) throw new Error(`${what}: measurement ${on} has no value ${valueIndex}`);
+    return values[valueIndex];
+  }
+
   apply(gate: IRGate, rng?: SplitMix64, index = -1): void {
     switch (gate.type) {
+      case "feedback_displace": {
+        const value = this.outcome(gate.on, gate.source_value_index ?? 0, "feedback_displace");
+        const q = (gate.gain_q ?? 1) * value + (gate.bias_q ?? 0), p = (gate.gain_p ?? 0) * value + (gate.bias_p ?? 0);
+        this.displace(q, p, gate.mode);
+        this.feedForward.push({ index, on: gate.on, value, mode: gate.mode, kind: "displace", applied: true, q, p });
+        return;
+      }
+      case "if_then":
+      case "classical_control": {
+        if (gate.on_value_index === undefined && gate.on_comparator === undefined && gate.on_threshold === undefined) {
+          this.outcome(gate.on, 0, gate.type);
+          this.applyControlled(gate);
+          this.feedForward.push({ index, on: gate.on, value: this.measurements[gate.on].values[0], mode: controlledMode(gate), kind: "conditional", applied: true });
+          return;
+        }
+        if (gate.on_value_index === undefined || gate.on_comparator === undefined || gate.on_threshold === undefined) {
+          throw new Error(`${gate.type}: a condition needs on_value_index, on_comparator and on_threshold`);
+        }
+        const value = this.outcome(gate.on, gate.on_value_index, gate.type);
+        const applied = compare(value, gate.on_comparator, gate.on_threshold);
+        if (applied) this.applyControlled(gate);
+        this.feedForward.push({ index, on: gate.on, value, mode: controlledMode(gate), kind: "conditional", applied });
+        return;
+      }
       case "measure_homodyne": this.measureHomodyne(gate.theta, gate.mode, rng ?? new SplitMix64(defaultSeed), index); return;
       case "measure_heterodyne": this.measureHeterodyne(gate.mode, rng ?? new SplitMix64(defaultSeed), index); return;
       case "phase": return this.phase(gate.theta, gate.mode);
@@ -255,6 +337,16 @@ export class GaussianState {
         const unknown: never = gate;
         throw new Error(`unsupported gate ${JSON.stringify(unknown)}`);
       }
+    }
+  }
+
+  private applyControlled(g: ControlledGate): void {
+    switch (g.apply_type) {
+      case "phase": return this.phase(g.apply_theta, g.apply_mode);
+      case "squeeze": return this.squeeze(g.apply_r, g.apply_mode);
+      case "displace": return this.displace(g.apply_q, g.apply_p, g.apply_mode);
+      case "beam_splitter": return this.beamSplitter(g.apply_theta, g.apply_mode_a, g.apply_mode_b);
+      default: throw new Error(`unsupported if_then apply_type '${(g as { apply_type: string }).apply_type}'`);
     }
   }
 
