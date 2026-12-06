@@ -1,7 +1,7 @@
 import { type FidelityTarget, type ShotStatistics, defaultFidelityTarget, exactShots, shotStatistics } from "../engine/shots";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type CircuitDoc, type FockRun, type RunResult, type CanvasGate, type GateControl, controlSource, cutoffOf, fockEdgeTolerance, gateDerived, gateInfo, isFockPath, isControl, isMeasurement, materialize, orderedGates, spectralSummary } from "../engine/circuit";
-import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processFields, spectralFields, spectralParams } from "../engine/photonic";
+import { type Issue, type PhotonicProcess, derivedValues, kindInfo, processFields, processPresets, spectralFields, spectralParams } from "../engine/photonic";
 import { jointSpectralIntensity, schmidtDecomposition } from "../engine/spectral";
 import { examples } from "../examples";
 import { heraldedStatisticsMulti } from "../engine/pnr";
@@ -752,6 +752,13 @@ export function RightInspector(p: Props) {
               <NumericParameterEditor title="Slot Count" integer value={doc.slots} range={[1, 160]} onChange={(slots) => dispatch({ type: "resize", slots })} />
               <KeyValueRow title="Schema Version" value="1" />
               <div className="subheadline" style={{ marginTop: 6 }}>Photonic Process</div>
+              {processPresets.map((preset) => (
+                <div key={preset.id} className="caption secondary" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <button className="btn small" style={{ alignSelf: "flex-start" }} title={`${preset.source}. ${preset.note}`}
+                    onClick={() => dispatch({ type: "updateProcess", patch: preset.values })}>Use {preset.name} figures</button>
+                  <span>Sets loss, group index, heater power and both coupler losses. {preset.note}</span>
+                </div>
+              ))}
               {processFields.map((f) => (
                 <NumericParameterEditor key={f.key} title={f.label} unit={f.unit} value={doc.process[f.key]} range={[f.min, f.max]}
                   onChange={(v) => dispatch({ type: "updateProcess", patch: { [f.key]: v } })} />

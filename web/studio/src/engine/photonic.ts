@@ -20,6 +20,10 @@ export interface PhotonicProcess {
   /** Pump pulse energy launched into the chip (fibre side of the edge coupler). */
   pump_energy_nJ_at_fibre: number;
   max_squeezing_r: number;
+  /** Extra loss of the coupler that brings the pump from the fibre onto the chip (0 when the circuit already accounts for it). */
+  input_coupler_loss_dB: number;
+  /** Loss of the coupler between the chip and each detector, for a detector that is off the chip. */
+  output_coupler_loss_dB: number;
   /** Drop every on-chip loss (detector efficiency still applies). */
   lossless: boolean;
   /** Loaded linewidth (FWHM) of the ring's signal and idler resonances. */
@@ -43,6 +47,8 @@ export const defaultProcess = (): PhotonicProcess => ({
   mzi_extinction_min_dB: 50.0,
   pump_energy_nJ_at_fibre: 0.5,
   max_squeezing_r: 1.5,
+  input_coupler_loss_dB: 0,
+  output_coupler_loss_dB: 0,
   lossless: false,
   ring_linewidth_GHz: 1.0,
   pump_linewidth_GHz: 1.0,
@@ -50,6 +56,17 @@ export const defaultProcess = (): PhotonicProcess => ({
   dc_dispersion_per_nm: 0,
   spectral_modes: false,
 });
+
+/** Published figures of a fabrication process, to set the process values in one step. */
+export interface ProcessPreset { id: string; name: string; source: string; note: string; values: Partial<PhotonicProcess> }
+export const processPresets: ProcessPreset[] = [
+  {
+    id: "cornerstone_sin300", name: "CORNERSTONE SiN 300 nm",
+    source: "CORNERSTONE SiN 300 nm MPW #11 design guidelines (July 2025) and the device models of gdsfactory/cspdk",
+    note: "Loss and heater power are the foundry's upper limits (under 0.6 dB/cm, under 175 mW per pi); the group index and the 6 dB grating couplers are the kit's model values. Coupler strengths and device insertion losses are not changed.",
+    values: { propagation_loss_dB_per_cm: 0.6, group_index: 1.95, heater_P_pi_mW: 175, input_coupler_loss_dB: 6, output_coupler_loss_dB: 6 },
+  },
+];
 
 export interface ProcessField {
   key: Exclude<keyof PhotonicProcess, "lossless" | "spectral_modes">;
@@ -68,6 +85,8 @@ export const processFields: ProcessField[] = [
   { key: "mzi_extinction_min_dB", label: "MZI extinction spec", unit: "dB", min: 0, max: 100 },
   { key: "pump_energy_nJ_at_fibre", label: "Pump energy at fibre", unit: "nJ", min: 0, max: 10 },
   { key: "max_squeezing_r", label: "Squeezing limit r", unit: "", min: 0, max: 5 },
+  { key: "input_coupler_loss_dB", label: "Coupler loss, fibre to chip (pump)", unit: "dB", min: 0, max: 20 },
+  { key: "output_coupler_loss_dB", label: "Coupler loss, chip to detector", unit: "dB", min: 0, max: 20 },
   { key: "dc_dispersion_per_nm", label: "Coupler dispersion (wavelength sweeps)", unit: "1/nm", min: -0.05, max: 0.05 },
 ];
 
@@ -344,7 +363,8 @@ export function mziExtinctionDB(c: PhotonicComponent, p: PhotonicProcess): numbe
   return 10 * Math.log10(Math.cos(t1 - t2) ** 2 / Math.max(Math.cos(t1 + t2) ** 2, 1e-30));
 }
 
-export const ringPumpNJ = (c: PhotonicComponent, p: PhotonicProcess) => p.pump_energy_nJ_at_fibre * value(c, "pump_transmission");
+export const ringPumpNJ = (c: PhotonicComponent, p: PhotonicProcess) =>
+  p.pump_energy_nJ_at_fibre * value(c, "pump_transmission") * (p.lossless ? 1 : Math.pow(10, -(p.input_coupler_loss_dB || 0) / 10));
 export const ringSqueezing = (c: PhotonicComponent, p: PhotonicProcess) => value(c, "sfwm_r_per_nJ") * ringPumpNJ(c, p);
 export const darkClickProbability = (c: PhotonicComponent) =>
   Math.min(Math.max(value(c, "dark_count_rate_Hz") * value(c, "gate_window_ns") * 1e-9, 0), 1);
@@ -507,7 +527,8 @@ export function componentGates(c: PhotonicComponent, p: PhotonicProcess, ringSca
     }
     case "snspd": {
       // Detector efficiency is part of the detector, so it applies in lossless runs too.
-      const eta = v("efficiency");
+      // The coupler between the chip and an off-chip detector is on-chip loss: a lossless run drops it.
+      const eta = v("efficiency") * (p.lossless ? 1 : Math.pow(10, -(p.output_coupler_loss_dB || 0) / 10));
       if (eta < 1 - 1e-12) for (const m of lanes(c)) out.push({ type: "loss", eta: Math.max(eta, 0), mode: m });
       break;
     }
