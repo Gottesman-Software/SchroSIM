@@ -2,6 +2,8 @@
 
 SchroSIM Studio is the open-source UI surface for building and inspecting photonic circuit studies before execution through the SchroSIM core runtime.
 
+**[Open SchroSIM Studio in your browser](https://gottesman-software.github.io/SchroSIM/studio/)**: no install. Drag photonic components onto the workspace, edit their parameters, and the circuit simulates live in the page. It uses the same layout as the desktop app (palette, workspace, inspector, validation console) in White or Black theme. See [Web Studio](#web-studio) below for what it covers.
+
 ## What It Covers
 
 - Project-scoped circuit layouts and reusable presets.
