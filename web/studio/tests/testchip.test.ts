@@ -68,15 +68,36 @@ describe("calibration chip (CORNERSTONE SiN 300 nm)", () => {
     for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) {
       expect(b[i][0] < b[j][2] && b[j][0] < b[i][2] && b[i][1] < b[j][3] && b[j][1] < b[i][3], `${i + 1} and ${j + 1}`).toBe(false);
     }
-    // heaters and pads only on the interferometer
-    expect(chip.layout.shapes.filter((s) => s.layer === "metal")).toHaveLength(2);
+  });
+
+  it("routes the heater to two bond pads in a row at the top edge of the die", () => {
+    const [mzi] = of("mzi"), metal = chip.layout.shapes.filter((s) => s.layer === "metal"), box = (pts: [number, number][]) => [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))];
+    expect(mzi.number).toBe(6); // first in its column, so that it is at the top
+    expect(metal).toHaveLength(6); // per side: a trace up from the heater lead, a sideways run, a pad
+    const boxes = metal.map((s) => box(s.kind === "polygon" ? s.points : [])), pads = boxes.filter((b) => Math.abs(b[2] - b[0] - 100) < 1e-6 && Math.abs(b[3] - b[1] - 100) < 1e-6);
+    expect(pads).toHaveLength(2);
+    expect(Math.abs(pads[1][0] - pads[0][0])).toBeCloseTo(200, 6); // pitch
+    for (const p of pads) expect(chip.layout.bbox[3] - p[3]).toBeCloseTo(100, 6); // 100 um from the edge of the design area
+    // every metal shape is inside the interferometer's block and no trace is thinner than 20 um
+    for (const b of boxes) {
+      expect(b[0] >= mzi.bbox[0] && b[2] <= mzi.bbox[2] && b[1] >= mzi.bbox[1] && b[3] <= mzi.bbox[3]).toBe(true);
+      expect(Math.min(b[2] - b[0], b[3] - b[1])).toBeGreaterThanOrEqual(20 - 1e-9);
+    }
+    // each heater lead is covered by its trace over more than the 2 um the foundry asks for
+    const leads = chip.layout.shapes.filter((s) => s.layer === "heater" && s.kind === "polygon").map((s) => box(s.kind === "polygon" ? s.points : []));
+    expect(leads).toHaveLength(2);
+    for (const l of leads) {
+      const over = boxes.map((b) => [Math.min(b[2], l[2]) - Math.max(b[0], l[0]), Math.min(b[3], l[3]) - Math.max(b[1], l[1])]).filter(([dx, dy]) => dx > 0 && dy > 0);
+      expect(over.some(([dx, dy]) => dx >= 2 && dy >= 2)).toBe(true);
+    }
   });
 
   it("lists every structure in the CSV that goes with the file", () => {
     const lines = structuresCsv(chip).trim().split("\n");
     expect(lines).toHaveLength(20);
     expect(lines[0]).toMatch(/^number,kind,description,parameters,path_length_um/);
-    expect(lines[6]).toBe("06,loopback,Loop-back: two gratings and the shortest waveguide,,599.491,1,0:in 1:out");
+    expect(lines[7]).toBe("07,loopback,Loop-back: two gratings and the shortest waveguide,,599.491,1,0:in 1:out");
+    expect(lines[6]).toMatch(/^06,mzi,.*pad_um=100 pad_pitch_um=200/);
   });
 
   it("the stored file is today's export and passes the foundry's pre-DRC rules", () => {
