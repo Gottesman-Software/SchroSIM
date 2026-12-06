@@ -78,8 +78,7 @@ The two sides share the model but not the numerics.
   SchroSIM computes the purity as tr(H^2) / tr(H)^2 with H = M M^dagger on grids of 121 and 241 points and
   Richardson-extrapolates (the rule converges as h^3); the leading weights come from subspace iteration.
 - **Closed form.** For a broadband pump and equal linewidths the amplitude in the time domain is
-  exp(-(t1 + t2)) min(t1, t2), whose purity is exactly 11/12 (a known bound of about 92% for rings with equal
-  quality factors).
+  exp(-(t1 + t2)) min(t1, t2), whose purity is exactly 11/12.
 - **Several spectral modes.** With *Simulate spectral modes* on, each ring's squeezing r is split over the Schmidt
   modes as r_k = r s_k, the circuit is run once per mode, and the detectors add the photons of all modes:
   no-click probabilities multiply, photon-number distributions convolve, means and covariances add, and dark
