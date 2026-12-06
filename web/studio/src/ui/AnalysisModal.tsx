@@ -4,8 +4,10 @@ import { detectorsOf } from "../engine/photonic";
 import { KeyValueRow, NumericParameterEditor } from "./Editor";
 import { Icon } from "./icons";
 import { SweepPanel } from "./SweepPanel";
+import { ParameterSweepPanel } from "./ParameterSweepPanel";
+import type { SweepTarget } from "../engine/paramsweep";
 
-interface Props { doc: CircuitDoc; result: RunResult | null; seed: number; blocked: boolean; onClose: () => void; onLog: (line: string) => void }
+interface Props { doc: CircuitDoc; result: RunResult | null; seed: number; blocked: boolean; onClose: () => void; onLog: (line: string) => void; onApply: (target: SweepTarget, value: number) => void }
 
 /** Critical-path depth: the longest chain of IR gates that share a lane. */
 function depth(doc: CircuitDoc): number {
@@ -20,7 +22,7 @@ function depth(doc: CircuitDoc): number {
 
 const fmtStat = (s: Stat, d = 5) => `${s.mean.toFixed(d)} ± ${s.std.toFixed(d)}`;
 
-export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog }: Props) {
+export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onApply }: Props) {
   const [samples, setSamples] = useState(200);
   const [phaseSigma, setPhaseSigma] = useState(0.02);
   const [etaSigma, setEtaSigma] = useState(0.01);
@@ -88,6 +90,7 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog }: Pr
               </>
             ) : <div className="caption secondary">{blocked ? "Fix validation errors before running analysis." : "Run Monte Carlo to see the spread under fabrication noise."}</div>}
           </div>
+          <ParameterSweepPanel doc={doc} blocked={blocked} onLog={onLog} onApply={onApply} />
           <SweepPanel doc={doc} blocked={blocked} onLog={onLog} />
         </div>
       </div>
