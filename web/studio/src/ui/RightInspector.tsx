@@ -567,7 +567,7 @@ function StatePanel({ result, doc, seed }: { result: RunResult | null; doc: Circ
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Covariance (first spectral mode)" : "Covariance"}</div>
       <Heatmap result={result} />
       <div className="subheadline" style={{ marginTop: 4 }}>{result.spectral ? "Mode purity (first spectral mode)" : "Mode purity"}</div>
-      <Bars max={1} rows={result.perMode.map((p) => ({ label: `${p.mode}`, value: Math.min(p.purity, 1), text: `${p.purity.toFixed(4)}${p.measured ? " · measured" : ""}` }))} />
+      <Bars max={1} rows={result.perMode.map((p) => (p.measured ? { label: `${p.mode}`, value: 0, text: "measured" } : { label: `${p.mode}`, value: p.purity, text: p.purity.toFixed(4) }))} />
     </>
   );
 }

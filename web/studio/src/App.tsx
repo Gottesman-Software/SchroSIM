@@ -72,7 +72,7 @@ function runLines(doc: CircuitDoc, r: RunResult): string[] {
     `circuit "${doc.name}" · modes=${doc.modes} · ir_gates=${r.gateCount} · components=${doc.components.length}`,
     `status: success · elapsed=${r.elapsedMs.toFixed(2)} ms`,
     `mean_photon_number = ${r.meanPhotonNumber.toFixed(10)}`,
-    ...r.perMode.map((p) => `  mode ${String(p.mode).padStart(2)}  <n>=${p.meanPhotons.toFixed(8)}  purity=${p.purity.toFixed(8)}${p.measured ? "  (measured)" : ""}`),
+    ...r.perMode.map((p) => `  mode ${String(p.mode).padStart(2)}  <n>=${p.meanPhotons.toFixed(8)}  ${p.measured ? "(measured)" : `purity=${p.purity.toFixed(8)}`}`),
   ];
   if (r.clicks) {
     lines.push(`clicks (${r.clicks.labels.length} SNSPD): p_no_click=${r.clicks.noClickProbability.toFixed(8)}  mean_clicks=${r.clicks.meanClicks.toFixed(8)}  sum_p=${r.clicks.totalProbability.toFixed(8)}`);
