@@ -41,6 +41,58 @@ Studio imports and exports `qpp-netlist` files. An imported netlist becomes comp
 
 Status: open-source studio active development.
 
+### Published Circuits You Can Open
+
+Each of these is an example in the Studio's circuit menu, built from a published paper. Load it, press **Run**, and the result the paper states is there to read; the test suite checks each one (`web/studio/tests/published.test.ts`).
+
+**Gaussian boson sampling** — Hamilton et al., [Phys. Rev. Lett. 119, 170501 (2017)](https://doi.org/10.1103/PhysRevLett.119.170501)
+
+![Gaussian boson sampling: four squeezed lanes, an interferometer of beam splitters and phases, four detectors](docs/assets/examples/gaussian-boson-sampling.png)
+
+Squeezed vacuum in four lanes, an interferometer, threshold detectors. Without loss, the chance that no detector clicks is 1/cosh(r) per lane whatever the interferometer does: 0.3125 for r = 0.8.
+
+**Universal multiport interferometer** — Clements et al., [Optica 3, 1460 (2016)](https://doi.org/10.1364/OPTICA.3.001460)
+
+![Universal interferometer: six MZIs in a rectangular mesh over four lanes](docs/assets/examples/universal-interferometer.png)
+
+The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices the 2 photons put into lane 0 are redistributed over the four lanes and none are lost. **Chip Layout** draws the mesh to scale.
+
+**Squeezed-light interferometer** — Caves, [Phys. Rev. D 23, 1693 (1981)](https://doi.org/10.1103/PhysRevD.23.1693)
+
+![Squeezed-light interferometer: a laser and squeezed vacuum enter an interferometer, homodyne detection at the dark port](docs/assets/examples/squeezed-light-interferometer.png)
+
+A laser in one port and squeezed vacuum in the unused port. The homodyne detector at the dark port reads the 0.1 rad arm phase with exp(−2r) of the vacuum noise: 6.9 dB below it for r = 0.8.
+
+**SU(1,1) interferometer** — Yurke, McCall and Klauder, [Phys. Rev. A 33, 4033 (1986)](https://doi.org/10.1103/PhysRevA.33.4033)
+
+![SU(1,1) interferometer: two two-mode squeezers around a phase gate, two detectors](docs/assets/examples/su11-interferometer.png)
+
+Two two-mode squeezers take the place of the beam splitters. At phase 0 the second undoes the first and the output is dark; otherwise each lane carries sinh²(2r)(1 − cos φ)/2 photons.
+
+**Programmable nanophotonic chip** — Arrazola et al., [Nature 591, 54 (2021)](https://doi.org/10.1038/s41586-021-03202-1)
+
+![Programmable nanophotonic chip: four two-mode squeezers and the same interferometer on the signal and idler lanes](docs/assets/examples/programmable-nanophotonic-chip.png)
+
+The layout of that chip: four two-mode squeezers, then one interferometer applied to the four signal lanes and again to the four idler lanes (the picture shows ten of the eleven columns; the eight detectors follow). Photons come in pairs, so both halves carry the same number. The paper's chip counts photons; the detectors here report clicks, and the squeezing and interferometer settings are this example's, not the paper's.
+
+Two older examples carry their references too: **EPR correlations** (Ou et al., [Phys. Rev. Lett. 68, 3663 (1992)](https://doi.org/10.1103/PhysRevLett.68.3663)) and **CV teleportation** (Furusawa et al., [Science 282, 706 (1998)](https://doi.org/10.1126/science.282.5389.706)).
+
+### Why SchroSIM
+
+What sets SchroSIM apart is that the steps from an idea to a layout a foundry can check are in one place, and each claim below is covered by a test in this repository:
+
+1. **Design, simulate and lay out in one tool.** A circuit drawn in the Studio is simulated as you edit it, and the same circuit is drawn as a chip layout and exported as GDS. No file passes through a second program in between.
+2. **Runs in a browser tab, with nothing to install.** The web Studio simulates in the page; its results match the native CLI to 1e-12.
+3. **Foundry rules checked before you export.** The CORNERSTONE SiN 300 nm pre-DRC rules and the SiEPIC openEBL silicon rules are checked in the app, and the check is compared with KLayout's engine in the tests.
+4. **Fabrication in view.** Every circuit gets layout checks, a loss and power budget, and Monte Carlo over fabrication noise, started by **Run**. A calibration test chip for the foundry process is one click away.
+5. **A report to decide with.** The Analysis report is a PDF whose first page says what blocks the design, what is in order and what is left to judge.
+6. **Reproducible.** Seeds, a circuit hash and a link that holds the whole circuit make a result repeatable by someone else.
+7. **Published circuits with their numbers.** The examples above cite their papers, and each stated result is a test.
+
+The limits are stated where they apply: the layout is this tool's own geometry and not a foundry kit's cells, the rule checks are pre-checks and the foundry runs its own, and the Fock path for non-Gaussian states supports a limited set of gates. See [web/studio/README.md](web/studio/README.md).
+
+The table at the end of this page describes what other frameworks focus on. They are good at what they are built for, and several do things SchroSIM does not (hardware access, automatic differentiation, large Fock-space simulation). SchroSIM's case is the path from circuit to checked layout in one tool.
+
 ### The Need
 Photonic and CV workflows need fast iteration across modeling, backend selection, and error-correction validation. In practice, teams often lose time moving between disconnected tools for design, compilation, execution, and debugging.
 

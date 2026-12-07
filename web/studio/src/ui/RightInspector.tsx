@@ -726,6 +726,11 @@ export function RightInspector(p: Props) {
                 <button className="btn prominent" onClick={() => p.onLoadPreset(preset)}>Load Preset</button>
                 <span className="caption secondary">{presetInfo.summary}</span>
               </div>
+              {presetInfo.reference && (
+                <div className="caption secondary" aria-label="Published reference">
+                  From <a href={`https://doi.org/${presetInfo.reference.doi}`} target="_blank" rel="noreferrer">{presetInfo.reference.citation}</a>. Shows: {presetInfo.reference.result}.
+                </div>
+              )}
               <div className="labeled"><span>Runtime Engine</span>
                 <div className="seg full">
                   <button className="on">Browser (TS)</button>
