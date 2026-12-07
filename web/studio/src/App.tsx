@@ -13,7 +13,8 @@ import { type Studies, type StudyName, defaultStudies, noStudies, studyLabels } 
 import { hasFoundryRules } from "./engine/drc";
 import type { Layout } from "./engine/gds";
 import { jointPatterns } from "./engine/patterns";
-import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
+import { type AuditEntry, type BottomTab, type TermLine, BottomPanel } from "./ui/BottomPanel";
+import { complete, execute } from "./commands";
 import { Icon } from "./ui/icons";
 import { LeftRail } from "./ui/LeftRail";
 import { type InspectorTab, RightInspector } from "./ui/RightInspector";
@@ -400,6 +401,66 @@ export function App() {
     notify(`Exported the calibration chip (${chip.structures.length} test structures, CORNERSTONE SiN 300 nm layers) and the list of its structures. It is a draft: parameter ranges are a first guess, and the foundry runs its own DRC.`);
     reportFoundryRules(chip.layout, "calibration-chip-cornerstone-sin300.gds");
   };
+  // ---- command line: lines wait in a queue and run one at a time, each against the circuit as
+  // the line before it left it (an edit is applied by React before the next line is read)
+  const [term, setTerm] = useState<TermLine[]>([]);
+  const queue = useRef<string[]>([]);
+  const waiting = useRef(false); // an example is being fetched
+  const say = (kind: TermLine["kind"], lines: string[]) => { if (lines.length) setTerm((t) => [...t, ...lines.map((text) => ({ kind, text }))].slice(-400)); };
+  const pump = () => {
+    while (queue.current.length && !waiting.current) {
+      const line = queue.current.shift()!;
+      say("in", [line]);
+      const r = execute(doc, line);
+      say("out", r.out);
+      if (r.error) { say("err", [r.error]); if (queue.current.length) say("err", [`stopped: ${queue.current.length} line${queue.current.length === 1 ? "" : "s"} not run`]); queue.current = []; return; }
+      if (r.select && !r.doc) dispatch({ type: "select", id: r.select });
+      if (r.doc) {
+        dispatch({ type: "load", doc: r.doc });
+        if (r.select) dispatch({ type: "select", id: r.select });
+        log("command", r.audit ?? line);
+        return; // the rest runs after the circuit has changed (see the effect below)
+      }
+      const e = r.effect;
+      if (!e) continue;
+      if (e.kind === "clear") setTerm([]);
+      else if (e.kind === "examples") say("out", examples.map((x) => `  ${x.id.padEnd(10)} ${x.name}`));
+      else if (e.kind === "validate") {
+        say(blocking.length ? "err" : "out", issues.length ? issues.map((i) => `${i.severity}  ${i.code}  ${i.message}`) : ["No validation issues."]);
+        setBottomTab("validation");
+      } else if (e.kind === "undo" || e.kind === "redo") {
+        if ((e.kind === "undo" ? state.past : state.future).length === 0) { say("out", [`nothing to ${e.kind}`]); continue; }
+        dispatch({ type: e.kind });
+        say("out", [e.kind === "undo" ? "undone" : "redone"]);
+        return;
+      } else if (e.kind === "run") {
+        const ran = compute(doc);
+        if (ran.error) say("err", [`blocked: ${ran.error}`]);
+        else if (!ran.result) say("out", ["nothing to run: the circuit is empty"]);
+        else say("out", [`ran ${doc.name}: ${ran.result.gateCount} IR gates, mean photon number ${ran.result.meanPhotonNumber.toFixed(6)} (Run Output has the rest)`]);
+        runNow();
+      } else if (e.kind === "export") {
+        if (e.what === "ir" && blocking.length) say("err", ["fix the validation errors before exporting IR"]);
+        else if (e.what === "gds" && doc.components.length === 0) say("err", ["a layout needs photonic components; this circuit has gates only"]);
+        else {
+          if (e.what === "gds") exportGDS(); else if (e.what === "ir") exportIR(); else save(false);
+          say("out", [`saved ${slug(doc.name)}.${e.what === "gds" ? "gds" : e.what === "ir" ? "ir.json" : "studio.json"}`]);
+        }
+      } else if (e.kind === "load") {
+        const ex = examples.find((x) => x.id === e.example);
+        if (!ex) { say("err", [`no example '${e.example}' (examples lists them)`]); queue.current = []; return; }
+        waiting.current = true;
+        void ex.load().then((d) => { waiting.current = false; say("out", [`loaded ${ex.name}: ${d.modes} lanes, ${d.components.length} components, ${d.gates.length} gates`]); load(d, ex.name); },
+          (err: unknown) => { waiting.current = false; queue.current = []; say("err", [(err as Error).message]); });
+        return;
+      }
+    }
+  };
+  const pumpRef = useRef(pump);
+  pumpRef.current = pump;
+  useEffect(() => { pumpRef.current(); }, [doc]);
+  const onCommand = (text: string) => { queue.current.push(...text.split("\n")); pump(); };
+
   const deleteSelection = () => {
     if (selected) {
       const item = findItem(doc, selected);
@@ -527,7 +588,8 @@ export function App() {
           }} />
       </div>
       <BottomPanel tab={bottomTab} setTab={setBottomTab} issues={issues} status={statusText} output={shownLog} audit={audit}
-        locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }} />
+        locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }}
+        term={term} onCommand={onCommand} completeCommand={(text) => complete(doc, text, examples.map((x) => x.id))} />
       {analysis && <AnalysisModal doc={seeded} result={result} seed={seed} blocked={blocking.length > 0} studies={studies} onRun={runNow} errors={blocking.length} warnings={issues.filter((i) => i.severity === "warning").length} irHash={irHash} onClose={() => setAnalysis(false)}
         onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log(`analysis.${line.split(" ")[0]}`, line.split(" (")[0]); }}
         onApply={(target, value) => {
