@@ -8,7 +8,7 @@ import { type Item, canPlace, findItem } from "./store";
 
 export type Effect =
   | { kind: "run" } | { kind: "validate" } | { kind: "undo" } | { kind: "redo" } | { kind: "clear" }
-  | { kind: "load"; example: string } | { kind: "export"; what: "gds" | "ir" | "json" } | { kind: "examples" };
+  | { kind: "load"; example: string } | { kind: "export"; what: "gds" | "stl" | "ir" | "json" } | { kind: "examples" };
 
 export interface CommandResult {
   /** The edited circuit; absent when the line did not change it. */
@@ -338,7 +338,7 @@ const helpText: Record<string, string[]> = {
   examples: ["examples      the examples that load accepts"],
   run: ["run      runs the circuit, as the Run button does"],
   validate: ["validate      shows the validation result"],
-  export: ["export gds | ir | json      saves the layout, the SchroSIM IR, or the circuit file"],
+  export: ["export gds | stl | ir | json      saves the layout, a 3D-print model of it, the SchroSIM IR, or the circuit file"],
   undo: ["undo, redo      every command that edits is one undo step"],
   clear: ["clear      empties this window"],
 };
@@ -355,7 +355,7 @@ function help(topic?: string): string[] {
     "  add <kind> <lane> [slot] [key=value …]     set <name> <key> <value>",
     "  move <name> <lane> <slot>                  remove <name>",
     "  list   show <name>   kinds   examples      new [lanes]   load <example>",
-    "  run    validate      undo    redo          export gds|ir|json   clear",
+    "  run    validate      undo    redo          export gds|stl|ir|json   clear",
     "Names: a component's label (mzi1), or a position (@0,2 is what sits on lane 0 in slot 2).",
     "help <command> says more. Tab completes; ↑ and ↓ recall earlier lines.",
   ];
@@ -404,7 +404,7 @@ export function execute(doc: CircuitDoc, line: string): CommandResult {
       case "clear": case "cls": return { out: [], effect: { kind: "clear" } };
       case "export": {
         const what = words[0]?.toLowerCase();
-        if (what !== "gds" && what !== "ir" && what !== "json") throw new Error("usage: export gds | ir | json");
+        if (what !== "gds" && what !== "stl" && what !== "ir" && what !== "json") throw new Error("usage: export gds | stl | ir | json");
         return { out: [], effect: { kind: "export", what } };
       }
       default: throw new Error(`no command '${verb}' (help lists the commands)`);
@@ -422,7 +422,7 @@ export function complete(doc: CircuitDoc, text: string, exampleIds: string[] = [
   else if (words.length === 2 && verb === "add") pool = [...componentKinds.map((k) => k.kind as string), ...gateKinds.map((g) => g.kind as string), ...Object.keys(aliases)];
   else if (words.length === 2 && ["set", "show", "move", "mv", "remove", "rm", "delete"].includes(verb)) pool = [...allItems(doc).map((it) => refOf(doc, it)), ...(verb === "set" ? ["modes", "slots", "name", "cutoff", "process"] : verb === "show" ? ["process"] : [])];
   else if (words.length === 2 && verb === "load") pool = exampleIds;
-  else if (words.length === 2 && verb === "export") pool = ["gds", "ir", "json"];
+  else if (words.length === 2 && verb === "export") pool = ["gds", "stl", "ir", "json"];
   else if (words.length === 2 && verb === "help") pool = Object.keys(helpText);
   else if (verb === "set" && words[1]?.toLowerCase() === "process") pool = processKeys();
   else if (verb === "set" || verb === "add") {

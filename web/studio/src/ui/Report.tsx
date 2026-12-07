@@ -2,6 +2,7 @@
 // It is shown on a white page over the app and printed by the browser, whose print dialog saves it
 // as a PDF. While it is open, printing shows only the report (see the print rules in styles.css).
 import { VERSION } from "../version";
+import emblem from "../assets/gottesman-software-emblem.png";
 import { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { budgetOf } from "../engine/budget";
@@ -90,7 +91,7 @@ export function ReportOverlay({ doc, result, studies, seed, errors, warnings, ir
       </div>
       <article className="report" data-theme="white">
         <header>
-          <div className="report-kicker">SchroSIM · analysis report<span className="report-brand">Gottesman Software</span></div>
+          <div className="report-kicker">SchroSIM · analysis report<span className="report-brand"><img src={emblem} alt="" />Gottesman Software</span></div>
           <h1>{doc.name}</h1>
           <div className="report-meta">
             {made.toISOString().slice(0, 16).replace("T", " ")} UTC · seed {seed} · schrosim-web {VERSION}, {fock ? "Fock" : "Gaussian"} engine in the browser
