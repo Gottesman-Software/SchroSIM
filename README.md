@@ -21,8 +21,9 @@ SchroSIM is a continuous-variable (CV) photonic quantum simulation stack for des
 
 Built for students, researchers, and quantum foundry engineers, SchroSIM provides an exact-solution simulation path for tractable circuits and scalable backend options for larger workflows.
 
-> Documentation: 
-Full project documentation is in [SchroSIM Docs](https://gottesman-software.github.io/SchroSIM/).
+> **Open the web app:** [SchroSIM Studio in your browser](https://gottesman-software.github.io/studio/schrosim/), with nothing to install. Design a photonic circuit, simulate it as you edit, and see it as a chip layout.
+
+> **Documentation:** full project documentation is in [SchroSIM Docs](https://gottesman-software.github.io/SchroSIM/); the Studio has its own page, [SchroSIM Studio](https://gottesman-software.github.io/SchroSIM/14-schrosim-studio/).
 
 > "SchroSIM core, Studio UI, SDK/CLI, docs, and public examples are open source under MIT for research, education, and downstream studies.
 The public boundary is reproducible scientific software: design photonic circuit studies, compile them into backend-aware runtime configuration, inspect validation evidence, and replay results from source-controlled artifacts."
@@ -35,9 +36,9 @@ SchroSIM Studio is focused on:
 3. analysis views for simulation and QEC outcomes,
 4. photonic component design: drag ring sources, couplers, MZIs, filters, demuxes and SNSPDs onto the canvas, edit their device parameters, and get threshold click statistics after a run.
 
-**Try it in the browser:** [SchroSIM Studio (web)](https://gottesman-software.github.io/SchroSIM/studio/). Drag components onto a circuit, edit them, and it simulates live in the page (results match the CLI to 1e-12).
+**Try it in the browser:** [SchroSIM Studio (web)](https://gottesman-software.github.io/studio/schrosim/). Drag components onto a circuit, edit them, and it simulates live in the page (results match the CLI to 1e-12).
 
-Studio imports and exports `qpp-netlist` files. An imported netlist becomes components you can edit, add or delete, and **Export Netlist** writes the changes (parameters, instances, connections) back to a netlist. See [docs/14-schrosim-studio.md](docs/14-schrosim-studio.md).
+Studio imports and exports `qpp-netlist` files. An imported netlist becomes components you can edit, add or delete, and **Export Netlist** writes the changes (parameters, instances, connections) back to a netlist. See [SchroSIM Studio in the docs](https://gottesman-software.github.io/SchroSIM/14-schrosim-studio/).
 
 Status: open-source studio active development.
 

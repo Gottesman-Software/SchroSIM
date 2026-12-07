@@ -15,6 +15,8 @@ theme:
 nav:
   - Home: index.md
   - Getting Started:
+      - SchroSIM Studio: 14-schrosim-studio.md
+      - Web Studio (live): https://gottesman-software.github.io/studio/schrosim/
       - Quick Start: 02-quickstart.md
       - CLI Reference: 07-cli-reference.md
   - Core Capabilities:
@@ -35,6 +37,4 @@ nav:
       - Mathematical Proofs: 11-mathematical-proofs.md
   - Developer:
       - Worked Examples: 12-worked-examples.md
-      - SchroSIM Studio: 14-schrosim-studio.md
-      - Web Studio (live): https://gottesman-software.github.io/SchroSIM/studio/
       - Developer Guide: 13-developer-guide.md

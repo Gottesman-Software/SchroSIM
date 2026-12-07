@@ -2,7 +2,7 @@
 
 SchroSIM Studio in the browser. Drag photonic components (ring sources, couplers, MZIs, heaters, waveguides, Bragg filters, AMZI demuxes, SNSPDs) and Gaussian gates onto a circuit, edit their parameters, and the circuit re-simulates as you edit. Nothing is sent to a server: the simulation runs in the page.
 
-Live: <https://gottesman-software.github.io/SchroSIM/studio/> (deployed from `master` by `.github/workflows/docs-pages.yml`).
+Live: <https://gottesman-software.github.io/studio/schrosim/> on the Gottesman Software site, which shows the app served at <https://gottesman-software.github.io/SchroSIM/studio/> (deployed from `master` by `.github/workflows/docs-pages.yml`).
 
 ## What it does
 
