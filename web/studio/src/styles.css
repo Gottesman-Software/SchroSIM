@@ -368,6 +368,8 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 .report h1 { font-size: 24px; margin: 2px 0 4px; }
 .report h2 { font-size: 14px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid #16191f; }
 .report-kicker { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #5b6472; }
+.report-foot { margin-top: 18px; padding-top: 8px; border-top: 1px solid #e3e6eb; font-size: 11px; color: #5b6472; text-align: right; }
+.report-brand { float: right; font-weight: 700; color: #16191f; }
 .report-meta, .report-note, .report-detail { color: #5b6472; font-size: 11.5px; }
 .report-note { margin: 6px 0; }
 .report-headline { font-size: 14px; font-weight: 600; padding: 10px 12px; border-radius: 6px; margin: 0 0 10px; border-left: 5px solid; }

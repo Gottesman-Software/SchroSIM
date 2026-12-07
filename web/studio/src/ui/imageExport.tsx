@@ -8,9 +8,12 @@ export interface LegendEntry { name: string; color: string }
 export type ImageFormat = "png" | "jpeg" | "svg";
 
 const STYLE_PROPERTIES = ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "font-family", "font-size", "font-weight", "text-anchor"];
+/** The mark every saved picture and report carries. */
+export const BRAND = "SchroSIM · Gottesman Software";
+const BRAND_STRIP = 18; // height of the strip under a chart that holds the mark, SVG units
 const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** A self-contained copy of an SVG element as text, on a filled background, with an optional legend above it. */
+/** A self-contained copy of an SVG element as text, on a filled background, with an optional legend above it and the mark under it. */
 export function svgMarkup(svg: SVGSVGElement, options: { background: string; text: string; legend?: LegendEntry[] }): { markup: string; width: number; height: number } {
   const box = svg.viewBox.baseVal, width = box.width || svg.clientWidth, chartHeight = box.height || svg.clientHeight;
   const copy = svg.cloneNode(true) as SVGSVGElement;
@@ -20,7 +23,7 @@ export function svgMarkup(svg: SVGSVGElement, options: { background: string; tex
     for (const p of STYLE_PROPERTIES) { const v = style.getPropertyValue(p); if (v) to[i].style.setProperty(p, v); }
     to[i].removeAttribute("class");
   });
-  const legend = options.legend ?? [], top = legend.length ? 26 : 0, height = chartHeight + top;
+  const legend = options.legend ?? [], top = legend.length ? 26 : 0, height = chartHeight + top + BRAND_STRIP;
   let x = 58;
   const entries = legend.map((l) => {
     const item = `<rect x="${x}" y="10" width="14" height="3" rx="1.5" fill="${l.color}"/><text x="${x + 20}" y="16" font-family="-apple-system, system-ui, sans-serif" font-size="12" fill="${options.text}">${escapeXml(l.name)}</text>`;
@@ -32,7 +35,7 @@ export function svgMarkup(svg: SVGSVGElement, options: { background: string; tex
   copy.setAttribute("y", String(top));
   copy.setAttribute("width", String(width));
   copy.setAttribute("height", String(chartHeight));
-  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${options.background}"/>${entries}${new XMLSerializer().serializeToString(copy)}</svg>`;
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${options.background}"/>${entries}${new XMLSerializer().serializeToString(copy)}<text x="${width - 8}" y="${height - 6}" text-anchor="end" font-family="-apple-system, system-ui, sans-serif" font-size="10" font-weight="600" fill="${options.text}" opacity="0.6">${escapeXml(BRAND)}</text></svg>`;
   return { markup, width, height };
 }
 
@@ -66,7 +69,7 @@ export async function copyPng(blob: Blob | Promise<Blob>): Promise<void> {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 
-/** Bitmap of a canvas re-encoded on a filled background (JPEG has no transparency). */
+/** Bitmap of a canvas re-encoded on a filled background (JPEG has no transparency), with the mark in the lower right corner. */
 export function canvasBlob(source: HTMLCanvasElement, type: "image/png" | "image/jpeg", background: string): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = source.width; canvas.height = source.height;
@@ -74,6 +77,12 @@ export function canvasBlob(source: HTMLCanvasElement, type: "image/png" | "image
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(source, 0, 0);
+  const size = Math.max(12, Math.round(canvas.height / 40));
+  ctx.font = `600 ${size}px -apple-system, system-ui, sans-serif`;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.fillText(BRAND, canvas.width - size, canvas.height - size * 0.8);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("the picture could not be made"))), type, 0.92));
 }
 

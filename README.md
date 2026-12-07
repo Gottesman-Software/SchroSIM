@@ -41,6 +41,91 @@ Studio imports and exports `qpp-netlist` files. An imported netlist becomes comp
 
 Status: open-source studio active development.
 
+### Published Circuits You Can Open
+
+Each of these is an example in the Studio's circuit menu, built from a published paper out of photonic components: ring pair sources, couplers, MZIs, phase shifters and detectors. Load it, press **Run**, and the result the paper states is there to read; the test suite checks each one (`web/studio/tests/published.test.ts`). Because they are built from components, each has a physical layout: the second picture of each pair is **Chip Layout**, 3D view, the geometry that the GDS export writes, to scale in the plane. The glow on the waveguides is decoration, not a field simulation. The chips are ideal (no on-chip loss, perfect detectors) so that the papers' lossless results can be read directly; turn the loss back on in Circuit Config to see what a real chip would do.
+
+**Gaussian boson sampling** — Hamilton et al., [Phys. Rev. Lett. 119, 170501 (2017)](https://doi.org/10.1103/PhysRevLett.119.170501)
+
+![Gaussian boson sampling: two ring sources, six MZIs in a mesh over four lanes, four detectors](docs/assets/examples/gaussian-boson-sampling.png)
+
+![The boson sampling chip in the 3D view: two rings, the MZI mesh with heaters and pads](docs/assets/examples/gaussian-boson-sampling-layout.png)
+
+Two ring sources squeeze four lanes, a mesh of six MZIs mixes them, threshold detectors read them. Without loss, the chance that no detector clicks is 1/cosh(r) per lane whatever the mesh is set to: 0.3125 for r = 0.8. Die 10.00 × 1.15 mm.
+
+**Universal multiport interferometer** — Clements et al., [Optica 3, 1460 (2016)](https://doi.org/10.1364/OPTICA.3.001460)
+
+![Universal interferometer: six MZIs in a rectangular mesh over four lanes](docs/assets/examples/universal-interferometer.png)
+
+![The interferometer chip in the 3D view: six MZIs with heaters and contact pads](docs/assets/examples/universal-interferometer-layout.png)
+
+The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices the 2 photons put into lane 0 are redistributed over the four lanes and none are lost. Die 8.44 × 0.71 mm.
+
+**Squeezed-light interferometer** — Caves, [Phys. Rev. D 23, 1693 (1981)](https://doi.org/10.1103/PhysRevD.23.1693)
+
+![Squeezed-light interferometer: a laser and squeezed vacuum enter one MZI, homodyne detection at the dark port](docs/assets/examples/squeezed-light-interferometer.png)
+
+![The squeezed-light interferometer chip in the 3D view: one MZI with its heater](docs/assets/examples/squeezed-light-interferometer-layout.png)
+
+One MZI on the chip; the laser, the squeezed vacuum for the unused port and the homodyne detector are off-chip and are gates in the circuit. The detector at the dark port reads the 0.1 rad arm phase with close to exp(−2r) of the vacuum noise: 6.7 dB below it for r = 0.8 at this offset, 6.9 dB exactly at the dark fringe. Die 2.36 × 0.45 mm.
+
+**SU(1,1) interferometer** — Yurke, McCall and Klauder, [Phys. Rev. A 33, 4033 (1986)](https://doi.org/10.1103/PhysRevA.33.4033)
+
+![SU(1,1) interferometer: two ring sources around phase shifters and a coupler, two detectors](docs/assets/examples/su11-interferometer.png)
+
+![The SU(1,1) chip in the 3D view: two rings, four phase shifters, a coupler and contact pads](docs/assets/examples/su11-interferometer-layout.png)
+
+Two ring pair sources take the place of the beam splitters; the phase shifters and the coupler between them set the second ring to undo the first. At phase 0 the output is dark; otherwise each lane carries sinh²(2r)(1 − cos φ)/2 photons. Die 2.79 × 0.68 mm.
+
+**Programmable nanophotonic chip** — Arrazola et al., [Nature 591, 54 (2021)](https://doi.org/10.1038/s41586-021-03202-1)
+
+![Programmable nanophotonic chip: four ring sources, six crossings, two meshes of six MZIs, eight detectors](docs/assets/examples/programmable-nanophotonic-chip.png)
+
+![The eight-lane chip in the 3D view: four rings, the crossings, two MZI meshes and the pads](docs/assets/examples/programmable-nanophotonic-chip-layout.png)
+
+The layout of that chip: four ring sources, six full-transfer couplers that sort the lanes into four signal and four idler lanes, then one mesh of six MZIs on the signal lanes and the same mesh on the idler lanes, and eight detectors. Photons come in pairs, so both halves carry the same number: 4 sinh²(r) each. The paper's chip counts photons; the detectors here report clicks, and the squeezing and mesh settings are this example's, not the paper's. Die 12.05 × 2.11 mm.
+
+One point about the model: a ring source is drawn on two lanes, and the simulator treats them as two modes that a coupler can mix. In a real ring the signal and idler differ in wavelength and share a waveguide until a filter separates them; the layouts here do not draw that filter.
+
+Two older examples carry their references too: **EPR correlations** (Ou et al., [Phys. Rev. Lett. 68, 3663 (1992)](https://doi.org/10.1103/PhysRevLett.68.3663)) and **CV teleportation** (Furusawa et al., [Science 282, 706 (1998)](https://doi.org/10.1126/science.282.5389.706)).
+
+### Why SchroSIM
+
+What sets SchroSIM apart is that the steps from an idea to a layout a foundry can check are in one place, and each claim below is covered by a test in this repository:
+
+1. **Design, simulate and lay out in one tool.** A circuit drawn in the Studio is simulated as you edit it, and the same circuit is drawn as a chip layout and exported as GDS. No file passes through a second program in between.
+2. **Runs in a browser tab, with nothing to install.** The web Studio simulates in the page; its results match the native CLI to 1e-12.
+3. **Foundry rules checked before you export.** The CORNERSTONE SiN 300 nm pre-DRC rules and the SiEPIC openEBL silicon rules are checked in the app, and the check is compared with KLayout's engine in the tests.
+4. **Fabrication in view.** Every circuit gets layout checks, a loss and power budget, and Monte Carlo over fabrication noise, started by **Run**. A calibration test chip for the foundry process is one click away.
+5. **A report to decide with.** The Analysis report is a PDF whose first page says what blocks the design, what is in order and what is left to judge.
+6. **Reproducible.** Seeds, a circuit hash and a link that holds the whole circuit make a result repeatable by someone else.
+7. **Published circuits with their numbers.** The examples above cite their papers, and each stated result is a test.
+
+The limits are stated where they apply: the layout is this tool's own geometry and not a foundry kit's cells, the rule checks are pre-checks and the foundry runs its own, and the Fock path for non-Gaussian states supports a limited set of gates. See [web/studio/README.md](web/studio/README.md).
+
+#### Compared feature by feature
+
+Maintained tools only, checked in December 2026 against each project's repository, documentation or paper (linked). "Not found" means we did not find it there, not that it cannot be done.
+
+| | SchroSIM | [Piquasso](https://github.com/Budapest-Quantum-Computing-Group/piquasso) | [Perceval](https://github.com/Quandela/Perceval) | [gdsfactory](https://github.com/gdsfactory/gdsfactory) |
+|---|---|---|---|---|
+| Status | active | active (v8.1.0, Nov 2026) | active (v1.3.2, Dec 2026) | active |
+| Continuous-variable (Gaussian) simulation | yes | yes | no: its [paper](https://arxiv.org/abs/2204.00602) says it does not aim at the CV model | not found |
+| Discrete-variable / Fock simulation | limited set of gates | yes | yes (its focus) | not found |
+| Graphical circuit editor | yes, in the browser and as a native app | yes, a web interface ([paper](https://quantum-journal.org/papers/q-2025-04-15-1708/)) | Python and notebooks | layout viewer, not a quantum circuit editor |
+| Chip layout (GDS) from the circuit | yes | not found | not found | yes (its focus) |
+| Foundry design-rule check | yes, in the app, for two processes | not found | not found | yes, through KLayout |
+| Loss budget and fabrication-noise Monte Carlo on the circuit | yes | not found | not found | classical circuit simulation through SAX |
+| Automatic differentiation | no | yes (TensorFlow or JAX) | not checked | not checked |
+| Access to photonic hardware | no | no (simulator) | yes, Quandela's cloud processors | no |
+
+What this shows:
+
+- **Where SchroSIM stands alone here:** it is the only one of the four that takes a continuous-variable circuit from simulation to a GDS layout with a foundry rule check in the same tool. gdsfactory does layout and rule checks very well but has no quantum-state simulation of its own; [Simphony](https://github.com/BYUCamachoLab/simphony), a separate library, simulates Gaussian states on photonic circuits.
+- **Where it does not:** a browser editor is not unique (Piquasso has one), and SchroSIM has no hardware access, no automatic differentiation and a smaller Fock-space simulator than Piquasso or Perceval.
+
+The table at the end of this page describes the focus of more general frameworks.
+
 ### The Need
 Photonic and CV workflows need fast iteration across modeling, backend selection, and error-correction validation. In practice, teams often lose time moving between disconnected tools for design, compilation, execution, and debugging.
 
@@ -148,7 +233,6 @@ CLion is recommended for contributor workflows (debugging, stepping through code
 | Framework | Primary focus | Photonic scope | Execution path | Typical fit |
 |---|---|---|---|---|
 | [SchroSIM](https://gottesman-software.github.io/SchroSIM/) | CV photonic circuit simulation with backend-aware compilation, runtime diagnostics, and QEC-oriented workflows | Gaussian + selected non-Gaussian workflows (JSON/CLI flow) | Local classical simulation (`gaussian`, `fock`, `hybrid`; CPU/Metal where available) | Reproducible research workflows, QEC scenario studies, validation pipelines, and hardware-like prechecks |
-| [Strawberry Fields](https://strawberryfields.ai/photonics/) | Full-stack Python framework for photonic quantum computing | Continuous-variable photonics, Gaussian/Fock-style workflows | Local simulators + remote execution on Xanadu photonic hardware/cloud | CV algorithm research and cloud photonic experiments |
 | [Perceval](https://perceval.quandela.net/docs/v1.1/) | Linear optics quantum framework | Discrete-variable / linear-optics photonic circuits | Local simulation + remote execution on simulator/QPU platforms | Linear-optics experiment design, sampling, and cloud QPU workflows |
 | [PennyLane](https://docs.pennylane.ai/) | Differentiable quantum programming and quantum ML framework | Photonics via plugins (not photonic-only core) | Local simulators + hardware integrations via devices/plugins | Hybrid quantum-classical ML workflows, gradient-based circuit research, and QEC prototyping/education workflows |
 | [Qibo](https://qibo.science/qibo/stable/) | General quantum middleware (simulation + hardware control ecosystem) | Not photonic-specific by default | Classical simulation backends + self-hosted hardware control stack | General quantum algorithm development and hardware-control integration |

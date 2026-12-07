@@ -467,7 +467,6 @@ export function App() {
     }}>
       <header className="topbar">
         <div className="brand">
-          <Icon name="atom" size={26} style={{ color: "var(--accent)" }} />
           <div className="brand-text">
             <span className="brand-name">SchroSIM <span className="pill" title="TypeScript engine in your browser; matches schrosim-cli to 1e-12">web</span></span>
             <span className="brand-tag">Quantum Photonic Circuit <i>|</i> Designer &amp; Simulator</span>
