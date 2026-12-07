@@ -91,7 +91,29 @@ What sets SchroSIM apart is that the steps from an idea to a layout a foundry ca
 
 The limits are stated where they apply: the layout is this tool's own geometry and not a foundry kit's cells, the rule checks are pre-checks and the foundry runs its own, and the Fock path for non-Gaussian states supports a limited set of gates. See [web/studio/README.md](web/studio/README.md).
 
-The table at the end of this page describes what other frameworks focus on. They are good at what they are built for, and several do things SchroSIM does not (hardware access, automatic differentiation, large Fock-space simulation). SchroSIM's case is the path from circuit to checked layout in one tool.
+#### Compared feature by feature
+
+Checked in December 2026 against each project's repository, documentation or paper (linked). "Not found" means we did not find it there, not that it cannot be done.
+
+| | SchroSIM | [Strawberry Fields](https://github.com/XanaduAI/strawberryfields) | [Piquasso](https://github.com/Budapest-Quantum-Computing-Group/piquasso) | [Perceval](https://github.com/Quandela/Perceval) | [gdsfactory](https://github.com/gdsfactory/gdsfactory) |
+|---|---|---|---|---|---|
+| Status | active | repository archived; last release v0.23.0, June 2022 | active (v8.1.0, Nov 2026) | active (v1.3.2, Dec 2026) | active |
+| Continuous-variable (Gaussian) simulation | yes | yes | yes | no: its [paper](https://arxiv.org/abs/2204.00602) says it does not aim at the CV model | not found |
+| Discrete-variable / Fock simulation | limited set of gates | yes | yes | yes (its focus) | not found |
+| Graphical circuit editor | yes, in the browser and as a native app | a browser drag-and-drop app was offered; current state not checked | yes, a web interface ([paper](https://quantum-journal.org/papers/q-2025-04-15-1708/)) | Python and notebooks | layout viewer, not a quantum circuit editor |
+| Chip layout (GDS) from the circuit | yes | not found | not found | not found | yes (its focus) |
+| Foundry design-rule check | yes, in the app, for two processes | not found | not found | not found | yes, through KLayout |
+| Loss budget and fabrication-noise Monte Carlo on the circuit | yes | not found | not found | not found | classical circuit simulation through SAX |
+| Automatic differentiation | no | yes (TensorFlow backend) | yes (TensorFlow or JAX) | not checked | not checked |
+| Access to photonic hardware | no | Xanadu's Borealis is [retired](https://discuss.pennylane.ai/t/access-to-borealis-device/3322); X8 on request | no (simulator) | yes, Quandela's cloud processors | no |
+
+What this shows:
+
+- **Where SchroSIM stands alone here:** it is the only one of the five that takes a continuous-variable circuit from simulation to a GDS layout with a foundry rule check in the same tool. gdsfactory does layout and rule checks very well but has no quantum-state simulation of its own; [Simphony](https://github.com/BYUCamachoLab/simphony), a separate library, simulates Gaussian states on photonic circuits.
+- **Where it does not:** a browser editor is not unique (Piquasso has one, and Strawberry Fields offered one), and SchroSIM has no hardware access, no automatic differentiation and a smaller Fock-space simulator than Strawberry Fields, Piquasso or Perceval.
+- **Continuity:** Strawberry Fields, long the reference for CV simulation, is archived, as are Xanadu's MrMustard and The Walrus. SchroSIM and Piquasso are maintained CV simulators.
+
+The table at the end of this page describes the focus of more general frameworks.
 
 ### The Need
 Photonic and CV workflows need fast iteration across modeling, backend selection, and error-correction validation. In practice, teams often lose time moving between disconnected tools for design, compilation, execution, and debugging.
@@ -200,7 +222,7 @@ CLion is recommended for contributor workflows (debugging, stepping through code
 | Framework | Primary focus | Photonic scope | Execution path | Typical fit |
 |---|---|---|---|---|
 | [SchroSIM](https://gottesman-software.github.io/SchroSIM/) | CV photonic circuit simulation with backend-aware compilation, runtime diagnostics, and QEC-oriented workflows | Gaussian + selected non-Gaussian workflows (JSON/CLI flow) | Local classical simulation (`gaussian`, `fock`, `hybrid`; CPU/Metal where available) | Reproducible research workflows, QEC scenario studies, validation pipelines, and hardware-like prechecks |
-| [Strawberry Fields](https://strawberryfields.ai/photonics/) | Full-stack Python framework for photonic quantum computing | Continuous-variable photonics, Gaussian/Fock-style workflows | Local simulators + remote execution on Xanadu photonic hardware/cloud | CV algorithm research and cloud photonic experiments |
+| [Strawberry Fields](https://strawberryfields.ai/photonics/) (repository archived) | Full-stack Python framework for photonic quantum computing | Continuous-variable photonics, Gaussian/Fock-style workflows | Local simulators; remote execution on Xanadu hardware was offered (Borealis is retired) | CV algorithm research and cloud photonic experiments |
 | [Perceval](https://perceval.quandela.net/docs/v1.1/) | Linear optics quantum framework | Discrete-variable / linear-optics photonic circuits | Local simulation + remote execution on simulator/QPU platforms | Linear-optics experiment design, sampling, and cloud QPU workflows |
 | [PennyLane](https://docs.pennylane.ai/) | Differentiable quantum programming and quantum ML framework | Photonics via plugins (not photonic-only core) | Local simulators + hardware integrations via devices/plugins | Hybrid quantum-classical ML workflows, gradient-based circuit research, and QEC prototyping/education workflows |
 | [Qibo](https://qibo.science/qibo/stable/) | General quantum middleware (simulation + hardware control ecosystem) | Not photonic-specific by default | Classical simulation backends + self-hosted hardware control stack | General quantum algorithm development and hardware-control integration |
