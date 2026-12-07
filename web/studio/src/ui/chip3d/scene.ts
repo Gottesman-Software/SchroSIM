@@ -42,6 +42,8 @@ export interface ChipScene {
   setLayout(layout: Layout): void;
   setOptions(o: SceneOptions): void;
   setSelected(id: string | null): void;
+  /** Marks places on the die (um, layout coordinates), for rule violations. */
+  setMarkers(points: [number, number][]): void;
   view(kind: "perspective" | "top"): void;
   /** Move the camera towards (factor > 1) or away from the point it looks at. */
   zoom(factor: number): void;
@@ -190,6 +192,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
     footprint: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
     outline: new THREE.LineBasicMaterial({ color: 0x4b5d7c, transparent: true, opacity: 0.5 }),
     selected: new THREE.LineBasicMaterial({ color: 0x0a84ff }),
+    marker: new THREE.MeshBasicMaterial({ color: 0xff453a }),
     bar: new THREE.LineBasicMaterial({ color: 0x9fb0c8 }),
   };
 
@@ -198,6 +201,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
   let layout: Layout | null = null;
   let options: SceneOptions = { heightScale: 8, light: true, labels: true, cladding: true };
   let selected: string | null = null;
+  let markers: [number, number][] = [];
   let framed = false;
   const footprints: THREE.Mesh[] = [];
 
@@ -339,6 +343,17 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
       }
     }
 
+    // markers: a pin over each place, sized to the die so that it is visible in the fitted view
+    if (markers.length) {
+      const size = Math.max(x1 - x0, y1 - y0) * 0.012, top = zTop + (stack.via + stack.metal) * k;
+      for (const [mx, my] of markers) {
+        const pin = new THREE.Mesh(new THREE.ConeGeometry(size * 0.45, size * 2, 12), materials.marker);
+        pin.rotation.x = Math.PI; // point down
+        pin.position.set(mx, top + size, -my);
+        content.add(pin);
+      }
+    }
+
     // scale bar on the die, near the front left corner
     const bar = niceLength((x1 - x0) / 5), bx = x0 + (x1 - x0) * 0.03, bz = -(y0 + (y1 - y0) * 0.035), tick = bar * 0.04, by = zTop + 0.2 * k;
     const bg = new THREE.BufferGeometry();
@@ -405,6 +420,7 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
     setLayout(next) { layout = next; build(); },
     setOptions(o) { options = o; build(); },
     setSelected(id) { if (id !== selected) { selected = id; build(); } },
+    setMarkers(points) { markers = points; build(); },
     view(kind) { frame(kind); },
     zoom(factor) {
       const offset = camera.position.clone().sub(controls.target);

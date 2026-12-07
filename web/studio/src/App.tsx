@@ -8,6 +8,8 @@ import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
 import { type ProcessId, layoutOf, layoutProcesses, writeGDS } from "./engine/gds";
 import { calibrationChip, structuresCsv } from "./engine/testchip";
+import { foundryRules } from "./engine/drc";
+import type { Layout } from "./engine/gds";
 import { jointPatterns } from "./engine/patterns";
 import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
 import { Icon } from "./ui/icons";
@@ -328,6 +330,19 @@ export function App() {
     if (blocking.length) { notify("Fix validation errors before exporting IR", true); return; }
     download(`${slug(doc.name)}.ir.json`, irDocument(seeded));
   };
+  /** Runs the foundry's rules on an exported layout (after the download has started) and reports the result. */
+  const reportFoundryRules = (layout: Layout, file: string) => {
+    setTimeout(() => {
+      const report = foundryRules(layout);
+      if (!report) return;
+      const failed = report.rules.filter((r) => r.count);
+      for (const r of failed) log("drc", `${file}  ${r.name}: ${r.count} at ${r.where.slice(0, 5).map(([x, y]) => `(${x.toFixed(2)}, ${y.toFixed(2)})`).join(" ")}${r.count > 5 ? " ..." : ""} um`);
+      log("drc", `${file}  foundry pre-DRC rules: ${report.rules.length - failed.length} of ${report.rules.length} pass, ${report.violations} violations (${report.elapsedMs.toFixed(0)} ms)`);
+      notify(report.violations === 0
+        ? `${file}: all ${report.rules.length} foundry pre-DRC rules pass (checked here; the foundry runs its own DRC on submission).`
+        : `${file}: ${report.violations} foundry pre-DRC violation${report.violations === 1 ? "" : "s"} (${failed.map((r) => r.name).join("; ")}). Chip Layout > 3D > Foundry rules shows where.`, report.violations > 0);
+    }, 50);
+  };
   const exportGDS = () => {
     const layout = layoutOf(doc, null, layoutProcess);
     const bytes = writeGDS(layout);
@@ -335,7 +350,8 @@ export function App() {
     const [x0, y0, x1, y1] = layout.bbox;
     log("export.gds", `${slug(doc.name)}.gds  ${(x1 - x0).toFixed(0)} x ${(y1 - y0).toFixed(0)} um, ${layout.shapes.length} shapes, ${bytes.length} bytes`);
     const failed = layout.checks.filter((c) => !c.ok).length;
-    notify([`Exported GDS layout draft (${layoutProcesses[layoutProcess].name} layers; ${layout.checks.length - failed} of ${layout.checks.length} own checks pass; no foundry DRC).`, ...layout.notes].join(" "), failed > 0);
+    notify([`Exported GDS layout draft (${layoutProcesses[layoutProcess].name} layers; ${layout.checks.length - failed} of ${layout.checks.length} own checks pass${layout.process === "generic" ? "; this process has no foundry rule set" : ""}).`, ...layout.notes].join(" "), failed > 0);
+    reportFoundryRules(layout, `${slug(doc.name)}.gds`);
     log("export.ir", `${slug(doc.name)}.ir.json`);
   };
   const exportCalibration = () => {
@@ -344,6 +360,7 @@ export function App() {
     downloadBytes("calibration-chip-structures.csv", new TextEncoder().encode(structuresCsv(chip)), "text/csv");
     log("export.gds", `calibration-chip-cornerstone-sin300.gds  ${chip.structures.length} structures, ${(x1 - x0).toFixed(0)} x ${(y1 - y0).toFixed(0)} um, ${bytes.length} bytes; calibration-chip-structures.csv`);
     notify(`Exported the calibration chip (${chip.structures.length} test structures, CORNERSTONE SiN 300 nm layers) and the list of its structures. It is a draft: parameter ranges are a first guess, and the foundry runs its own DRC.`);
+    reportFoundryRules(chip.layout, "calibration-chip-cornerstone-sin300.gds");
   };
   const deleteSelection = () => {
     if (selected) {
