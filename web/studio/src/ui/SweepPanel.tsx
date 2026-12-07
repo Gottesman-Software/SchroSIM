@@ -1,6 +1,6 @@
 // Wavelength sweep card of the Analysis window: settings, one line chart (transmission or detector
 // statistics against wavelength) with a crosshair readout, and CSV export.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CircuitDoc } from "../engine/circuit";
 import { type SweepResult, defaultSweep, sweepCSV } from "../engine/sweep";
 import { JobButton, useJob } from "./useJob";
@@ -11,10 +11,10 @@ type Quantity = "transmission" | "clicks" | "photons";
 interface Series { name: string; values: number[] }
 
 const MAX_SERIES = 8;
-const FLOOR_DB = -40;
+export const FLOOR_DB = -40;
 const toDB = (t: number) => Math.max(FLOOR_DB, 10 * Math.log10(Math.max(t, 1e-30)));
 
-function seriesOf(r: SweepResult, q: Quantity): { series: Series[]; dropped: number; unit: string; fixed: number } {
+export function seriesOf(r: SweepResult, q: Quantity): { series: Series[]; dropped: number; unit: string; fixed: number } {
   if (q === "transmission") {
     const all = Array.from({ length: r.lanes }, (_, m) => ({ name: `Lane ${m}`, values: r.points.map((p) => toDB(p.transmission[m])) }));
     // keep the lanes that receive light, strongest first by peak, but listed in lane order
@@ -45,10 +45,11 @@ function Chart({ result, quantity }: { result: SweepResult; quantity: Quantity }
   );
 }
 
-export function SweepPanel({ doc, blocked, onLog }: { doc: CircuitDoc; blocked: boolean; onLog: (line: string) => void }) {
+export function SweepPanel({ doc, blocked, onLog, initial }: { doc: CircuitDoc; blocked: boolean; onLog: (line: string) => void; /** A sweep that Run already made at the default settings. */ initial?: SweepResult }) {
   const [opts, setOpts] = useState(defaultSweep);
   const [quantity, setQuantity] = useState<Quantity>("transmission");
-  const [result, setResult] = useState<SweepResult | null>(null);
+  const [result, setResult] = useState<SweepResult | null>(initial ?? null);
+  useEffect(() => { if (initial) setResult(initial); }, [initial]);
   const job = useJob();
   const runSweep = () => {
     job.run({ kind: "wavelengthSweep", doc, options: opts }, (r) => {

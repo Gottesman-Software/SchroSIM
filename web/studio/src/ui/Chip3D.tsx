@@ -5,6 +5,8 @@ import type { CircuitDoc } from "../engine/circuit";
 import { type Layout, type ProcessId, layoutOf, layoutProcesses } from "../engine/gds";
 import { type DrcReport, hasFoundryRules } from "../engine/drc";
 import { useJob } from "./useJob";
+import { ImageMenu, canvasBlob } from "./imageExport";
+import { fileSlug } from "./LineChart";
 import type { ChipScene, SceneOptions, ViewState } from "./chip3d/scene";
 
 interface Props { doc: CircuitDoc; process: ProcessId; selected: string | null; onSelect: (id: string | null) => void; /** Show this layout instead of the circuit's (the calibration chip). */ override?: Layout }
@@ -75,6 +77,8 @@ export function Chip3D({ doc, process, selected, onSelect, override }: Props) {
         {canCheck && <button className="btn small" disabled={checking} title="Check this layout against the foundry's pre-DRC rules (smallest width and gap per layer, long thin features, grid, design area). Runs here in the browser." onClick={runDrc}>{checking ? `Checking… ${Math.round(drcJob.progress * 100)}%` : "Foundry rules"}</button>}
         <button className={`btn small${details ? " on" : ""}`} aria-pressed={details} title="Show the layer stack, every layout check and the notes" onClick={() => setDetails(!details)}>Details</button>
         {toggle("light", "Light")}{toggle("cladding", "Cladding")}{toggle("labels", "Labels")}
+        {state === "ready" && <ImageMenu name={`${fileSlug(override ? override.name : doc.name)}-chip`} formats={["png", "jpeg"]}
+          make={(format) => (scene.current ? canvasBlob(scene.current.snapshot(), format === "jpeg" ? "image/jpeg" : "image/png", "#05070d") : Promise.reject(new Error("the 3D view is not ready")))} />}
       </div>
       <div className="chip3d-info">
         <div><b>{override ? override.name : doc.name}</b> · {override ? "layout" : "die"} {mm(x1 - x0)} × {mm(y1 - y0)} mm · {override ? "grating" : "lane"} pitch {layout.lanePitchUm.toFixed(0)} µm · waveguide {layout.waveguideWidthUm} µm</div>

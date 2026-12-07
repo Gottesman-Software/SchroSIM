@@ -49,6 +49,8 @@ export interface ChipScene {
   zoom(factor: number): void;
   /** Left-drag moves the view (true) or turns it (false). */
   setPan(on: boolean): void;
+  /** The view as it is drawn now, as a canvas to copy from. */
+  snapshot(): HTMLCanvasElement;
   dispose(): void;
 }
 
@@ -427,6 +429,14 @@ export function createChipScene(container: HTMLElement, onSelect: (id: string | 
       const distance = Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() / factor));
       camera.position.copy(controls.target).add(offset.setLength(distance));
       controls.update();
+    },
+    snapshot() {
+      // a WebGL canvas keeps its picture only until the frame is shown, so draw and copy in one step
+      composer.render();
+      const copy = document.createElement("canvas");
+      copy.width = renderer.domElement.width; copy.height = renderer.domElement.height;
+      copy.getContext("2d")!.drawImage(renderer.domElement, 0, 0);
+      return copy;
     },
     setPan(on) {
       controls.mouseButtons.LEFT = on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;

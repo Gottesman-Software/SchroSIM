@@ -333,7 +333,7 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 .chip3d-viewport { overflow: hidden; padding: 0; background: #05070d; }
 .chip3d { position: relative; width: 100%; height: 100%; min-height: 420px; color: #cbd5e1; }
 .chip3d-canvas { position: absolute; inset: 0; }
-.chip3d-bar { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 9px; border-radius: 8px;
+.chip3d-bar { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 20px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 9px; border-radius: 8px;
   background: rgba(10 14 24 / 0.78); border: 1px solid rgba(148 163 184 / 0.22); backdrop-filter: blur(6px); }
 .chip3d-bar .check { color: #cbd5e1; }
 .chip3d-bar input[type="range"] { width: 86px; accent-color: var(--accent); }
@@ -356,3 +356,49 @@ input[type="range"] { accent-color: var(--accent); width: 100%; margin: 0; heigh
 .chip3d-info { right: 104px; }
 .viewport.pannable { cursor: grab; }
 .viewport.pannable:active { cursor: grabbing; }
+
+/* copy / save a picture */
+.image-menu { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.select.small { font-size: 11px; padding: 2px 6px; height: 22px; }
+
+/* analysis report: a white page over the app; printing shows only the report */
+.report-overlay { position: fixed; inset: 0; z-index: 80; overflow: auto; background: rgba(20 24 32 / 0.92); padding: 0 0 40px; }
+.report-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: var(--panel); border-bottom: 0.5px solid var(--border); color: var(--text); }
+.report { width: min(900px, calc(100vw - 32px)); margin: 20px auto 0; padding: 36px 44px; background: #fff; color: #16191f; border-radius: 4px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 10px 40px rgba(0 0 0 / 0.4); }
+.report h1 { font-size: 24px; margin: 2px 0 4px; }
+.report h2 { font-size: 14px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid #16191f; }
+.report-kicker { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #5b6472; }
+.report-meta, .report-note, .report-detail { color: #5b6472; font-size: 11.5px; }
+.report-note { margin: 6px 0; }
+.report-headline { font-size: 14px; font-weight: 600; padding: 10px 12px; border-radius: 6px; margin: 0 0 10px; border-left: 5px solid; }
+.report-headline.report-ok { background: #e8f6ec; border-color: #1f8a3b; }
+.report-headline.report-open { background: #fff6dc; border-color: #b7791f; }
+.report-headline.report-fail { background: #fdeaea; border-color: #c62828; }
+.report table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
+.report td, .report th { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid #e3e6eb; }
+.report th { font-size: 11.5px; background: #f3f5f8; }
+.report-table td:nth-child(odd) { color: #5b6472; width: 24%; }
+.report-rules td:nth-child(odd) { color: inherit; width: 70%; }
+.report-total td { font-weight: 700; color: #16191f !important; }
+.report-decision td:first-child { width: 104px; }
+.report-decision td:nth-child(2) { width: 190px; }
+.report-chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; border: 1px solid; }
+tr.report-ok .report-chip { color: #1f8a3b; background: #e8f6ec; }
+tr.report-fail .report-chip { color: #c62828; background: #fdeaea; }
+tr.report-open .report-chip { color: #8a5a00; background: #fff6dc; }
+tr.report-info .report-chip { color: #2f5fa8; background: #e9f0fb; }
+tr.report-fail td { color: #c62828; }
+.report-missing { color: #8a5a00; background: #fff6dc; padding: 6px 10px; border-radius: 4px; margin: 6px 0; }
+.report-plan { display: block; width: 100%; margin: 8px 0 12px; }
+.report-limits { margin: 4px 0; padding-left: 18px; color: #3a4250; }
+.report .sweep-tip { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html:has(body.report-open), body.report-open { background: #fff !important; }
+  body.report-open #root, body.report-open .no-print { display: none !important; }
+  body.report-open .report-overlay { position: static; overflow: visible; background: none; padding: 0; }
+  body.report-open .report { width: auto; margin: 0; padding: 0; box-shadow: none; border-radius: 0; font-size: 10.5pt; }
+  .report h2 { break-after: avoid; }
+  .report-keep, .report tr { break-inside: avoid; }
+  .report-headline, .report-chip, .report th, .report-missing { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

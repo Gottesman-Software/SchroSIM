@@ -8,7 +8,8 @@ import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
 import { type ProcessId, layoutOf, layoutProcesses, writeGDS } from "./engine/gds";
 import { calibrationChip, structuresCsv } from "./engine/testchip";
-import { startJob } from "./engine/jobs";
+import { type Job, JobCancelled, startJob } from "./engine/jobs";
+import { type Studies, type StudyName, defaultStudies, noStudies, studyLabels } from "./engine/studies";
 import { hasFoundryRules } from "./engine/drc";
 import type { Layout } from "./engine/gds";
 import { jointPatterns } from "./engine/patterns";
@@ -205,6 +206,37 @@ export function App() {
   const shownLog = runLog.length ? runLog : result ? runLines(doc, result) : output?.error ? [`status: blocked`, output.error] : [];
 
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  // Run also starts the Analysis studies at their default settings, in workers; the Analysis window shows them.
+  const [studies, setStudies] = useState<Studies>(noStudies);
+  const studyJobs = useRef<Job<unknown>[]>([]);
+  const stopStudies = () => { studyJobs.current.forEach((j) => j.cancel()); studyJobs.current = []; };
+  const startStudies = (d: CircuitDoc) => {
+    stopStudies();
+    const { jobs, skipped } = defaultStudies({ ...d, seed }, seed);
+    setStudies({ ...noStudies(), running: jobs.map((j) => j.name), skipped });
+    const done = (name: StudyName, patch: Partial<Studies>, line: string) => {
+      setStudies((s) => ({ ...s, ...patch, running: s.running.filter((n) => n !== name) }));
+      log(`study.${name}`, line);
+    };
+    for (const { name, request } of jobs) {
+      const job = startJob(request);
+      studyJobs.current.push(job as Job<unknown>);
+      job.promise.then(
+        (r) => {
+          if (!studyJobs.current.includes(job as Job<unknown>)) return; // replaced by a later Run
+          const drc = name === "foundryRules" ? (r as Studies["foundryRules"]) : undefined;
+          done(name, { [name]: r ?? undefined }, drc ? `${drc.rules.length - drc.rules.filter((x) => x.count).length} of ${drc.rules.length} rules pass, ${drc.violations} violations` : "finished at the default settings");
+        },
+        (e: unknown) => {
+          if (e instanceof JobCancelled || !studyJobs.current.includes(job as Job<unknown>)) return;
+          const message = e instanceof Error ? e.message : String(e);
+          setStudies((s) => ({ ...s, errors: { ...s.errors, [name]: message }, running: s.running.filter((n) => n !== name) }));
+          log(`study.${name}`, `failed: ${message}`);
+        },
+      );
+    }
+    if (jobs.length) log("studies.started", jobs.map((j) => studyLabels[j.name]).join(", "));
+  };
   const runNow = () => {
     clearTimers();
     setPhase("compiling");
@@ -219,6 +251,7 @@ export function App() {
           setPhase("finished");
           setLastRunAt(clock());
           log("run.finished", `${out.result.gateCount} IR gates, <n>=${out.result.meanPhotonNumber.toFixed(6)}`);
+          startStudies(doc);
         } else {
           setRunLog(out.error ? ["status: blocked", out.error] : ["status: empty circuit"]);
           setPhase(out.error ? "failed" : "standby");
@@ -230,6 +263,9 @@ export function App() {
   };
   // Live edits clear an earlier manual transcript and return the indicator to standby.
   useEffect(() => { setRunLog([]); if (phase === "finished" || phase === "failed") setPhase("standby"); }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the studies belong to the circuit and seed they were run for
+  useEffect(() => { stopStudies(); setStudies(noStudies()); }, [doc, seed]);
+  useEffect(() => stopStudies, []);
 
   const validateNow = () => {
     setBottomTab("validation");
@@ -493,7 +529,7 @@ export function App() {
       </div>
       <BottomPanel tab={bottomTab} setTab={setBottomTab} issues={issues} status={statusText} output={shownLog} audit={audit}
         locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }} />
-      {analysis && <AnalysisModal doc={seeded} result={result} seed={seed} blocked={blocking.length > 0} onClose={() => setAnalysis(false)}
+      {analysis && <AnalysisModal doc={seeded} result={result} seed={seed} blocked={blocking.length > 0} studies={studies} onRun={runNow} errors={blocking.length} warnings={issues.filter((i) => i.severity === "warning").length} irHash={irHash} onClose={() => setAnalysis(false)}
         onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log(`analysis.${line.split(" ")[0]}`, line.split(" (")[0]); }}
         onApply={(target, value) => {
           // one undoable edit: the whole document with that parameter changed

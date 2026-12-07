@@ -1,5 +1,5 @@
 import { gateModes } from "../engine/gaussian";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type CircuitDoc, type MonteCarloResult, type RunResult, type Stat, isFockPath, materialize } from "../engine/circuit";
 import { detectorsOf } from "../engine/photonic";
 import { budgetOf } from "../engine/budget";
@@ -8,9 +8,22 @@ import { Icon } from "./icons";
 import { SweepPanel } from "./SweepPanel";
 import { JobButton, useJob } from "./useJob";
 import { ParameterSweepPanel } from "./ParameterSweepPanel";
+import { ReportOverlay } from "./Report";
 import type { SweepTarget } from "../engine/paramsweep";
+import type { DrcReport } from "../engine/drc";
+import { layoutOf, layoutProcesses } from "../engine/gds";
+import { FOUNDRY_PROCESS, type Studies, type StudyName, defaultMonteCarlo, studyLabels } from "../engine/studies";
 
-interface Props { doc: CircuitDoc; result: RunResult | null; seed: number; blocked: boolean; onClose: () => void; onLog: (line: string) => void; onApply: (target: SweepTarget, value: number) => void }
+interface Props {
+  doc: CircuitDoc; result: RunResult | null; seed: number; blocked: boolean;
+  /** What the last Run started at default settings, and how far it has got. */
+  studies: Studies;
+  /** Runs the circuit and all the studies again. */
+  onRun: () => void;
+  /** Validation issues and the circuit's hash, for the report. */
+  errors: number; warnings: number; irHash: string;
+  onClose: () => void; onLog: (line: string) => void; onApply: (target: SweepTarget, value: number) => void;
+}
 
 /** Critical-path depth: the longest chain of IR gates that share a lane. */
 function depth(doc: CircuitDoc): number {
@@ -25,12 +38,42 @@ function depth(doc: CircuitDoc): number {
 
 const fmtStat = (s: Stat, d = 5) => `${s.mean.toFixed(d)} ± ${s.std.toFixed(d)}`;
 
-export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onApply }: Props) {
-  const [samples, setSamples] = useState(200);
-  const [phaseSigma, setPhaseSigma] = useState(0.02);
-  const [etaSigma, setEtaSigma] = useState(0.01);
-  const [mc, setMc] = useState<MonteCarloResult | null>(null);
+/** A foundry rule in words: the rule names carry the foundry's layer numbers. */
+const layerWords: Record<string, string> = { "203": "Nitride (waveguides)", "204": "Nitride etch (grating trenches)", "39": "Heater", "41": "Contact pads", "100": "Labels", "22": "Cladding opening" };
+export function ruleText(name: string): string {
+  const m = /^(\d+) (width|gap) < ([\d.]+ [nu]m)(, long)?$/.exec(name);
+  if (!m) return name === "grid (1 nm)" ? "Every coordinate on the 1 nm grid" : name.startsWith("design area") ? "Cell outline is the design area, 15.45 × 11.47 mm" : name;
+  return `${layerWords[m[1]] ?? `Layer ${m[1]}`}: ${m[2] === "width" ? "no feature narrower than" : "no gap smaller than"} ${m[3].replace("um", "µm")}${m[4] ? " over a long stretch" : ""}`;
+}
+
+export function AnalysisModal({ doc, result, seed, blocked, studies, onRun, errors, warnings, irHash, onClose, onLog, onApply }: Props) {
+  const [report, setReport] = useState(false);
+  const [samples, setSamples] = useState(defaultMonteCarlo.samples);
+  const [phaseSigma, setPhaseSigma] = useState(defaultMonteCarlo.phaseSigma);
+  const [etaSigma, setEtaSigma] = useState(defaultMonteCarlo.etaSigma);
+  const [mc, setMc] = useState<MonteCarloResult | null>(studies.monteCarlo ?? null);
+  useEffect(() => { if (studies.monteCarlo) setMc(studies.monteCarlo); }, [studies.monteCarlo]);
   const job = useJob();
+  // foundry rules: the result that Run produced, or one asked for here
+  const [drc, setDrc] = useState<DrcReport | null>(studies.foundryRules ?? null);
+  useEffect(() => { if (studies.foundryRules) setDrc(studies.foundryRules); }, [studies.foundryRules]);
+  const drcJob = useJob();
+  const checkRules = () => drcJob.run({ kind: "foundryRules", layout: layoutOf(doc, null, FOUNDRY_PROCESS) }, (r) => {
+    setDrc(r);
+    if (r) onLog(`foundry_rules ${r.rules.length - r.rules.filter((x) => x.count).length}/${r.rules.length} pass violations=${r.violations} (${r.elapsedMs.toFixed(0)} ms)`);
+  });
+  const studyState = (name: StudyName): { mark: string; text: string; color?: string } => {
+    if (studies.running.includes(name)) return { mark: "…", text: "running" };
+    if (studies.errors[name]) return { mark: "✗", text: `failed: ${studies.errors[name]}`, color: "var(--red, #ff453a)" };
+    if (studies.skipped[name]) return { mark: "–", text: `not run: ${studies.skipped[name]}` };
+    if (name === "foundryRules" && studies.foundryRules) {
+      const r = studies.foundryRules;
+      return r.violations === 0 ? { mark: "✓", text: `all ${r.rules.length} rules pass`, color: "var(--green, #30d158)" } : { mark: "✗", text: `${r.violations} violation${r.violations === 1 ? "" : "s"} of ${r.rules.filter((x) => x.count).length} rule${r.rules.filter((x) => x.count).length === 1 ? "" : "s"}`, color: "var(--red, #ff453a)" };
+    }
+    if (studies[name]) return { mark: "✓", text: "done, shown below", color: "var(--green, #30d158)" };
+    return { mark: "○", text: "not run yet" };
+  };
+  const ranAny = studies.running.length > 0 || (["monteCarlo", "wavelengthSweep", "parameterSweep", "foundryRules"] as StudyName[]).some((n) => studies[n] || studies.errors[n] || studies.skipped[n]);
   const fock = isFockPath(doc);
   const gates = blocked ? 0 : materialize(doc).length;
   const d = blocked ? 0 : depth(doc);
@@ -51,10 +94,14 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
   ];
   return (
     <div className="backdrop" onClick={onClose}>
+      {report && <span onClick={(e) => e.stopPropagation()}><ReportOverlay doc={doc} result={result} studies={studies} seed={seed} errors={errors} warnings={warnings} irHash={irHash} onClose={() => setReport(false)} /></span>}
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Circuit Analysis">
         <div className="modal-head">
           <div><div className="headline">Circuit Analysis</div><div className="caption secondary">{doc.name} · {fock ? "Fock" : "Gaussian"} backend in the browser</div></div>
-          <button className="btn" onClick={onClose} aria-label="Close"><Icon name="xmark" size={12} /> Close</button>
+          <span style={{ display: "flex", gap: 8 }}>
+            <button className="btn prominent" title="One document with the summaries needed to decide: status of every check, loss and power, spread, sweeps, layout and foundry rules. Save it as a PDF from there." onClick={() => { setReport(true); onLog("report.open"); }}>Report (PDF)</button>
+            <button className="btn" onClick={onClose} aria-label="Close"><Icon name="xmark" size={12} /> Close</button>
+          </span>
         </div>
         <div className="modal-body">
           <div className="metrics">
@@ -64,6 +111,18 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
                 <span className="value">{v}</span>
               </div>
             ))}
+          </div>
+          <div className="card panel-box" style={{ gridColumn: "1 / -1" }} aria-label="Run studies">
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <div className="headline">Studies from Run</div>
+              <button className="btn" disabled={blocked || studies.running.length > 0} onClick={onRun}>{studies.running.length > 0 ? "Running…" : ranAny ? "Run all again" : "Run all"}</button>
+            </div>
+            <div className="caption secondary">Run simulates the circuit and then starts these at the default settings of their cards, in the background. Editing the circuit clears them. Each card below can also be run on its own with other settings.</div>
+            {(["monteCarlo", "wavelengthSweep", "parameterSweep", "foundryRules"] as StudyName[]).map((name) => {
+              const st = studyState(name);
+              return <div key={name} className="kv"><span>{studyLabels[name]}</span><span style={{ color: st.color }}>{st.mark} {st.text}</span></div>;
+            })}
+            <KeyValueRow title="Loss and power budget" value={budget.worst ? `${budget.worst.totalDB.toFixed(2)} dB on the worst detector lane, ${(budget.worst.transmission * 100).toFixed(1)} % detected` : doc.components.length ? "no lane ends in a detector" : "no photonic components"} />
           </div>
           <div className="card panel-box">
             <div className="headline">Monte Carlo (fabrication noise)</div>
@@ -124,8 +183,38 @@ export function AnalysisModal({ doc, result, seed, blocked, onClose, onLog, onAp
               <div className="caption secondary">The squeezing limit is −10 log₁₀(1 − detected fraction): no source, however strong, shows more through this loss. Loss gates on the canvas are not included.</div>
             </div>
           )}
-          <ParameterSweepPanel doc={doc} blocked={blocked} onLog={onLog} onApply={onApply} />
-          {!fock && <SweepPanel doc={doc} blocked={blocked} onLog={onLog} />}
+          {doc.components.length > 0 && (
+            <div className="card panel-box" style={{ gridColumn: "1 / -1" }} aria-label="Foundry rules">
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <div className="headline">Foundry Rules (pass / fail)</div>
+                <button className="btn" disabled={drcJob.busy} onClick={checkRules}>{drcJob.busy ? `Checking… ${Math.round(drcJob.progress * 100)}%` : drc ? "Check again" : "Check now"}</button>
+                {drc && <span className="caption secondary">checked in {drc.elapsedMs < 1000 ? `${drc.elapsedMs.toFixed(0)} ms` : `${(drc.elapsedMs / 1000).toFixed(1)} s`}</span>}
+              </div>
+              <div className="caption secondary">
+                The circuit's chip layout, drawn for {layoutProcesses[FOUNDRY_PROCESS].name}, against the foundry's pre-DRC rules: smallest width and gap on each layer, long thin features, the 1 nm grid and the design area.
+                Checked here in the browser on the shapes the GDS export writes. It is a pre-check: the foundry runs its own full DRC on a submitted design. Chip Layout &gt; 3D &gt; Foundry rules marks the places on the chip.
+              </div>
+              {drcJob.error && <div className="caption severity-error">The check failed: {drcJob.error}</div>}
+              {drc ? (
+                <>
+                  <div className="subheadline" style={{ color: drc.violations === 0 ? "var(--green, #30d158)" : "var(--red, #ff453a)" }}>
+                    {drc.violations === 0 ? `✓ Pass: all ${drc.rules.length} rules` : `✗ Fail: ${drc.violations} violation${drc.violations === 1 ? "" : "s"} of ${drc.rules.filter((r) => r.count).length} of ${drc.rules.length} rules`}
+                  </div>
+                  <div className="drc-rules">
+                    {drc.rules.map((r) => (
+                      <div key={r.name} className="kv" title={r.count ? r.where.map(([x, y]) => `(${x.toFixed(2)}, ${y.toFixed(2)})`).join(" ") : undefined}>
+                        <span style={{ color: r.count ? "var(--red, #ff453a)" : "var(--green, #30d158)" }}>{r.count ? "✗" : "✓"} <span style={{ color: "var(--text, inherit)" }}>{ruleText(r.name)}</span></span>
+                        <span className="num">{r.count ? `${r.count} · first at (${r.where[0][0].toFixed(1)}, ${r.where[0][1].toFixed(1)}) µm` : "pass"}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {drc.sharpCorners.count > 0 && <div className="caption" style={{ color: "#fcd34d" }}>! {drc.sharpCorners.count} path corner{drc.sharpCorners.count === 1 ? "" : "s"} sharper than 90°: the rules are applied there, but such corners were not part of the comparison with KLayout.</div>}
+                </>
+              ) : <div className="caption secondary">{drcJob.busy ? "Checking the layout…" : studies.running.includes("foundryRules") ? "Run is checking the layout…" : "Press Run, or Check now, to see which rules pass."}</div>}
+            </div>
+          )}
+          <ParameterSweepPanel doc={doc} blocked={blocked} onLog={onLog} onApply={onApply} initial={studies.parameterSweep} />
+          {!fock && <SweepPanel doc={doc} blocked={blocked} onLog={onLog} initial={studies.wavelengthSweep} />}
         </div>
       </div>
     </div>
