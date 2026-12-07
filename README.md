@@ -27,7 +27,7 @@ Full project documentation is in [SchroSIM Docs](https://gottesman-software.gith
 > "SchroSIM core, Studio UI, SDK/CLI, docs, and public examples are open source under MIT for research, education, and downstream studies.
 The public boundary is reproducible scientific software: design photonic circuit studies, compile them into backend-aware runtime configuration, inspect validation evidence, and replay results from source-controlled artifacts."
 
-![SchroSIM Studio UI Preview](docs/ui-mockups/schrosim-studio-preview.gif)
+![SchroSIM Studio in the browser: a circuit built from the command line and run, a published circuit, its chip layout in 3D and from above, and the analysis](docs/assets/schrosim-studio-web.gif)
 
 SchroSIM Studio is focused on:
 1. project-scoped circuit workflows,
@@ -43,13 +43,13 @@ Status: open-source studio active development.
 
 ### Published Circuits You Can Open
 
-Each of these is an example in the Studio's circuit menu, built from a published paper out of photonic components: ring pair sources, couplers, MZIs, phase shifters and detectors. Load it, press **Run**, and the result the paper states is there to read; the test suite checks each one (`web/studio/tests/published.test.ts`). Because they are built from components, each has a physical layout: the second picture of each pair is **Chip Layout**, 3D view, the geometry that the GDS export writes, to scale in the plane. The glow on the waveguides is decoration, not a field simulation. The chips are ideal (no on-chip loss, perfect detectors) so that the papers' lossless results can be read directly; turn the loss back on in Circuit Config to see what a real chip would do.
+Each of these is an example in the Studio's circuit menu, built from a published paper out of photonic components: ring pair sources, couplers, MZIs, phase shifters and detectors. Load it, press **Run**, and the result the paper states is there to read; the test suite checks each one (`web/studio/tests/published.test.ts`). Because they are built from components, each has a physical layout: the second picture of each pair is **Chip Layout**, 3D view seen from above (the **Top** button), the geometry that the GDS export writes, to scale in the plane. The chips are ideal (no on-chip loss, perfect detectors) so that the papers' lossless results can be read directly; turn the loss back on in Circuit Config to see what a real chip would do.
 
 **Gaussian boson sampling** — Hamilton et al., [Phys. Rev. Lett. 119, 170501 (2017)](https://doi.org/10.1103/PhysRevLett.119.170501)
 
 ![Gaussian boson sampling: two ring sources, six MZIs in a mesh over four lanes, four detectors](docs/assets/examples/gaussian-boson-sampling.png)
 
-![The boson sampling chip in the 3D view: two rings, the MZI mesh with heaters and pads](docs/assets/examples/gaussian-boson-sampling-layout.png)
+![The boson sampling chip seen from above: two rings, the MZI mesh with heaters and pads](docs/assets/examples/gaussian-boson-sampling-layout.png)
 
 Two ring sources squeeze four lanes, a mesh of six MZIs mixes them, threshold detectors read them. Without loss, the chance that no detector clicks is 1/cosh(r) per lane whatever the mesh is set to: 0.3125 for r = 0.8. Die 10.00 × 1.15 mm.
 
@@ -57,7 +57,7 @@ Two ring sources squeeze four lanes, a mesh of six MZIs mixes them, threshold de
 
 ![Universal interferometer: six MZIs in a rectangular mesh over four lanes](docs/assets/examples/universal-interferometer.png)
 
-![The interferometer chip in the 3D view: six MZIs with heaters and contact pads](docs/assets/examples/universal-interferometer-layout.png)
+![The interferometer chip seen from above: six MZIs with heaters and contact pads](docs/assets/examples/universal-interferometer-layout.png)
 
 The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices the 2 photons put into lane 0 are redistributed over the four lanes and none are lost. Die 8.44 × 0.71 mm.
 
@@ -65,7 +65,7 @@ The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices
 
 ![Squeezed-light interferometer: a laser and squeezed vacuum enter one MZI, homodyne detection at the dark port](docs/assets/examples/squeezed-light-interferometer.png)
 
-![The squeezed-light interferometer chip in the 3D view: one MZI with its heater](docs/assets/examples/squeezed-light-interferometer-layout.png)
+![The squeezed-light interferometer chip seen from above: one MZI with its heater](docs/assets/examples/squeezed-light-interferometer-layout.png)
 
 One MZI on the chip; the laser, the squeezed vacuum for the unused port and the homodyne detector are off-chip and are gates in the circuit. The detector at the dark port reads the 0.1 rad arm phase with close to exp(−2r) of the vacuum noise: 6.7 dB below it for r = 0.8 at this offset, 6.9 dB exactly at the dark fringe. Die 2.36 × 0.45 mm.
 
@@ -73,7 +73,7 @@ One MZI on the chip; the laser, the squeezed vacuum for the unused port and the 
 
 ![SU(1,1) interferometer: two ring sources around phase shifters and a coupler, two detectors](docs/assets/examples/su11-interferometer.png)
 
-![The SU(1,1) chip in the 3D view: two rings, four phase shifters, a coupler and contact pads](docs/assets/examples/su11-interferometer-layout.png)
+![The SU(1,1) chip seen from above: two rings, four phase shifters, a coupler and contact pads](docs/assets/examples/su11-interferometer-layout.png)
 
 Two ring pair sources take the place of the beam splitters; the phase shifters and the coupler between them set the second ring to undo the first. At phase 0 the output is dark; otherwise each lane carries sinh²(2r)(1 − cos φ)/2 photons. Die 2.79 × 0.68 mm.
 
@@ -81,7 +81,7 @@ Two ring pair sources take the place of the beam splitters; the phase shifters a
 
 ![Programmable nanophotonic chip: four ring sources, six crossings, two meshes of six MZIs, eight detectors](docs/assets/examples/programmable-nanophotonic-chip.png)
 
-![The eight-lane chip in the 3D view: four rings, the crossings, two MZI meshes and the pads](docs/assets/examples/programmable-nanophotonic-chip-layout.png)
+![The eight-lane chip seen from above: four rings, the crossings, two MZI meshes and the pads](docs/assets/examples/programmable-nanophotonic-chip-layout.png)
 
 The layout of that chip: four ring sources, six full-transfer couplers that sort the lanes into four signal and four idler lanes, then one mesh of six MZIs on the signal lanes and the same mesh on the idler lanes, and eight detectors. Photons come in pairs, so both halves carry the same number: 4 sinh²(r) each. The paper's chip counts photons; the detectors here report clicks, and the squeezing and mesh settings are this example's, not the paper's. Die 12.05 × 2.11 mm.
 
@@ -124,24 +124,6 @@ What this shows:
 - **Where SchroSIM stands alone here:** it is the only one of the four that takes a continuous-variable circuit from simulation to a GDS layout with a foundry rule check in the same tool. gdsfactory does layout and rule checks very well but has no quantum-state simulation of its own; [Simphony](https://github.com/BYUCamachoLab/simphony), a separate library, simulates Gaussian states on photonic circuits.
 - **Where it does not:** a browser editor is not unique (Piquasso has one), and SchroSIM has no hardware access, no automatic differentiation and a smaller Fock-space simulator than Piquasso or Perceval.
 
-The table at the end of this page describes the focus of more general frameworks.
-
-### The Need
-Photonic and CV workflows need fast iteration across modeling, backend selection, and error-correction validation. In practice, teams often lose time moving between disconnected tools for design, compilation, execution, and debugging.
-
-SchroSIM is built to make those workflows practical in one platform, with reproducible runs and backend-aware execution policies that support both research and pre-hardware validation.
-
-### Circuit and Runtime Failure Modes (Why They Matter)
-The failure modes below are workflow-level circuit/runtime issues common in photonic and CV pipelines. They are not, by default, indicators of defects in SchroSIM itself.
-
-Even promising photonic circuit designs can fail at compile time or simulation time. Common failure modes include:
-1. non-physical parameter sets (invalid squeezing ranges, inconsistent phase settings, or state assumptions),
-2. backend/model mismatch (idealized circuits mapped to noisy or hardware-constrained targets without adaptation),
-3. numerical limits (insufficient cutoff dimensions, precision issues, or unstable optimization settings),
-4. hardware-like constraints (unsupported operations, timing/order conflicts, and foundry policy limits).
-
-SchroSIM helps surface these issues early with backend-aware checks, reproducible runtime configuration, and analysis views that explain where and why execution failed.
-
 ### Model-Exact Scope
 SchroSIM provides model-exact simulation for tractable Gaussian CV workloads under the stated model assumptions. For larger, non-Gaussian-heavy, or more hardware-constrained cases, SchroSIM supports backend-aware execution paths that use controlled approximations for scalability and runtime practicality.
 
@@ -158,6 +140,8 @@ Use this rule of thumb:
 6. iterate parameters, backend, and correction strategy with reproducible settings.
 
 ### Failure Diagnostics in SchroSIM
+These are circuit and workflow failures common in photonic and CV pipelines, not defects in SchroSIM itself. The checks are there to surface them before a run.
+
 | Failure class | Typical symptom | Likely cause | Mitigation |
 |---|---|---|---|
 | Non-physical parameters | compile rejection or invalid state warning | squeezing/phase/state assumptions outside valid region | enforce parameter bounds and validate state configuration before execution |
@@ -165,15 +149,6 @@ Use this rule of thumb:
 | Numerical instability | divergent metrics or inconsistent repeated results | cutoff too small, unstable optimizer, precision loss | increase cutoff, tune solver/optimizer settings, fix deterministic seeds |
 | Resource overrun | excessive runtime/memory | circuit scale exceeds selected method limits | switch backend mode, reduce circuit depth/modes, profile bottlenecks |
 | Constraint conflict | schedule/order/timing failure | gate ordering violates foundry/runtime constraints | use compiler ordering hints and backend-specific scheduling policies |
-
-### Hardware-Like and Foundry Constraints
-SchroSIM is built for pre-hardware realism. Backend-aware compilation and runtime policy checks help teams identify unsupported operations, ordering constraints, and integration risks before tape-out or hardware queue submission.
-
-### Numerical Reliability and Reproducibility
-For technical studies, use fixed seeds, pinned runtime configuration, and explicit cutoff/precision settings. This makes experiments repeatable and simplifies regression checks across backend changes.
-
-### Project Maturity
-SchroSIM is under active development. Core workflows for circuit design, compilation, execution, and analysis are available, with ongoing expansion of backend coverage and diagnostics depth.
 
 ### Toolchain Prerequisites
 SchroSIM source workflows require Python, Swift, and Rust toolchains.
@@ -228,12 +203,3 @@ schrosim run docs/examples/cv/qec_single_logical_gkp_memory_mvp.json --backend h
 
 ### Optional: Run from CLion
 CLion is recommended for contributor workflows (debugging, stepping through code, and managing run configurations). Keep CLI commands as the primary execution path for reproducible runs and CI alignment.
-
-### Ecosystem Comparison (High-Level)
-| Framework | Primary focus | Photonic scope | Execution path | Typical fit |
-|---|---|---|---|---|
-| [SchroSIM](https://gottesman-software.github.io/SchroSIM/) | CV photonic circuit simulation with backend-aware compilation, runtime diagnostics, and QEC-oriented workflows | Gaussian + selected non-Gaussian workflows (JSON/CLI flow) | Local classical simulation (`gaussian`, `fock`, `hybrid`; CPU/Metal where available) | Reproducible research workflows, QEC scenario studies, validation pipelines, and hardware-like prechecks |
-| [Perceval](https://perceval.quandela.net/docs/v1.1/) | Linear optics quantum framework | Discrete-variable / linear-optics photonic circuits | Local simulation + remote execution on simulator/QPU platforms | Linear-optics experiment design, sampling, and cloud QPU workflows |
-| [PennyLane](https://docs.pennylane.ai/) | Differentiable quantum programming and quantum ML framework | Photonics via plugins (not photonic-only core) | Local simulators + hardware integrations via devices/plugins | Hybrid quantum-classical ML workflows, gradient-based circuit research, and QEC prototyping/education workflows |
-| [Qibo](https://qibo.science/qibo/stable/) | General quantum middleware (simulation + hardware control ecosystem) | Not photonic-specific by default | Classical simulation backends + self-hosted hardware control stack | General quantum algorithm development and hardware-control integration |
-| [QuTiP](https://qutip.readthedocs.io/en/latest/) | Open quantum-system dynamics and quantum optics simulation toolkit | Broad quantum optics modeling (not photonic-QPU specific) | Local numerical simulation toolkit | Physics-first quantum optics/open-system simulation and education |
