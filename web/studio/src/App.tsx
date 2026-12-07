@@ -15,6 +15,7 @@ import type { Layout } from "./engine/gds";
 import { jointPatterns } from "./engine/patterns";
 import { type AuditEntry, type BottomTab, type TermLine, BottomPanel } from "./ui/BottomPanel";
 import { complete, execute } from "./commands";
+import { layoutStl, stlSummary } from "./engine/stl";
 import { Icon } from "./ui/icons";
 import { LeftRail } from "./ui/LeftRail";
 import { type InspectorTab, RightInspector } from "./ui/RightInspector";
@@ -393,6 +394,13 @@ export function App() {
     reportFoundryRules(layout, `${slug(doc.name)}.gds`);
     log("export.ir", `${slug(doc.name)}.ir.json`);
   };
+  /** The relief model the 3D view's STL button saves, for the process chosen in Chip Layout. */
+  const exportSTL = () => {
+    const model = layoutStl(layoutOf(doc, null, layoutProcess)), file = `${slug(doc.name)}-model.stl`;
+    downloadBytes(file, model.bytes, "model/stl");
+    log("export.stl", `${file}  ${stlSummary(model)}`);
+    notify(`Exported ${file}: ${stlSummary(model)} A display model for an ordinary 3D printer, not a working device.`);
+  };
   const exportCalibration = () => {
     const chip = calibrationChip(), bytes = writeGDS(chip.layout), [x0, y0, x1, y1] = chip.layout.bbox;
     downloadBytes("calibration-chip-cornerstone-sin300.gds", bytes, "application/octet-stream");
@@ -441,10 +449,10 @@ export function App() {
         runNow();
       } else if (e.kind === "export") {
         if (e.what === "ir" && blocking.length) say("err", ["fix the validation errors before exporting IR"]);
-        else if (e.what === "gds" && doc.components.length === 0) say("err", ["a layout needs photonic components; this circuit has gates only"]);
+        else if ((e.what === "gds" || e.what === "stl") && doc.components.length === 0) say("err", ["a layout needs photonic components; this circuit has gates only"]);
         else {
-          if (e.what === "gds") exportGDS(); else if (e.what === "ir") exportIR(); else save(false);
-          say("out", [`saved ${slug(doc.name)}.${e.what === "gds" ? "gds" : e.what === "ir" ? "ir.json" : "studio.json"}`]);
+          if (e.what === "gds") exportGDS(); else if (e.what === "stl") exportSTL(); else if (e.what === "ir") exportIR(); else save(false);
+          say("out", [`saved ${slug(doc.name)}${e.what === "gds" ? ".gds" : e.what === "stl" ? "-model.stl" : e.what === "ir" ? ".ir.json" : ".studio.json"}`]);
         }
       } else if (e.kind === "load") {
         const ex = examples.find((x) => x.id === e.example);
@@ -615,6 +623,7 @@ export function App() {
             <button role="menuitem" disabled={blocking.length > 0} onClick={exportIR}>Export IR<kbd>schrosim-cli</kbd></button>
             <button role="menuitem" disabled={blocking.length > 0} onClick={() => void exportBundle()}>Export Run Bundle<kbd>circuit + results</kbd></button>
             <button role="menuitem" disabled={doc.components.length === 0} onClick={exportGDS}>Export GDS Layout<kbd>.gds</kbd></button>
+            <button role="menuitem" disabled={doc.components.length === 0} title="A relief model of the chip layout for an ordinary 3D printer: a display model, not a working device" onClick={exportSTL}>Export 3D-Print Model<kbd>.stl</kbd></button>
             <button role="menuitem" onClick={exportCalibration}>Export Calibration Chip<kbd>.gds .csv</kbd></button>
             <button role="menuitem" onClick={() => void copyLink()}>Copy Link to This Circuit</button>
             <hr />

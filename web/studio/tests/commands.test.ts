@@ -126,6 +126,7 @@ describe("reading and completing", () => {
     expect(execute(doc, "run").effect).toEqual({ kind: "run" });
     expect(execute(doc, "load gbs").effect).toEqual({ kind: "load", example: "gbs" });
     expect(execute(doc, "export gds").effect).toEqual({ kind: "export", what: "gds" });
+    expect(execute(doc, "export stl").effect).toEqual({ kind: "export", what: "stl" });
     expect(execute(doc, "  # a comment").out).toEqual([]);
   });
   it("completes commands, kinds, names and parameters", () => {
