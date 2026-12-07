@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "schrosim"
-version = "0.10.1"
+version = "0.20.0"
 description = "Python launcher and helper package for the SchroSIM CV photonic simulator CLI."
 readme = "README.md"
 requires-python = ">=3.9"

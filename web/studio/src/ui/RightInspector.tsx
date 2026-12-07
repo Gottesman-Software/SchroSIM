@@ -1,3 +1,4 @@
+import { VERSION } from "../version";
 import { type FidelityTarget, type ShotStatistics, defaultFidelityTarget, exactShots, shotStatistics } from "../engine/shots";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type CircuitDoc, type FockRun, type RunResult, type CanvasGate, type GateControl, controlSource, cutoffOf, fockEdgeTolerance, gateDerived, gateInfo, isFockPath, isControl, isMeasurement, materialize, orderedGates, spectralSummary } from "../engine/circuit";
@@ -686,7 +687,7 @@ function Provenance({ session, result, issues, doc }: { session: SessionInfo; re
   return (
     <div className="sub panel-box">
       <div className="headline">Provenance Inspector</div>
-      <KeyValueRow title="Runtime engine" value="schrosim-web 0.1.0 (TypeScript)" />
+      <KeyValueRow title="Runtime engine" value={`schrosim-web ${VERSION} (TypeScript)`} />
       <KeyValueRow title="Reference" value="schrosim-cli 1.0.0-swift, CPU" />
       <KeyValueRow title="Circuit hash" value={session.irHash ? `sha256:${session.irHash.slice(0, 16)}` : "n/a"} />
       <KeyValueRow title="Gate count" value={result ? String(result.gateCount) : "n/a"} />

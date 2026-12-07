@@ -1,3 +1,4 @@
+import { VERSION } from "./version";
 import { exactShots, shotStatistics } from "./engine/shots";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { type CircuitDoc, type RunResult, emptyDoc, fockEdgeTolerance, gateInfo, irDocument, materialize, openDocument, run, toSnapshot, validate } from "./engine/circuit";
@@ -75,7 +76,7 @@ const embedded = (() => { try { return window.self !== window.top; } catch { ret
 
 function runLines(doc: CircuitDoc, r: RunResult): string[] {
   const lines = [
-    `schrosim-web 0.1.0 · backend=${r.fock ? `fock · cutoff=${r.fock.cutoff}` : "gaussian"} · device=browser-cpu · hbar=1`,
+    `schrosim-web ${VERSION} · backend=${r.fock ? `fock · cutoff=${r.fock.cutoff}` : "gaussian"} · device=browser-cpu · hbar=1`,
     `circuit "${doc.name}" · modes=${doc.modes} · ir_gates=${r.gateCount} · components=${doc.components.length}`,
     `status: success · elapsed=${r.elapsedMs.toFixed(2)} ms`,
     `mean_photon_number = ${r.meanPhotonNumber.toFixed(10)}`,
@@ -332,7 +333,7 @@ export function App() {
     download(`${slug(doc.name)}.run.json`, {
       format: "schrosim-run-bundle/1",
       created: new Date().toISOString(),
-      engine: { name: "schrosim-web", version: "0.1.0", backend: r.fock ? "fock" : "gaussian", hbar: 1, quadrature_order: "q0 p0 q1 p1 ..." },
+      engine: { name: "schrosim-web", version: VERSION, backend: r.fock ? "fock" : "gaussian", hbar: 1, quadrature_order: "q0 p0 q1 p1 ..." },
       circuit_sha256: irHash,
       seed,
       permalink: await permalink(),
