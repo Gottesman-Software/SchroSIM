@@ -47,7 +47,7 @@ export const gdsLayers = {
 export type GdsLayer = keyof typeof gdsLayers | "etch";
 type LayerInfo = { layer: number; datatype: number; name: string; purpose: string };
 
-export type ProcessId = "generic" | "cornerstone_sin300";
+export type ProcessId = "generic" | "cornerstone_sin300" | "siepic_ebeam";
 /** Layer thicknesses for the 3D view, um. */
 export interface LayerStack { box: number; core: number; topCladding: number; heater: number; via: number; metal: number }
 export interface LayoutProcess {
@@ -59,6 +59,13 @@ export interface LayoutProcess {
   layers: Partial<Record<GdsLayer, LayerInfo>>;
   /** Light in and out: inverse tapers at the facets, or grating couplers. */
   io: "edge" | "grating";
+  /** The kit's grating-coupler cell that must be placed at each lane end. When set, this tool draws no
+   *  grating of its own: each lane ends in a short stub with a label that names the cell. */
+  gratingCell?: string;
+  /** Every waveguide path is lengthened by this much at both ends, um (0 or absent: not at all). */
+  pathOverlapUm?: number;
+  /** Smallest distance between two lanes, um. Default 127 (room for pads and a fibre array). */
+  minLanePitchUm?: number;
   /** Smallest gap between two contact pads, um (0: they only must not overlap). */
   padGapUm: number;
   /** Largest layout the foundry accepts: [long side, short side], um. */
@@ -87,6 +94,19 @@ export const layoutProcesses: Record<ProcessId, LayoutProcess> = {
     stack: { box: 3.0, core: 0.3, topCladding: 2.0, heater: 0.15, via: 0, metal: 0.22 },
     stackNote: "Si substrate · oxide (3 µm assumed) · 0.3 µm LPCVD SiN core · 2 µm oxide · heater · pads on the heater layer",
   },
+  // SiEPIC openEBL, passive silicon run: layer table and area from the run's README and submission check
+  // (github.com/SiEPIC/openEBL-2026-10), rules from the kit's DRC deck (SiEPIC_EBeam_PDK, SiEPIC_EBeam.drc).
+  siepic_ebeam: {
+    id: "siepic_ebeam", name: "SiEPIC openEBL, 220 nm silicon (passive)", source: "SiEPIC openEBL-2026-10 README and submission check, and the DRC deck of SiEPIC_EBeam_PDK",
+    layers: {
+      waveguide: { layer: 1, datatype: 0, name: "Si", purpose: "silicon that stays (single full etch)" },
+      label: { layer: 10, datatype: 0, name: "Text", purpose: "labels for the automated measurement (text)" },
+      floorplan: { layer: 99, datatype: 0, name: "FloorPlan", purpose: "layout design area" },
+    },
+    io: "grating", gratingCell: "GC_TE_1550_8degOxide_BB", minLanePitchUm: 30, pathOverlapUm: 0.1, padGapUm: 0, designAreaUm: [605, 410],
+    stack: { box: 2.0, core: 0.22, topCladding: 2.0, heater: 0, via: 0, metal: 0 },
+    stackNote: "Si substrate · 2 µm buried oxide (assumed) · 0.22 µm silicon core · oxide cladding (2 µm assumed) · no metal in this run",
+  },
 };
 
 export interface GdsOptions {
@@ -106,7 +126,12 @@ export interface GdsOptions {
   braggPeriodUm: number;
   braggCorrugationUm: number;
 }
-export const defaultGdsOptions = (process: ProcessId = "generic"): GdsOptions => (process === "cornerstone_sin300"
+export const defaultGdsOptions = (process: ProcessId = "generic"): GdsOptions => (process === "siepic_ebeam"
+  // 500 nm strip waveguide of the kit; 70 nm smallest feature and gap from its DRC deck. The 10 um bend radius
+  // and the 200 nm ring gap are this tool's choices, and the Bragg values are not a designed filter.
+  ? { waveguideWidthUm: 0.5, ringGapUm: 0.2, minBendRadiusUm: 10, minGapUm: 0.07, minWidthUm: 0.07,
+      edgeTipWidthUm: 0.2, edgeTaperLengthUm: 100, braggPeriodUm: 0.32, braggCorrugationUm: 0.14 }
+  : process === "cornerstone_sin300"
   // width and radius: the kit's C-band strip waveguide; minimum feature and gap: the design guide's table 2.
   // The Bragg values are the coarsest the 250 nm rule allows, not a designed filter.
   ? { waveguideWidthUm: 1.2, ringGapUm: 0.3, minBendRadiusUm: 30, minGapUm: 0.25, minWidthUm: 0.25,
@@ -150,6 +175,7 @@ const WIRE = 0.1, WIRE_PITCH = 0.4, WIRE_LENGTH = 40, PIN = 0.1;
 // grating coupler, as the cspdk.sin300 cell grating_coupler_rectangular_nc: trenches on the etch layer in a nitride slab
 export const GC = { period: 1.32, periods: 22, fill: 0.5, width: 11, taper: 200 };
 export const GC_LENGTH = GC.taper + GC.periods * GC.period + 1;
+const GC_DRAWN = GC_LENGTH, GC_STUB = 10;
 
 /** Sine S-bend from (x0, y0) to (x1, y1), excluding the first point. Its smallest radius is 2 L^2 / (pi^2 |dy|), at the two ends. */
 function sbend(x0: number, y0: number, x1: number, y1: number, n = 48): Point[] {
@@ -198,7 +224,9 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   const footprints: Layout["footprints"] = [];
   const ports: Layout["ports"] = [];
   const maxRadius = Math.max(0, ...doc.components.filter((c) => c.kind === "ring_sfwm").map((c) => value(c, "radius_um")));
-  const pitch = Math.max(MIN_PITCH, 2 * maxRadius + 2 * w + ringGap + 10);
+  const pitch = Math.max(proc.minLanePitchUm ?? MIN_PITCH, 2 * maxRadius + 2 * w + ringGap + 10);
+  // a process that names its kit's grating cell gets a short stub there instead of a drawn grating
+  const cell = proc.gratingCell, GC_LENGTH = cell ? GC_STUB : GC_DRAWN, gcTaper = cell ? 0 : GC.taper;
   const MARGIN = grating ? GC_LENGTH + 20 : options.edgeTaperLengthUm;
   const y = (mode: number) => -mode * pitch;
 
@@ -207,7 +235,18 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   const seeRadius = (r: number) => { minRadius = Math.min(minRadius, r); };
   const seeGap = (g: number) => { minGap = Math.min(minGap, g); };
 
-  const wg = (points: Point[]) => shapes.push({ kind: "path", layer: "waveguide", width: w, points });
+  /** Lengthens a path at both ends, so that two paths that meet overlap instead of leaving a wedge a few nm wide. */
+  const lapped = (points: Point[]): Point[] => {
+    const lap = proc.pathOverlapUm ?? 0, n = points.length;
+    if (!lap || n < 2) return points;
+    const out = points.map((p) => [...p] as Point);
+    const stretch = (end: Point, next: Point) => { const d = Math.hypot(end[0] - next[0], end[1] - next[1]); if (d > 0) { end[0] += ((end[0] - next[0]) / d) * lap; end[1] += ((end[1] - next[1]) / d) * lap; } };
+    const first = points.find((p) => p[0] !== points[0][0] || p[1] !== points[0][1]), last = [...points].reverse().find((p) => p[0] !== points[n - 1][0] || p[1] !== points[n - 1][1]);
+    if (first) stretch(out[0], first);
+    if (last) stretch(out[n - 1], last);
+    return out;
+  };
+  const wg = (points: Point[]) => shapes.push({ kind: "path", layer: "waveguide", width: w, points: lapped(points) });
   const poly = (layer: GdsLayer, points: Point[]) => shapes.push({ kind: "polygon", layer, points });
   const text = (x: number, yy: number, s: string, height = LABEL) => shapes.push({ kind: "text", layer: "label", at: [x, yy], text: s, height });
   /** A contact pad with its passivation opening, and the via stack at (vx, vy) under it. */
@@ -224,6 +263,7 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   /** Heater filament over a waveguide from x0 to x1, with a lead and a pad at each end (pads on the +y side). */
   let minHeater = Number.POSITIVE_INFINITY;
   const heater = (x0: number, x1: number, yy: number) => {
+    if (!proc.layers.heater) return; // a passive process: nothing to draw, and no pads to check
     minHeater = Math.min(minHeater, x1 - x0);
     shapes.push({ kind: "path", layer: "heater", width: HEATER_WIDTH, points: [[x0, yy], [x1, yy]] });
     for (const [x, px] of [[x0, x0 - PAD], [x1, x1]] as const) {
@@ -233,7 +273,7 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
       pad(px, yy + PAD_CLEAR, vx, vy);
     }
   };
-  const HEATER_SIDE = PAD + 10; // room for a pad on each side of a filament
+  const HEATER_SIDE = proc.layers.heater ? PAD + 10 : 5; // room for a pad on each side of a filament
   const bendFor = (dy: number) => Math.max(sbendLength(dy, R), 10);
   const couplerLength = (lc: number, gap: number) => lc + 2 * bendFor(pitch / 2 - (gap + w) / 2);
   /** Two waveguides brought to `gap` over `lc`, starting at x0. Returns the end x. */
@@ -278,6 +318,12 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   /** Grating coupler on the waveguide ending at (x, yy), opening towards `dir` (+1: right, -1: left). */
   let gratings = 0;
   const gratingCoupler = (x: number, yy: number, dir: 1 | -1) => {
+    if (cell) { // the kit's cell goes at the end of this stub
+      wg([[x, yy], [x + dir * GC_STUB, yy]]);
+      text(x + dir * GC_STUB, yy - 3, cell, LABEL * 0.3);
+      gratings++;
+      return;
+    }
     const xg = x + dir * GC.taper, xe = xg + dir * (GC.periods * GC.period + 1), h = GC.width / 2;
     poly("waveguide", [[x, yy - w / 2], [xg, yy - h], [xg, yy + h], [x, yy + w / 2]]);
     poly("waveguide", rect(Math.min(xg, xe), yy - h, Math.max(xg, xe), yy + h));
@@ -421,7 +467,7 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
     if (ended[m] === Number.POSITIVE_INFINITY && grating) {
       gratingCoupler(total, y(m), 1);
       ports.push({ name: `out${m}`, lane: m, side: "out", at: [total + GC_LENGTH, y(m)] });
-      text(total + GC.taper, y(m) + GC.width, `out${m}`, LABEL * 0.6);
+      text(total + gcTaper, y(m) + GC.width, `out${m}`, LABEL * 0.6);
     } else if (ended[m] === Number.POSITIVE_INFINITY) {
       taper(total + MARGIN, total, y(m));
       pin(`out${m}`, m, "out", total + MARGIN);
@@ -516,10 +562,18 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   const fits = area !== undefined && wide <= area[0] && high <= area[1];
   if (area && fits) poly("floorplan", rect(bbox[0], bbox[3] - area[1], bbox[0] + area[0], bbox[3]));
   else poly("floorplan", rect(bbox[0], bbox[1], bbox[2], bbox[3]));
-  text(bbox[0] + 10, bbox[3] - 10 - 2 * LABEL, grating
+  text(bbox[0] + 10, bbox[3] - 10 - 2 * LABEL, cell
+    ? `${doc.name} | SchroSIM layout draft | SiEPIC EBeam layers | Si ${w} um | not the kit's verification`
+    : grating
     ? `${doc.name} | SchroSIM layout draft | CORNERSTONE SiN 300 nm layers | NITRIDE ${w} um | no foundry DRC`
     : `${doc.name} | SchroSIM layout draft | gdsfactory generic layers | WGN ${w} um | no foundry DRC`, 2 * LABEL);
-  if (grating) {
+  if (cell) {
+    notes.push(`No grating is drawn: each lane ends in a ${GC_STUB} µm stub labelled ${cell}. That cell of the SiEPIC EBeam kit must be placed there (the organisers replace it with their own grating), the couplers of one measurement must sit in a column at 127 µm pitch, and one of them needs an opt_in label. This tool does not do that yet.`);
+    if (doc.components.some((c) => ["mzi", "phase_shifter", "amzi_demux"].includes(c.kind))) notes.push("This run is passive: it has no heater or metal layer, so no heater is drawn and every phase is fixed by the drawn lengths.");
+    if (doc.components.some((c) => c.kind === "snspd")) notes.push("No detector layer: each detector lane ends at a grating position, and the detector is off the chip.");
+    if (doc.components.some((c) => c.kind === "bragg_filter")) notes.push("The Bragg corrugation is a placeholder, not a designed filter.");
+    notes.push("The file must be named openEBL_<your user name>.gds (or EBeam_<user name> for the edX course), with one top cell. The kit's own functional verification (pins, device recognition) is not reproduced here.");
+  } else if (grating) {
     if (doc.components.some((c) => c.kind === "snspd")) notes.push("This process has no detector layer: each detector lane ends at a grating coupler, and the detector is off the chip.");
     if (doc.components.some((c) => c.kind === "bragg_filter")) notes.push("The Bragg corrugation is the coarsest the 250 nm rule allows, not a designed filter.");
     notes.push("Labels are GDS text elements and will not print. Before submission the top cell must be named Cell_<your institution>.");
@@ -533,11 +587,11 @@ export function layoutOf(doc: CircuitDoc, given: GdsOptions | null = null, proce
   atLeast("Smallest gap", minGap, options.minGapUm, "um", "couplers and ring to bus");
   if (grating) {
     const hasBragg = doc.components.some((c) => c.kind === "bragg_filter");
-    const features = [w, HEATER_WIDTH, ...(gratings > 0 ? [GC.period * GC.fill, GC.period * (1 - GC.fill)] : []),
+    const features = [w, ...(proc.layers.heater ? [HEATER_WIDTH] : []), ...(gratings > 0 && !cell ? [GC.period * GC.fill, GC.period * (1 - GC.fill)] : []),
       ...(hasBragg ? [w - options.braggCorrugationUm, options.braggCorrugationUm / 2, options.braggPeriodUm / 2] : [])];
     atLeast("Smallest feature width", Math.min(...features), options.minWidthUm, "um", "waveguide, heater, grating trenches and ridges, Bragg teeth");
   } else atLeast("Smallest feature width", Math.min(w - options.braggCorrugationUm, tip, WIRE), options.minWidthUm, "um", "waveguide, taper tip and nanowire");
-  atLeast("Pad to the neighbouring waveguide", pitch - PAD_CLEAR - PAD, 10, "um", "top-metal pads sit beside their own lane");
+  if (proc.layers.metal) atLeast("Pad to the neighbouring waveguide", pitch - PAD_CLEAR - PAD, 10, "um", "top-metal pads sit beside their own lane");
   if (maxDetour > 0) atLeast("AMZI detour to the other arm", pitch - maxDetour, 10, "um", "the detour bends into the space between the two arms");
   let overlaps = 0;
   for (let i = 0; i < pads.length; i++) for (let j = i + 1; j < pads.length; j++) {

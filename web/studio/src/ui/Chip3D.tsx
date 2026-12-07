@@ -5,7 +5,8 @@ import type { CircuitDoc } from "../engine/circuit";
 import { type Layout, type ProcessId, layoutOf, layoutProcesses } from "../engine/gds";
 import { type DrcReport, hasFoundryRules } from "../engine/drc";
 import { useJob } from "./useJob";
-import { ImageMenu, canvasBlob } from "./imageExport";
+import { ImageMenu, canvasBlob, saveBlob } from "./imageExport";
+import { layoutStl, stlSummary } from "../engine/stl";
 import { fileSlug } from "./LineChart";
 import type { ChipScene, SceneOptions, ViewState } from "./chip3d/scene";
 
@@ -48,7 +49,14 @@ export function Chip3D({ doc, process, selected, onSelect, override }: Props) {
   const drcJob = useJob(); // in a Web Worker, so the view stays live while a large layout is checked
   const checking = drcJob.busy, canCheck = hasFoundryRules(layout.process);
   const runDrc = () => drcJob.run({ kind: "foundryRules", layout }, setDrc);
-  useEffect(() => { drcJob.cancel(); setDrc(null); }, [layout]); // eslint-disable-line react-hooks/exhaustive-deps
+  // relief model for a 3D printer: saved on request; the line under the view says what was saved
+  const [stl, setStl] = useState<string | null>(null);
+  const saveStl = () => {
+    const model = layoutStl(layout), name = `${fileSlug(override ? override.name : doc.name)}-model.stl`;
+    saveBlob(name, new Blob([model.bytes.buffer as ArrayBuffer], { type: "model/stl" }));
+    setStl(`Saved ${name}: ${stlSummary(model)} A display model for an ordinary 3D printer, not a working device.`);
+  };
+  useEffect(() => { drcJob.cancel(); setDrc(null); setStl(null); }, [layout]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { scene.current?.setMarkers(drc ? drc.rules.flatMap((r) => r.where) : []); }, [drc, state]);
   useEffect(() => { scene.current?.setLayout(layout); }, [layout]);
   useEffect(() => { scene.current?.setOptions(options); }, [options]);
@@ -75,6 +83,7 @@ export function Chip3D({ doc, process, selected, onSelect, override }: Props) {
           <input type="range" min={1} max={30} step={1} value={options.heightScale} onChange={(e) => setOptions({ ...options, heightScale: Number(e.target.value) })} />
         </label>
         {canCheck && <button className="btn small" disabled={checking} title="Check this layout against the foundry's pre-DRC rules (smallest width and gap per layer, long thin features, grid, design area). Runs here in the browser." onClick={runDrc}>{checking ? `Checking… ${Math.round(drcJob.progress * 100)}%` : "Foundry rules"}</button>}
+        <button className="btn small" title="Save a relief model of this layout for an ordinary 3D printer (STL, millimetres): the long side is 150 mm and lines are widened to 0.8 mm so that they print. A display model, not to scale across the lines." onClick={saveStl}>STL model</button>
         <button className={`btn small${details ? " on" : ""}`} aria-pressed={details} title="Show the layer stack, every layout check and the notes" onClick={() => setDetails(!details)}>Details</button>
         {toggle("light", "Light")}{toggle("cladding", "Cladding")}{toggle("labels", "Labels")}
         {state === "ready" && <ImageMenu name={`${fileSlug(override ? override.name : doc.name)}-chip`} formats={["png", "jpeg"]}
@@ -82,6 +91,7 @@ export function Chip3D({ doc, process, selected, onSelect, override }: Props) {
       </div>
       <div className="chip3d-info">
         <div><b>{override ? override.name : doc.name}</b> · {override ? "layout" : "die"} {mm(x1 - x0)} × {mm(y1 - y0)} mm · {override ? "grating" : "lane"} pitch {layout.lanePitchUm.toFixed(0)} µm · waveguide {layout.waveguideWidthUm} µm</div>
+        {stl && <div aria-label="STL model">{stl}</div>}
         {drcJob.error && <div style={{ color: "#fca5a5" }}>The foundry rule check failed: {drcJob.error}</div>}
         {drc && (
           <div className="chip3d-drc" aria-label="Foundry rules result">

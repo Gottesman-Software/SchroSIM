@@ -39,10 +39,17 @@ function depth(doc: CircuitDoc): number {
 const fmtStat = (s: Stat, d = 5) => `${s.mean.toFixed(d)} ± ${s.std.toFixed(d)}`;
 
 /** A foundry rule in words: the rule names carry the foundry's layer numbers. */
-const layerWords: Record<string, string> = { "203": "Nitride (waveguides)", "204": "Nitride etch (grating trenches)", "39": "Heater", "41": "Contact pads", "100": "Labels", "22": "Cladding opening" };
+const layerWords: Record<string, string> = { "203": "Nitride (waveguides)", "204": "Nitride etch (grating trenches)", "39": "Heater", "41": "Contact pads", "100": "Labels", "22": "Cladding opening", "1": "Silicon" };
 export function ruleText(name: string): string {
   const m = /^(\d+) (width|gap) < ([\d.]+ [nu]m)(, long)?$/.exec(name);
-  if (!m) return name === "grid (1 nm)" ? "Every coordinate on the 1 nm grid" : name.startsWith("design area") ? "Cell outline is the design area, 15.45 × 11.47 mm" : name;
+  if (!m) {
+    const area = /is ([\d.]+) x ([\d.]+) um/.exec(name);
+    if (name.startsWith("design area") && area) {
+      const mm = Number(area[1]) >= 1000, size = (v: string) => (mm ? (Number(v) / 1000).toFixed(2) : v);
+      return `Cell outline is the design area, ${size(area[1])} × ${size(area[2])} ${mm ? "mm" : "µm"}`;
+    }
+    return name === "grid (1 nm)" ? "Every coordinate on the 1 nm grid" : name;
+  }
   return `${layerWords[m[1]] ?? `Layer ${m[1]}`}: ${m[2] === "width" ? "no feature narrower than" : "no gap smaller than"} ${m[3].replace("um", "µm")}${m[4] ? " over a long stretch" : ""}`;
 }
 
