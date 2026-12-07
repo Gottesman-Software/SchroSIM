@@ -529,7 +529,7 @@ export function App() {
       </div>
       <BottomPanel tab={bottomTab} setTab={setBottomTab} issues={issues} status={statusText} output={shownLog} audit={audit}
         locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }} />
-      {analysis && <AnalysisModal doc={seeded} result={result} seed={seed} blocked={blocking.length > 0} studies={studies} onRun={runNow} onClose={() => setAnalysis(false)}
+      {analysis && <AnalysisModal doc={seeded} result={result} seed={seed} blocked={blocking.length > 0} studies={studies} onRun={runNow} errors={blocking.length} warnings={issues.filter((i) => i.severity === "warning").length} irHash={irHash} onClose={() => setAnalysis(false)}
         onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log(`analysis.${line.split(" ")[0]}`, line.split(" (")[0]); }}
         onApply={(target, value) => {
           // one undoable edit: the whole document with that parameter changed

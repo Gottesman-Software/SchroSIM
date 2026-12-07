@@ -11,10 +11,10 @@ type Quantity = "transmission" | "clicks" | "photons";
 interface Series { name: string; values: number[] }
 
 const MAX_SERIES = 8;
-const FLOOR_DB = -40;
+export const FLOOR_DB = -40;
 const toDB = (t: number) => Math.max(FLOOR_DB, 10 * Math.log10(Math.max(t, 1e-30)));
 
-function seriesOf(r: SweepResult, q: Quantity): { series: Series[]; dropped: number; unit: string; fixed: number } {
+export function seriesOf(r: SweepResult, q: Quantity): { series: Series[]; dropped: number; unit: string; fixed: number } {
   if (q === "transmission") {
     const all = Array.from({ length: r.lanes }, (_, m) => ({ name: `Lane ${m}`, values: r.points.map((p) => toDB(p.transmission[m])) }));
     // keep the lanes that receive light, strongest first by peak, but listed in lane order

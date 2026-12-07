@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import { SweepPanel } from "./SweepPanel";
 import { JobButton, useJob } from "./useJob";
 import { ParameterSweepPanel } from "./ParameterSweepPanel";
+import { ReportOverlay } from "./Report";
 import type { SweepTarget } from "../engine/paramsweep";
 import type { DrcReport } from "../engine/drc";
 import { layoutOf, layoutProcesses } from "../engine/gds";
@@ -19,6 +20,8 @@ interface Props {
   studies: Studies;
   /** Runs the circuit and all the studies again. */
   onRun: () => void;
+  /** Validation issues and the circuit's hash, for the report. */
+  errors: number; warnings: number; irHash: string;
   onClose: () => void; onLog: (line: string) => void; onApply: (target: SweepTarget, value: number) => void;
 }
 
@@ -43,7 +46,8 @@ export function ruleText(name: string): string {
   return `${layerWords[m[1]] ?? `Layer ${m[1]}`}: ${m[2] === "width" ? "no feature narrower than" : "no gap smaller than"} ${m[3].replace("um", "µm")}${m[4] ? " over a long stretch" : ""}`;
 }
 
-export function AnalysisModal({ doc, result, seed, blocked, studies, onRun, onClose, onLog, onApply }: Props) {
+export function AnalysisModal({ doc, result, seed, blocked, studies, onRun, errors, warnings, irHash, onClose, onLog, onApply }: Props) {
+  const [report, setReport] = useState(false);
   const [samples, setSamples] = useState(defaultMonteCarlo.samples);
   const [phaseSigma, setPhaseSigma] = useState(defaultMonteCarlo.phaseSigma);
   const [etaSigma, setEtaSigma] = useState(defaultMonteCarlo.etaSigma);
@@ -90,10 +94,14 @@ export function AnalysisModal({ doc, result, seed, blocked, studies, onRun, onCl
   ];
   return (
     <div className="backdrop" onClick={onClose}>
+      {report && <span onClick={(e) => e.stopPropagation()}><ReportOverlay doc={doc} result={result} studies={studies} seed={seed} errors={errors} warnings={warnings} irHash={irHash} onClose={() => setReport(false)} /></span>}
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Circuit Analysis">
         <div className="modal-head">
           <div><div className="headline">Circuit Analysis</div><div className="caption secondary">{doc.name} · {fock ? "Fock" : "Gaussian"} backend in the browser</div></div>
-          <button className="btn" onClick={onClose} aria-label="Close"><Icon name="xmark" size={12} /> Close</button>
+          <span style={{ display: "flex", gap: 8 }}>
+            <button className="btn prominent" title="One document with the summaries needed to decide: status of every check, loss and power, spread, sweeps, layout and foundry rules. Save it as a PDF from there." onClick={() => { setReport(true); onLog("report.open"); }}>Report (PDF)</button>
+            <button className="btn" onClick={onClose} aria-label="Close"><Icon name="xmark" size={12} /> Close</button>
+          </span>
         </div>
         <div className="modal-body">
           <div className="metrics">
