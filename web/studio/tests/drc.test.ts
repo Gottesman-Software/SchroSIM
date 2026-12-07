@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyDoc } from "../src/engine/circuit";
 import { foundryRules, hasFoundryRules } from "../src/engine/drc";
+import { execute } from "../src/engine/jobs";
 import { type Layout, layoutOf, writeGDS } from "../src/engine/gds";
 import { importNetlist } from "../src/engine/netlist";
 import { makeComponent } from "../src/engine/photonic";
@@ -80,6 +81,28 @@ describe("foundry rules in the browser (CORNERSTONE SiN pre-DRC)", () => {
     doc.components.push(...im.components);
     const report = foundryRules(layoutOf(doc, null, "cornerstone_sin300"))!;
     expect(report.violations).toBe(0);
+    expect(report.sharpCorners.count).toBe(0);
+  });
+
+  it("gives the same report as a job, which is how the app runs it in a Web Worker", () => {
+    const layout = violationsLayout(), direct = foundryRules(layout)!, ticks: number[] = [];
+    // a worker receives a structured clone of the layout: plain data, as JSON carries it
+    const job = execute({ kind: "foundryRules", layout: JSON.parse(JSON.stringify(layout)) as Layout }, (done, total) => ticks.push(done / total))!;
+    expect(job.rules).toEqual(direct.rules);
+    expect(ticks[0]).toBe(0);
+    expect(ticks[ticks.length - 1]).toBe(1);
+  });
+
+  it("points out path corners sharper than 90 degrees, which the comparison with KLayout does not cover", () => {
+    // none in what the tool draws
+    expect(foundryRules(layoutOf(pairSource(), null, "cornerstone_sin300"))!.sharpCorners.count).toBe(0);
+    expect(foundryRules(calibrationChip().layout)!.sharpCorners.count).toBe(0);
+    // a right angle is not sharp; a hairpin is, and is reported where it is
+    const layout = violationsLayout();
+    expect(foundryRules(layout)!.sharpCorners.count).toBe(0);
+    layout.shapes.push({ kind: "path", layer: "waveguide", width: 1.2, points: [[500, -50], [540, -50], [500, -40]] });
+    layout.shapes.push({ kind: "path", layer: "floorplan", width: 1.2, points: [[600, -50], [640, -50], [600, -40]] }); // not a checked layer
+    expect(foundryRules(layout)!.sharpCorners).toEqual({ count: 1, where: [[540, -50]] });
   });
 
   it("flags a coupler drawn with a 200 nm gap and a heater too short for its pads", () => {

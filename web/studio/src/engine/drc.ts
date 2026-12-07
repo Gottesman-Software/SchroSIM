@@ -40,6 +40,11 @@ export interface DrcReport {
   rules: DrcRule[];
   /** Total number of violations. */
   violations: number;
+  /**
+   * Path corners sharper than 90 degrees on the checked layers. The rules are still applied there, but the
+   * outline of such a corner was not part of the comparison with KLayout, so these places deserve a look.
+   */
+  sharpCorners: { count: number; where: Point[] };
   elapsedMs: number;
 }
 
@@ -336,7 +341,7 @@ const SHOWN = 200;
 export const hasFoundryRules = (process: ProcessId) => process === "cornerstone_sin300";
 
 /** Checks the layout against the foundry's pre-DRC rules. Null when the layout's process has no rule set here. */
-export function foundryRules(layout: Layout): DrcReport | null {
+export function foundryRules(layout: Layout, onProgress?: (done: number, total: number) => void): DrcReport | null {
   if (!hasFoundryRules(layout.process)) return null;
   const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
   const proc = layoutProcesses[layout.process], rules: DrcRule[] = [];
@@ -348,7 +353,8 @@ export function foundryRules(layout: Layout): DrcReport | null {
 
   // per layer: the outline once, and one search at the largest limit that any rule of the layer has
   const pairsOf = new Map<GdsLayer, Pair[]>();
-  for (const rule of cornerstoneRules) {
+  for (const [index, rule] of cornerstoneRules.entries()) {
+    onProgress?.(index, cornerstoneRules.length);
     if (!rule.layer || !proc.layers[rule.layer]) { rules.push({ name: rule.name, count: 0, where: [] }); continue; }
     let pairs = pairsOf.get(rule.layer);
     if (!pairs) {
@@ -359,6 +365,19 @@ export function foundryRules(layout: Layout): DrcReport | null {
     const found = pairs.filter((p) => p.kind === rule.kind && p.distance < limit && (!rule.long || pairArea(p, limit) >= LONG_AREA_NM2));
     rules.push({ name: rule.name, count: found.length, where: found.slice(0, SHOWN).map((p) => p.at) });
   }
+  onProgress?.(cornerstoneRules.length, cornerstoneRules.length);
+  // corners sharper than 90 degrees in paths on the checked layers
+  const checked = new Set(cornerstoneRules.map((r) => r.layer)), sharp: Point[] = [];
+  for (const s of layout.shapes) {
+    if (s.kind !== "path" || !checked.has(s.layer) || !proc.layers[s.layer]) continue;
+    const pts = s.points.map(([x, y]) => [Math.round(x * NM), Math.round(y * NM)] as Point).filter((p, i, all) => i === 0 || p[0] !== all[i - 1][0] || p[1] !== all[i - 1][1]);
+    for (let i = 1; i + 1 < pts.length; i++) {
+      if ((pts[i][0] - pts[i - 1][0]) * (pts[i + 1][0] - pts[i][0]) + (pts[i][1] - pts[i - 1][1]) * (pts[i + 1][1] - pts[i][1]) < 0) sharp.push([pts[i][0] / NM, pts[i][1] / NM]);
+    }
+  }
   const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
-  return { process: layout.process, source: "CORNERSTONE SiN pre-DRC rules (KLayout macro v2.1, design guidelines table 2)", rules, violations: rules.reduce((a, r) => a + r.count, 0), elapsedMs: t1 - t0 };
+  return {
+    process: layout.process, source: "CORNERSTONE SiN pre-DRC rules (KLayout macro v2.1, design guidelines table 2)", rules, violations: rules.reduce((a, r) => a + r.count, 0),
+    sharpCorners: { count: sharp.length, where: sharp.slice(0, SHOWN) }, elapsedMs: t1 - t0,
+  };
 }

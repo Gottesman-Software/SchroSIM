@@ -9,6 +9,8 @@ import { type JointPatterns, jointPatterns } from "./patterns";
 import type { Detector } from "./photonic";
 import { type ShotOptions, type ShotStatistics, shotStatistics } from "./shots";
 import { type SweepOptions, type SweepResult, sweep } from "./sweep";
+import { type DrcReport, foundryRules } from "./drc";
+import type { Layout } from "./gds";
 
 export type JobRequest =
   | { kind: "monteCarlo"; doc: CircuitDoc; options: MonteCarloOptions }
@@ -16,7 +18,9 @@ export type JobRequest =
   /** The parameter is named by its target id (functions cannot be sent to a worker). */
   | { kind: "parameterSweep"; doc: CircuitDoc; targetId: string; options: ParameterSweepOptions }
   | { kind: "shotStatistics"; doc: CircuitDoc; options: ShotOptions }
-  | { kind: "patterns"; states: PhaseSpaceState[]; detectors: Detector[]; maxPhotons: number };
+  | { kind: "patterns"; states: PhaseSpaceState[]; detectors: Detector[]; maxPhotons: number }
+  /** The foundry's pre-DRC rules on a layout (plain data: shapes and their layers). */
+  | { kind: "foundryRules"; layout: Layout };
 
 export interface JobResults {
   monteCarlo: MonteCarloResult;
@@ -24,6 +28,7 @@ export interface JobResults {
   parameterSweep: ParameterSweepResult;
   patterns: JointPatterns | null;
   shotStatistics: ShotStatistics | null;
+  foundryRules: DrcReport | null;
 }
 export type JobResult<R extends JobRequest> = JobResults[R["kind"]];
 
@@ -39,6 +44,7 @@ export function execute<R extends JobRequest>(request: R, onProgress?: Progress)
     }
     case "shotStatistics": return shotStatistics(r.doc, r.options, onProgress) as JobResult<R>;
     case "patterns": return jointPatterns(r.states, r.detectors, r.maxPhotons) as JobResult<R>;
+    case "foundryRules": return foundryRules(r.layout, onProgress) as JobResult<R>;
   }
 }
 

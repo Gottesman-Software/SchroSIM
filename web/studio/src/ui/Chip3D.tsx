@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CircuitDoc } from "../engine/circuit";
 import { type Layout, type ProcessId, layoutOf, layoutProcesses } from "../engine/gds";
-import { type DrcReport, foundryRules, hasFoundryRules } from "../engine/drc";
+import { type DrcReport, hasFoundryRules } from "../engine/drc";
+import { useJob } from "./useJob";
 import type { ChipScene, SceneOptions, ViewState } from "./chip3d/scene";
 
 interface Props { doc: CircuitDoc; process: ProcessId; selected: string | null; onSelect: (id: string | null) => void; /** Show this layout instead of the circuit's (the calibration chip). */ override?: Layout }
@@ -42,13 +43,10 @@ export function Chip3D({ doc, process, selected, onSelect, override }: Props) {
   }, []);
   // foundry rules: run on request on the layout shown, and forgotten when the layout changes
   const [drc, setDrc] = useState<DrcReport | null>(null);
-  const [checking, setChecking] = useState(false);
-  const canCheck = hasFoundryRules(layout.process);
-  const runDrc = () => {
-    setChecking(true);
-    setTimeout(() => { setDrc(foundryRules(layout)); setChecking(false); }, 30); // let "Checking" paint first
-  };
-  useEffect(() => { setDrc(null); }, [layout]);
+  const drcJob = useJob(); // in a Web Worker, so the view stays live while a large layout is checked
+  const checking = drcJob.busy, canCheck = hasFoundryRules(layout.process);
+  const runDrc = () => drcJob.run({ kind: "foundryRules", layout }, setDrc);
+  useEffect(() => { drcJob.cancel(); setDrc(null); }, [layout]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { scene.current?.setMarkers(drc ? drc.rules.flatMap((r) => r.where) : []); }, [drc, state]);
   useEffect(() => { scene.current?.setLayout(layout); }, [layout]);
   useEffect(() => { scene.current?.setOptions(options); }, [options]);
@@ -74,18 +72,24 @@ export function Chip3D({ doc, process, selected, onSelect, override }: Props) {
           Height ×{options.heightScale}
           <input type="range" min={1} max={30} step={1} value={options.heightScale} onChange={(e) => setOptions({ ...options, heightScale: Number(e.target.value) })} />
         </label>
-        {canCheck && <button className="btn small" disabled={checking} title="Check this layout against the foundry's pre-DRC rules (smallest width and gap per layer, long thin features, grid, design area). Runs here in the browser." onClick={runDrc}>{checking ? "Checking…" : "Foundry rules"}</button>}
+        {canCheck && <button className="btn small" disabled={checking} title="Check this layout against the foundry's pre-DRC rules (smallest width and gap per layer, long thin features, grid, design area). Runs here in the browser." onClick={runDrc}>{checking ? `Checking… ${Math.round(drcJob.progress * 100)}%` : "Foundry rules"}</button>}
         <button className={`btn small${details ? " on" : ""}`} aria-pressed={details} title="Show the layer stack, every layout check and the notes" onClick={() => setDetails(!details)}>Details</button>
         {toggle("light", "Light")}{toggle("cladding", "Cladding")}{toggle("labels", "Labels")}
       </div>
       <div className="chip3d-info">
         <div><b>{override ? override.name : doc.name}</b> · {override ? "layout" : "die"} {mm(x1 - x0)} × {mm(y1 - y0)} mm · {override ? "grating" : "lane"} pitch {layout.lanePitchUm.toFixed(0)} µm · waveguide {layout.waveguideWidthUm} µm</div>
+        {drcJob.error && <div style={{ color: "#fca5a5" }}>The foundry rule check failed: {drcJob.error}</div>}
         {drc && (
           <div className="chip3d-drc" aria-label="Foundry rules result">
             {drc.violations === 0
               ? <span style={{ color: "#86efac" }}>✓ Foundry pre-DRC rules: all {drc.rules.length} pass</span>
               : <span style={{ color: "#fca5a5" }}>✗ Foundry pre-DRC rules: {drc.violations} violation{drc.violations === 1 ? "" : "s"} of {drc.rules.filter((r) => r.count).length} rule{drc.rules.filter((r) => r.count).length === 1 ? "" : "s"}, marked in red</span>}
             <span> · checked in {drc.elapsedMs < 1000 ? `${drc.elapsedMs.toFixed(0)} ms` : `${(drc.elapsedMs / 1000).toFixed(1)} s`} · a pre-check: the foundry runs its own DRC on submission</span>
+            {drc.sharpCorners.count > 0 && (
+              <div style={{ color: "#fcd34d" }}>
+                ! {drc.sharpCorners.count} path corner{drc.sharpCorners.count === 1 ? "" : "s"} sharper than 90°, at {drc.sharpCorners.where.slice(0, 3).map(([x, y]) => `(${x.toFixed(1)}, ${y.toFixed(1)})`).join(" ")}{drc.sharpCorners.count > 3 ? " …" : ""} µm: the rules are applied there, but such corners were not part of the comparison with KLayout. Look at these places.
+              </div>
+            )}
             {drc.rules.filter((r) => r.count).map((r) => (
               <div key={r.name} style={{ color: "#fca5a5" }}>
                 ✗ {r.name}: {r.count} · at {r.where.slice(0, 3).map(([x, y]) => `(${x.toFixed(1)}, ${y.toFixed(1)})`).join(" ")}{r.count > 3 ? " …" : ""} µm

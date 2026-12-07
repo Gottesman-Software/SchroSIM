@@ -8,7 +8,8 @@ import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
 import { type ProcessId, layoutOf, layoutProcesses, writeGDS } from "./engine/gds";
 import { calibrationChip, structuresCsv } from "./engine/testchip";
-import { foundryRules } from "./engine/drc";
+import { startJob } from "./engine/jobs";
+import { hasFoundryRules } from "./engine/drc";
 import type { Layout } from "./engine/gds";
 import { jointPatterns } from "./engine/patterns";
 import { type AuditEntry, type BottomTab, BottomPanel } from "./ui/BottomPanel";
@@ -332,8 +333,8 @@ export function App() {
   };
   /** Runs the foundry's rules on an exported layout (after the download has started) and reports the result. */
   const reportFoundryRules = (layout: Layout, file: string) => {
-    setTimeout(() => {
-      const report = foundryRules(layout);
+    if (!hasFoundryRules(layout.process)) return;
+    void startJob({ kind: "foundryRules", layout }).promise.then((report) => {
       if (!report) return;
       const failed = report.rules.filter((r) => r.count);
       for (const r of failed) log("drc", `${file}  ${r.name}: ${r.count} at ${r.where.slice(0, 5).map(([x, y]) => `(${x.toFixed(2)}, ${y.toFixed(2)})`).join(" ")}${r.count > 5 ? " ..." : ""} um`);
@@ -341,7 +342,8 @@ export function App() {
       notify(report.violations === 0
         ? `${file}: all ${report.rules.length} foundry pre-DRC rules pass (checked here; the foundry runs its own DRC on submission).`
         : `${file}: ${report.violations} foundry pre-DRC violation${report.violations === 1 ? "" : "s"} (${failed.map((r) => r.name).join("; ")}). Chip Layout > 3D > Foundry rules shows where.`, report.violations > 0);
-    }, 50);
+      if (report.sharpCorners.count) log("drc", `${file}  ${report.sharpCorners.count} path corners sharper than 90 degrees (not part of the comparison with KLayout), first at (${report.sharpCorners.where[0].map((v) => v.toFixed(2)).join(", ")}) um`);
+    }, (e: unknown) => log("drc", `${file}  the foundry rule check failed: ${e instanceof Error ? e.message : String(e)}`));
   };
   const exportGDS = () => {
     const layout = layoutOf(doc, null, layoutProcess);
