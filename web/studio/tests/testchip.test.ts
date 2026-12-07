@@ -2,7 +2,8 @@
 // file passes the foundry's pre-DRC rules (recorded by scripts/check-drc-cornerstone.py).
 import { describe, expect, it } from "vitest";
 import { defaultGdsOptions, layoutProcesses, writeGDS } from "../src/engine/gds";
-import { calibrationChip, structuresCsv } from "../src/engine/testchip";
+import { COUPLER_ANGLES, RING_COUPLING_RATIOS, calibrationChip, calibrationProcess, couplerFor, partingLength, ringFor, structuresCsv } from "../src/engine/testchip";
+import { dcTheta } from "../src/engine/photonic";
 import { readFixture, writeFixture } from "./write-report.mjs";
 import goldenDrc from "./goldens/drc-cornerstone.json";
 
@@ -12,9 +13,9 @@ const of = (kind: string) => chip.structures.filter((s) => s.kind === kind);
 
 describe("calibration chip (CORNERSTONE SiN 300 nm)", () => {
   it("carries the structures a first run needs, numbered in order", () => {
-    expect(chip.structures.map((s) => s.number)).toEqual(Array.from({ length: 19 }, (_, i) => i + 1));
+    expect(chip.structures.map((s) => s.number)).toEqual(Array.from({ length: 21 }, (_, i) => i + 1));
     expect(Object.fromEntries(["loopback", "cutback", "bends", "coupler", "ring", "mzi"].map((k) => [k, of(k).length])))
-      .toEqual({ loopback: 2, cutback: 4, bends: 1, coupler: 7, ring: 4, mzi: 1 });
+      .toEqual({ loopback: 2, cutback: 4, bends: 1, coupler: 8, ring: 5, mzi: 1 });
     expect(chip.layout.process).toBe("cornerstone_sin300");
   });
 
@@ -44,18 +45,70 @@ describe("calibration chip (CORNERSTONE SiN 300 nm)", () => {
     const drawn = paths.reduce((sum, p) => sum + (p.kind === "path" ? p.points.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - p.points[i][0], q[1] - p.points[i][1]), 0) : 0), 0);
     const rings = of("ring").reduce((a, s) => a + 2 * Math.PI * s.params.radius_um, 0);
     const coupled = [...of("coupler"), ...of("mzi")].length; // each has a second waveguide that is not the reported path
-    expect(coupled).toBe(8);
+    expect(coupled).toBe(9);
     const reported = chip.structures.reduce((a, s) => a + s.lengthUm, 0) + rings;
     expect(drawn).toBeGreaterThan(reported); // the second waveguides add to it
     expect(drawn - reported).toBeLessThan(coupled * 3500);
   });
 
-  it("sweeps the coupler in length and in gap, and the ring in gap", () => {
-    const c = of("coupler");
-    expect(c.filter((s) => s.params.gap_um === 0.3).map((s) => s.params.coupling_length_um)).toEqual([0, 15, 30, 60, 120]);
-    expect(c.filter((s) => s.params.coupling_length_um === 30).map((s) => s.params.gap_um).sort()).toEqual([0.25, 0.3, 0.4]);
-    expect(of("ring").map((s) => s.params.gap_um)).toEqual([0.3, 0.4, 0.5, 0.6]);
+  it("computes the coupler lengths from the process figures: from almost no coupling through 50:50 to full transfer and past it", () => {
+    const p = calibrationProcess(), c = of("coupler"), main = c.filter((s) => s.params.gap_um === 0.3);
+    expect(p.propagation_loss_dB_per_cm).toBe(0.6); // the CORNERSTONE preset on the simulator's defaults
+    expect(main).toHaveLength(COUPLER_ANGLES.length);
+    // the first has no straight section: what the S-bends alone couple, a few percent
+    expect(main[0].params.coupling_length_um).toBe(0);
+    expect(main[0].params.expected_cross_fraction).toBeGreaterThan(0.005);
+    expect(main[0].params.expected_cross_fraction).toBeLessThan(0.05);
+    // the others hit their angles: the simulator's coupler model on the straight length plus the bends' equivalent length
+    main.slice(1).forEach((s, i) => {
+      const angle = dcTheta(p, s.params.gap_um, s.params.coupling_length_um + s.params.bend_equivalent_um);
+      expect(angle).toBeCloseTo(COUPLER_ANGLES[i + 1], 3);
+      expect(s.params.expected_angle_rad).toBeCloseTo(angle, 3);
+      expect(s.params.expected_cross_fraction).toBeCloseTo(Math.sin(angle) ** 2, 3);
+    });
+    expect(main.map((s) => s.params.expected_cross_fraction)).toEqual([0.017, 0.146, 0.5, 0.854, 1, 0.5]);
+    // lengths grow along the sweep
+    for (let i = 1; i < main.length; i++) expect(main[i].params.coupling_length_um).toBeGreaterThan(main[i - 1].params.coupling_length_um);
+    // 50:50 at two more gaps, the smallest allowed and a wider one: the closer gap needs the shorter coupler
+    const others = c.filter((s) => s.params.gap_um !== 0.3);
+    expect(others.map((s) => s.params.gap_um)).toEqual([0.25, 0.4]);
+    for (const s of others) expect(s.params.expected_cross_fraction).toBeCloseTo(0.5, 3);
+    expect(others[0].params.coupling_length_um).toBeLessThan(main[2].params.coupling_length_um);
+    expect(others[1].params.coupling_length_um).toBeGreaterThan(main[2].params.coupling_length_um);
+    // the interferometer's couplers are the 50:50 one
+    expect(of("mzi")[0].params.coupling_length_um).toBe(main[2].params.coupling_length_um);
     for (const s of [...c, ...of("mzi")]) expect(Object.values(s.channels).sort()).toEqual(["cross", "in", "through"]);
+  });
+
+  it("the bends' equivalent length is the integral of the coupling over a gap that opens quadratically", () => {
+    const p = calibrationProcess(), r = 30, gap = 0.3;
+    // numerically: kappa0 exp(-(gap + z^2 / (2 r)) / decay) over z, against kappa(gap) * partingLength
+    let sum = 0;
+    for (let z = -40; z <= 40; z += 0.001) sum += dcTheta(p, gap + (z * z) / (2 * r), 0.001);
+    expect(sum).toBeCloseTo(dcTheta(p, gap, partingLength(p, r)), 5);
+    // a coupler's two waveguides each bend away, so the gap opens twice as fast as for one of them
+    expect(couplerFor(p, gap, 0, 60).bends).toBeCloseTo(partingLength(p, 30), 9);
+  });
+
+  it("computes the ring gaps from the loss: coupling from four times the round-trip loss to a quarter of it", () => {
+    const p = calibrationProcess(), rings = of("ring");
+    expect(rings).toHaveLength(RING_COUPLING_RATIOS.length);
+    expect(rings.map((s) => s.params.gap_um)).toEqual([0.35, 0.42, 0.49, 0.56, 0.63]);
+    // loss per round trip of a 113 um ring at 0.6 dB/cm: just under 1 percent
+    const critical = ringFor(p, 113, 1, 0.25);
+    expect(critical.loss).toBeCloseTo(1 - 10 ** (-(0.6 * 2 * Math.PI * 113) / 1e5), 12);
+    expect(critical.loss).toBeGreaterThan(0.009);
+    expect(critical.loss).toBeLessThan(0.01);
+    // after rounding the gaps to 5 nm the ratios are within 3 percent of the targets
+    rings.forEach((s, i) => expect(Math.abs(s.params.expected_coupling_over_loss / RING_COUPLING_RATIOS[i] - 1)).toBeLessThan(0.03));
+    // over-coupled rings have the lower loaded Q; the critically coupled one has the deepest dip
+    for (let i = 1; i < rings.length; i++) expect(rings[i].params.expected_loaded_Q).toBeGreaterThan(rings[i - 1].params.expected_loaded_Q);
+    expect(Math.max(...rings.map((s) => s.params.expected_extinction_dB))).toBe(rings[2].params.expected_extinction_dB);
+    // the loaded Q at critical coupling is half the intrinsic Q, 2 pi n_g / (lambda alpha)
+    const alpha = (0.6 * Math.LN10) / 10 / 1e4, intrinsic = (2 * Math.PI * p.group_index) / (1.55 * alpha);
+    expect(Math.abs(critical.loadedQ / (intrinsic / 2) - 1)).toBeLessThan(0.02);
+    // a gap is never drawn below the smallest allowed
+    expect(ringFor(p, 113, 1000, 0.25).gap).toBe(0.25);
   });
 
   it("keeps to the process rules and fits the design area", () => {
@@ -94,10 +147,11 @@ describe("calibration chip (CORNERSTONE SiN 300 nm)", () => {
 
   it("lists every structure in the CSV that goes with the file", () => {
     const lines = structuresCsv(chip).trim().split("\n");
-    expect(lines).toHaveLength(20);
+    expect(lines).toHaveLength(22);
     expect(lines[0]).toMatch(/^number,kind,description,parameters,path_length_um/);
     expect(lines[7]).toBe("07,loopback,Loop-back: two gratings and the shortest waveguide,,599.491,1,0:in 1:out");
-    expect(lines[6]).toMatch(/^06,mzi,.*pad_um=100 pad_pitch_um=200/);
+    expect(lines[6]).toMatch(/^06,mzi,.*expected_cross_fraction=0.5 heater_length_um=300 pad_um=100 pad_pitch_um=200/);
+    expect(lines[19]).toMatch(/^19,ring,.*gap_um=0.49 radius_um=113 expected_coupling_over_loss=0.989 expected_loaded_Q=289000/);
   });
 
   it("the stored file is today's export and passes the foundry's pre-DRC rules", () => {

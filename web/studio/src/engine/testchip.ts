@@ -15,7 +15,14 @@
 // two-digit number drawn as polygons on the label layer (text elements do not print); the list
 // returned with the layout says what each number is, with its exact path length.
 
+// The sweeps are computed from the process figures the simulator uses (calibrationProcess below):
+// coupler lengths so that the split runs from almost nothing through 50:50 to full transfer and
+// beyond, ring gaps so that the coupling runs from four times the round-trip loss to a quarter of it.
+// The loss and group index are the foundry's and its kit's; the coupler constants (kappa0 and its
+// decay with the gap) are the simulator's defaults, which this chip is there to measure.
+
 import { GC, GC_LENGTH, type Layout, type LayoutCheck, type Shape, defaultGdsOptions, layoutProcesses, sbendLength, sbendRadius } from "./gds";
+import { type PhotonicProcess, dcTheta, defaultProcess, processPresets } from "./photonic";
 
 type Point = [number, number];
 const PITCH = 127, HEATER_WIDTH = 2.5, PAD = 100, PAD_PITCH = 200, PAD_CLEAR = 12, LEAD = 11, TRACE = 20;
@@ -35,6 +42,48 @@ export interface TestStructure {
   bbox: [number, number, number, number];
 }
 export interface TestChip { layout: Layout; structures: TestStructure[] }
+
+/** The process figures the sweeps are computed from: the simulator's defaults with the CORNERSTONE SiN 300 nm preset. */
+export const calibrationProcess = (): PhotonicProcess => ({ ...defaultProcess(), ...processPresets.find((x) => x.id === "cornerstone_sin300")!.values });
+
+/** Wavelength the ring figures are quoted at, um. */
+const WAVELENGTH = 1.55;
+/** Gap of the main coupler sweep, um. */
+const COUPLER_GAP = 0.3;
+/** Coupler angles of the length sweep: no straight section (the bends alone), then towards 50:50 (pi/4), full transfer (pi/2) and past it. */
+export const COUPLER_ANGLES = [0, Math.PI / 8, Math.PI / 4, (3 * Math.PI) / 8, Math.PI / 2, (3 * Math.PI) / 4];
+/** Ring sweep: coupling to the bus per round trip, as a multiple of the loss per round trip (1 is critical coupling). */
+export const RING_COUPLING_RATIOS = [4, 2, 1, 0.5, 0.25];
+const RING_RADIUS = 113;
+
+/**
+ * Straight length that couples as much as two waveguides which part with radius of curvature `r` each way from
+ * their closest point (um). With kappa = kappa0 exp(-gap / decay) and a gap that opens as z^2 / (2 r), the
+ * coupling integrated along z is kappa at the closest point times sqrt(2 pi r decay).
+ */
+export const partingLength = (p: PhotonicProcess, r: number) => Math.sqrt(2 * Math.PI * r * p.dc_g_decay_um);
+
+/** A coupler with straight length for a target angle: the length, and what the model expects of it. */
+export function couplerFor(p: PhotonicProcess, gap: number, angle: number, bendRadius: number) {
+  // each waveguide bends away with `bendRadius`, so the gap opens twice as fast: r = bendRadius / 2; half of it at each end
+  const bends = partingLength(p, bendRadius / 2), perUm = dcTheta(p, gap, 1);
+  const length = Math.round(Math.max(0, angle / perUm - bends) * 1000) / 1000, theta = perUm * (length + bends);
+  return { length, bends, theta, cross: Math.sin(theta) ** 2 };
+}
+
+/** A ring whose coupling to the bus is `ratio` times its round-trip loss: the gap, and what the model expects of it. */
+export function ringFor(p: PhotonicProcess, radius: number, ratio: number, minGap: number) {
+  const round = 2 * Math.PI * radius, loss = 1 - 10 ** (-(p.propagation_loss_dB_per_cm * round) / 1e5);
+  const reach = partingLength(p, radius), angle = Math.asin(Math.sqrt(Math.min(1, ratio * loss)));
+  // kappa0 exp(-gap / decay) * reach = angle, rounded to 5 nm and kept above the smallest gap allowed
+  const gap = Math.max(minGap, Math.round((-p.dc_g_decay_um * Math.log(angle / (p.dc_kappa0_per_um * reach))) / 0.005) * 0.005);
+  const coupling = Math.sin(dcTheta(p, gap, reach)) ** 2, a = Math.sqrt(1 - loss), t = Math.sqrt(1 - coupling);
+  return {
+    gap: Math.round(gap * 1000) / 1000, loss, coupling, ratio: coupling / loss,
+    loadedQ: (2 * Math.PI * p.group_index * round) / (WAVELENGTH * (coupling + loss)),
+    extinctionDB: -10 * Math.log10(Math.max(1e-12, ((a - t) / (1 - a * t)) ** 2)),
+  };
+}
 
 /** A waveguide route built by moving forward and turning; y is up, angles in degrees, left turns positive. */
 class Route {
@@ -89,7 +138,8 @@ const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, 
 
 export function calibrationChip(): TestChip {
   const options = defaultGdsOptions("cornerstone_sin300"), proc = layoutProcesses.cornerstone_sin300;
-  const w = options.waveguideWidthUm, RMIN = options.minBendRadiusUm, R = PITCH / 2;
+  const w = options.waveguideWidthUm, RMIN = options.minBendRadiusUm, R = PITCH / 2, process = calibrationProcess();
+  const fix = (v: number, digits = 3) => Number(v.toFixed(digits));
 
   /** Grating coupler on the waveguide that starts at (0, y) and runs to +x: the grating lies to the left. */
   const grating = (shapes: Shape[], y: number) => {
@@ -126,9 +176,11 @@ export function calibrationChip(): TestChip {
   };
 
   /** One input, two outputs: a directional coupler, or (with a heater length) two of them with a heated arm between. */
-  const twoOutput = (gap: number, lc: number, heater = 0): Block => {
+  const twoOutput = (gap: number, angle: number, heater = 0): Block => {
     const shapes: Shape[] = [], s = heater > 0 ? 100 : 30; // distance between the two waveguides away from the coupler
     const dy = s / 2 - (gap + w) / 2, lb = Math.max(sbendLength(dy, 2 * RMIN), 20), couplers = heater > 0 ? 2 : 1;
+    // the straight length for the wanted angle, less what the S-bends on both sides already couple
+    const design = couplerFor(process, gap, angle, sbendRadius(lb, dy)), lc = design.length;
     const crossCh = Math.ceil((s + 2 * RMIN) / PITCH), throughCh = crossCh + 1;
     const upper = new Route(0, 0).straight(100), lower = new Route(60, -s).straight(40);
     for (let i = 0; i < couplers; i++) {
@@ -158,19 +210,25 @@ export function calibrationChip(): TestChip {
     lower.straight(20).turn((crossCh * PITCH - s) / 2, -180).straight(lower.x);
     wg(shapes, upper);
     wg(shapes, lower);
+    const expected = { bend_equivalent_um: fix(design.bends), expected_angle_rad: fix(design.theta, 4), expected_cross_fraction: fix(design.cross) };
     const title = heater > 0
       ? `Interferometer: two couplers (gap ${gap} um, length ${lc} um) and a ${heater} um heater on one arm`
       : `Coupler: gap ${gap} um, coupling length ${lc} um`;
-    return block(heater > 0 ? "mzi" : "coupler", title, heater > 0 ? { gap_um: gap, coupling_length_um: lc, heater_length_um: heater, pad_um: PAD, pad_pitch_um: PAD_PITCH } : { gap_um: gap, coupling_length_um: lc },
+    return block(heater > 0 ? "mzi" : "coupler", title, heater > 0
+      ? { gap_um: gap, coupling_length_um: lc, ...expected, heater_length_um: heater, pad_um: PAD, pad_pitch_um: PAD_PITCH }
+      : { gap_um: gap, coupling_length_um: lc, ...expected },
       shapes, upper, { 0: "in", [crossCh]: "cross", [throughCh]: "through" }, [lower], gap);
   };
 
-  const ring = (gap: number, radius: number): Block => {
+  const ring = (ratio: number, radius: number): Block => {
+    const design = ringFor(process, radius, ratio, options.minGapUm), gap = design.gap;
     const shapes: Shape[] = [], xr = 120 + radius, cy = radius + w + gap, n = 256;
     const r = new Route(0, 0).straight(xr + radius + 60).turn(R, -180).straight(xr + radius + 60);
     wg(shapes, r);
     shapes.push({ kind: "path", layer: "waveguide", width: w, points: Array.from({ length: n + 1 }, (_, i) => [xr + radius * Math.cos((2 * Math.PI * i) / n), cy + radius * Math.sin((2 * Math.PI * i) / n)] as Point) });
-    const b = block("ring", `Ring: radius ${radius} um, gap ${gap} um to the bus`, { gap_um: gap, radius_um: radius }, shapes, r, { 0: "in", 1: "out" }, [], gap);
+    const b = block("ring", `Ring: radius ${radius} um, gap ${gap} um to the bus`, {
+      gap_um: gap, radius_um: radius, expected_coupling_over_loss: fix(design.ratio), expected_loaded_Q: Math.round(design.loadedQ / 1000) * 1000, expected_extinction_dB: fix(design.extinctionDB, 1),
+    }, shapes, r, { 0: "in", 1: "out" }, [], gap);
     b.minRadius = Math.min(b.minRadius, radius);
     return b;
   };
@@ -179,9 +237,11 @@ export function calibrationChip(): TestChip {
     // column 1: propagation and bend loss. Every cut-back has the same bends; only the straights differ.
     [...[500, 1500, 3000, 5000].map((s) => serpentine("cutback", s, 10, R)), serpentine("bends", 200, 40, RMIN)],
     // column 2: the heated interferometer first, so that its pads are at the top edge of the die; then gratings, couplers, rings
-    [twoOutput(0.3, 30, 300), loopback(), loopback(),
-      ...[0, 15, 30, 60, 120].map((lc) => twoOutput(0.3, lc)), twoOutput(0.25, 30), twoOutput(0.4, 30),
-      ...[0.3, 0.4, 0.5, 0.6].map((g) => ring(g, 113))],
+    // The interferometer's couplers are 50:50 for the best fringe contrast. The coupler sweep is in length at one gap;
+    // two more couplers at 50:50, at the smallest gap allowed and at a wider one, measure how coupling falls with the gap.
+    [twoOutput(COUPLER_GAP, Math.PI / 4, 300), loopback(), loopback(),
+      ...COUPLER_ANGLES.map((angle) => twoOutput(COUPLER_GAP, angle)), twoOutput(options.minGapUm, Math.PI / 4), twoOutput(COUPLER_GAP + 0.1, Math.PI / 4),
+      ...RING_COUPLING_RATIOS.map((ratio) => ring(ratio, RING_RADIUS))],
   ];
 
   // seven-segment digits as polygons on the label layer, to the left of the gratings
@@ -249,7 +309,7 @@ export function calibrationChip(): TestChip {
     name: "Calibration chip", process: "cornerstone_sin300", rows: 1, turns: [], shapes, bbox, lanePitchUm: PITCH, footprints, waveguideWidthUm: w, ports: [], checks,
     notes: [
       `${structures.length} test structures, each with its own gratings at the 127 um fibre-array pitch. The numbers are drawn as polygons and will print.`,
-      "Coupling lengths, gaps and the ring radius are a first guess at useful ranges, not a design fitted to this process.",
+      `Coupler lengths and ring gaps are computed from the simulator's process figures (${process.propagation_loss_dB_per_cm} dB/cm, group index ${process.group_index}, coupling ${process.dc_kappa0_per_um} per um falling by e every ${process.dc_g_decay_um} um of gap). The coupling figures are the simulator's defaults, not measurements of this process: the sweeps are wide so that the measured values fall inside them.`,
       "Before submission the top cell must be named Cell_<your institution>.",
     ],
   };
