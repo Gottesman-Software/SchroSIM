@@ -158,3 +158,17 @@ export function parameterSweepCSV(r: ParameterSweepResult): string {
   const rows = r.values.map((v, i) => [v, ...cols.map((c) => c.values[i] ?? "")].join(","));
   return [head.join(","), ...rows].join("\n") + "\n";
 }
+
+/**
+ * The sweep the Analysis window offers first: the pump energy when the circuit has a source (else the
+ * first parameter), over its editor range, or over a window around the present value when that range
+ * is much wider.
+ */
+export function defaultSweepRange(target: SweepTarget): { from: number; to: number } {
+  const wide = target.value > 0 && target.max - target.min > 8 * target.value;
+  return { from: wide ? Math.max(target.min, target.value / 5) : target.min, to: wide ? Math.min(target.max, target.value * 1.5) : target.max };
+}
+export const DEFAULT_SWEEP_POINTS = 101;
+export function defaultSweepTarget(targets: SweepTarget[]): SweepTarget | undefined {
+  return targets.find((t) => t.id === "process:pump_energy_nJ_at_fibre") ?? targets[0];
+}

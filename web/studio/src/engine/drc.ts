@@ -333,18 +333,28 @@ const cornerstoneRules: RuleDef[] = [
   { name: "22 width < 20 um", layer: null, kind: "width", limitUm: 20 },
   { name: "22 gap < 20 um", layer: null, kind: "gap", limitUm: 20 },
 ];
+// SiEPIC EBeam kit, DRC deck SiEPIC_EBeam.drc: silicon width and space under 70 nm, tested 1 nm below the limit
+// as the deck does ("users typically shoot for exactly the min features"). Layer 1/0 is silicon.
+const siepicRules: RuleDef[] = [
+  { name: "1 width < 69 nm", layer: "waveguide", kind: "width", limitUm: 0.069 },
+  { name: "1 gap < 69 nm", layer: "waveguide", kind: "gap", limitUm: 0.069 },
+];
+const ruleSets: Partial<Record<ProcessId, { rules: RuleDef[]; source: string }>> = {
+  cornerstone_sin300: { rules: cornerstoneRules, source: "CORNERSTONE SiN pre-DRC rules (KLayout macro v2.1, design guidelines table 2)" },
+  siepic_ebeam: { rules: siepicRules, source: "SiEPIC EBeam kit: silicon rules of its DRC deck and the 605 x 410 um area of the openEBL submission check" },
+};
 /** A thin feature counts as long when the area between its two edges reaches 20.01 um x 250 nm. */
 const LONG_AREA_NM2 = 20.01 * 0.25 * NM * NM;
 const SHOWN = 200;
 
 /** True when the process has a foundry rule set that `foundryRules` checks. */
-export const hasFoundryRules = (process: ProcessId) => process === "cornerstone_sin300";
+export const hasFoundryRules = (process: ProcessId) => process in ruleSets;
 
 /** Checks the layout against the foundry's pre-DRC rules. Null when the layout's process has no rule set here. */
 export function foundryRules(layout: Layout, onProgress?: (done: number, total: number) => void): DrcReport | null {
   if (!hasFoundryRules(layout.process)) return null;
   const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
-  const proc = layoutProcesses[layout.process], rules: DrcRule[] = [];
+  const proc = layoutProcesses[layout.process], rules: DrcRule[] = [], { rules: cornerstoneRules, source } = ruleSets[layout.process]!;
   // the writer snaps every coordinate to whole nanometres, so nothing can be off the 1 nm grid
   rules.push({ name: "grid (1 nm)", count: 0, where: [] });
   const [long, short] = proc.designAreaUm!, outlines = polygonsOf(layout, "floorplan");
@@ -377,7 +387,7 @@ export function foundryRules(layout: Layout, onProgress?: (done: number, total: 
   }
   const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
   return {
-    process: layout.process, source: "CORNERSTONE SiN pre-DRC rules (KLayout macro v2.1, design guidelines table 2)", rules, violations: rules.reduce((a, r) => a + r.count, 0),
+    process: layout.process, source, rules, violations: rules.reduce((a, r) => a + r.count, 0),
     sharpCorners: { count: sharp.length, where: sharp.slice(0, SHOWN) }, elapsedMs: t1 - t0,
   };
 }

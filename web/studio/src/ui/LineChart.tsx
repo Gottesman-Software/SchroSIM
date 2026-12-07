@@ -1,6 +1,7 @@
 // Line chart shared by the sweeps of the Analysis window: up to eight series in fixed colour order,
 // a legend, recessive grid, and a crosshair that reads out every series at the nearest x.
 import { useRef, useState } from "react";
+import { type ImageFormat, ImageMenu, rasterize, svgMarkup } from "./imageExport";
 
 export interface ChartSeries { name: string; values: (number | null)[] }
 
@@ -16,6 +17,8 @@ interface Props {
   /** Series left out of the chart (they are in the CSV). */
   dropped?: number;
   label: string;
+  /** Without the copy and save buttons (in the report). */
+  plain?: boolean;
 }
 
 export function ticks(lo: number, hi: number, target = 5): number[] {
@@ -28,7 +31,7 @@ export function ticks(lo: number, hi: number, target = 5): number[] {
 
 const W = 1000, H = 300, M = { l: 58, r: 16, t: 12, b: 36 };
 
-export function LineChart({ xs, series, xLabel, yLabel, yRange, formatY, formatX, dropped = 0, label }: Props) {
+export function LineChart({ xs, series, xLabel, yLabel, yRange, formatY, formatX, dropped = 0, label, plain = false }: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
   const x0 = Math.min(xs[0], xs[xs.length - 1]), x1 = Math.max(xs[0], xs[xs.length - 1]);
@@ -54,11 +57,18 @@ export function LineChart({ xs, series, xLabel, yLabel, yRange, formatY, formatX
     return out;
   };
   const left = hover === null ? 0 : px(xs[hover]) / W;
+  // the picture as shown: the theme's colours, with the legend drawn into it
+  const picture = (format: ImageFormat): Promise<Blob> => {
+    const css = getComputedStyle(ref.current!), color = (name: string) => css.getPropertyValue(name).trim();
+    const { markup, width, height } = svgMarkup(ref.current!, { background: color("--panel") || "#ffffff", text: color("--text") || "#000000", legend: series.map((s, k) => ({ name: s.name, color: color(`--series-${k + 1}`) })) });
+    return format === "svg" ? Promise.resolve(new Blob([markup], { type: "image/svg+xml" })) : rasterize(markup, width, height, format === "png" ? "image/png" : "image/jpeg");
+  };
   return (
     <div className="sweep">
       <div className="sweep-legend">
         {series.map((s, k) => <span key={s.name}><i style={{ background: `var(--series-${k + 1})` }} />{s.name}</span>)}
         {dropped > 0 && <span className="secondary">+{dropped} more in the CSV</span>}
+        {!plain && <ImageMenu name={fileSlug(label)} make={picture} />}
       </div>
       <div className="sweep-plot">
         <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onPointerMove={move} onPointerLeave={() => setHover(null)}>

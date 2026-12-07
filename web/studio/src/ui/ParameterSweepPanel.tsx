@@ -1,29 +1,29 @@
 // Parameter sweep card of the Analysis window: pick one parameter of the circuit, run it over a
 // range, plot a figure of merit, read off the best value and (optionally) apply it to the circuit.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CircuitDoc } from "../engine/circuit";
-import { type ParameterSweepResult, type SweepTarget, extrema, parameterSweepCSV, sweepTargets } from "../engine/paramsweep";
+import { DEFAULT_SWEEP_POINTS, type ParameterSweepResult, type SweepTarget, defaultSweepRange, defaultSweepTarget, extrema, parameterSweepCSV, sweepTargets } from "../engine/paramsweep";
 import { JobButton, useJob } from "./useJob";
 import { NumericParameterEditor } from "./Editor";
 import { LineChart, fileSlug, saveText } from "./LineChart";
 
-interface Props { doc: CircuitDoc; blocked: boolean; onLog: (line: string) => void; onApply: (target: SweepTarget, value: number) => void }
+interface Props { doc: CircuitDoc; blocked: boolean; onLog: (line: string) => void; onApply: (target: SweepTarget, value: number) => void; /** A sweep that Run already made at the default settings. */ initial?: ParameterSweepResult }
 
 const num = (v: number) => (Math.abs(v) >= 1e4 || (v !== 0 && Math.abs(v) < 1e-3) ? v.toExponential(3) : Number(v.toPrecision(5)).toString());
 
-export function ParameterSweepPanel({ doc, blocked, onLog, onApply }: Props) {
+export function ParameterSweepPanel({ doc, blocked, onLog, onApply, initial }: Props) {
   const targets = useMemo(() => sweepTargets(doc), [doc]);
   const [id, setId] = useState<string>("");
-  const target = targets.find((t) => t.id === id) ?? targets.find((t) => t.id === "process:pump_energy_nJ_at_fibre") ?? targets[0];
+  const target = targets.find((t) => t.id === id) ?? defaultSweepTarget(targets);
   const [range, setRange] = useState<{ id: string; from: number; to: number } | null>(null);
-  // Default range: the editor range, or a window around the current value when that range is much wider.
-  const wide = !!target && target.value > 0 && target.max - target.min > 8 * target.value;
-  const from = range && range.id === target?.id ? range.from : wide ? Math.max(target.min, target.value / 5) : target?.min ?? 0;
-  const to = range && range.id === target?.id ? range.to : wide ? Math.min(target.max, target.value * 1.5) : target?.max ?? 1;
-  const [points, setPoints] = useState(101);
+  const preset = target ? defaultSweepRange(target) : { from: 0, to: 1 };
+  const from = range && range.id === target?.id ? range.from : preset.from;
+  const to = range && range.id === target?.id ? range.to : preset.to;
+  const [points, setPoints] = useState(DEFAULT_SWEEP_POINTS);
   const [groupId, setGroupId] = useState("clicks");
   const [seriesName, setSeriesName] = useState("");
-  const [result, setResult] = useState<ParameterSweepResult | null>(null);
+  const [result, setResult] = useState<ParameterSweepResult | null>(initial ?? null);
+  useEffect(() => { if (initial) setResult(initial); }, [initial]);
   const job = useJob();
   if (!target) return null;
 
