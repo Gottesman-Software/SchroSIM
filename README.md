@@ -27,7 +27,7 @@ Full project documentation is in [SchroSIM Docs](https://gottesman-software.gith
 > "SchroSIM core, Studio UI, SDK/CLI, docs, and public examples are open source under MIT for research, education, and downstream studies.
 The public boundary is reproducible scientific software: design photonic circuit studies, compile them into backend-aware runtime configuration, inspect validation evidence, and replay results from source-controlled artifacts."
 
-![SchroSIM Studio in the browser: a published circuit, its run output, the chip layout in 3D and from above, and the analysis](docs/assets/schrosim-studio-web.gif)
+![SchroSIM Studio in the browser: a circuit built from the command line and run, a published circuit, its chip layout in 3D and from above, and the analysis](docs/assets/schrosim-studio-web.gif)
 
 SchroSIM Studio is focused on:
 1. project-scoped circuit workflows,
