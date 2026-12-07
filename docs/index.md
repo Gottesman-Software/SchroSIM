@@ -2,6 +2,12 @@
 
 Continuous-variable (CV) photonic quantum simulation stack for designing, compiling, validating, and executing hardware-like photonic circuits.
 
+## SchroSIM Studio
+
+**[Open SchroSIM Studio in your browser](https://gottesman-software.github.io/studio/schrosim/)**: nothing to install. Design a photonic circuit, simulate it as you edit, see it as a chip layout and export GDS.
+
+The [SchroSIM Studio](14-schrosim-studio.md) page describes the desktop and the web Studio.
+
 ## Install
 
 For package usage:
