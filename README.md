@@ -43,41 +43,49 @@ Status: open-source studio active development.
 
 ### Published Circuits You Can Open
 
-Each of these is an example in the Studio's circuit menu, built from a published paper. Load it, press **Run**, and the result the paper states is there to read; the test suite checks each one (`web/studio/tests/published.test.ts`).
+Each of these is an example in the Studio's circuit menu, built from a published paper out of photonic components: ring pair sources, couplers, MZIs, phase shifters and detectors. Load it, press **Run**, and the result the paper states is there to read; the test suite checks each one (`web/studio/tests/published.test.ts`). Because they are built from components, each has a physical layout: the second picture of each pair is **Chip Layout**, 3D view, the geometry that the GDS export writes, to scale in the plane. The glow on the waveguides is decoration, not a field simulation. The chips are ideal (no on-chip loss, perfect detectors) so that the papers' lossless results can be read directly; turn the loss back on in Circuit Config to see what a real chip would do.
 
 **Gaussian boson sampling** — Hamilton et al., [Phys. Rev. Lett. 119, 170501 (2017)](https://doi.org/10.1103/PhysRevLett.119.170501)
 
-![Gaussian boson sampling: four squeezed lanes, an interferometer of beam splitters and phases, four detectors](docs/assets/examples/gaussian-boson-sampling.png)
+![Gaussian boson sampling: two ring sources, six MZIs in a mesh over four lanes, four detectors](docs/assets/examples/gaussian-boson-sampling.png)
 
-Squeezed vacuum in four lanes, an interferometer, threshold detectors. Without loss, the chance that no detector clicks is 1/cosh(r) per lane whatever the interferometer does: 0.3125 for r = 0.8.
+![The boson sampling chip in the 3D view: two rings, the MZI mesh with heaters and pads](docs/assets/examples/gaussian-boson-sampling-layout.png)
+
+Two ring sources squeeze four lanes, a mesh of six MZIs mixes them, threshold detectors read them. Without loss, the chance that no detector clicks is 1/cosh(r) per lane whatever the mesh is set to: 0.3125 for r = 0.8. Die 10.00 × 1.15 mm.
 
 **Universal multiport interferometer** — Clements et al., [Optica 3, 1460 (2016)](https://doi.org/10.1364/OPTICA.3.001460)
 
 ![Universal interferometer: six MZIs in a rectangular mesh over four lanes](docs/assets/examples/universal-interferometer.png)
 
-The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices the 2 photons put into lane 0 are redistributed over the four lanes and none are lost.
+![The interferometer chip in the 3D view: six MZIs with heaters and contact pads](docs/assets/examples/universal-interferometer-layout.png)
 
-![Part of the same mesh in the 3D chip view: waveguides, couplers, heaters and contact pads](docs/assets/examples/universal-interferometer-layout.png)
-
-Part of the same mesh in **Chip Layout**, 3D view: the physical layout that the GDS export writes, with waveguides, couplers, heaters and contact pads to scale in the plane. The glow on the waveguides is decoration, not a field simulation. Of the five circuits this is the one built from photonic components, so it is the one with a physical layout; the other four are gate circuits.
+The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices the 2 photons put into lane 0 are redistributed over the four lanes and none are lost. Die 8.44 × 0.71 mm.
 
 **Squeezed-light interferometer** — Caves, [Phys. Rev. D 23, 1693 (1981)](https://doi.org/10.1103/PhysRevD.23.1693)
 
-![Squeezed-light interferometer: a laser and squeezed vacuum enter an interferometer, homodyne detection at the dark port](docs/assets/examples/squeezed-light-interferometer.png)
+![Squeezed-light interferometer: a laser and squeezed vacuum enter one MZI, homodyne detection at the dark port](docs/assets/examples/squeezed-light-interferometer.png)
 
-A laser in one port and squeezed vacuum in the unused port. The homodyne detector at the dark port reads the 0.1 rad arm phase with exp(−2r) of the vacuum noise: 6.9 dB below it for r = 0.8.
+![The squeezed-light interferometer chip in the 3D view: one MZI with its heater](docs/assets/examples/squeezed-light-interferometer-layout.png)
+
+One MZI on the chip; the laser, the squeezed vacuum for the unused port and the homodyne detector are off-chip and are gates in the circuit. The detector at the dark port reads the 0.1 rad arm phase with close to exp(−2r) of the vacuum noise: 6.7 dB below it for r = 0.8 at this offset, 6.9 dB exactly at the dark fringe. Die 2.36 × 0.45 mm.
 
 **SU(1,1) interferometer** — Yurke, McCall and Klauder, [Phys. Rev. A 33, 4033 (1986)](https://doi.org/10.1103/PhysRevA.33.4033)
 
-![SU(1,1) interferometer: two two-mode squeezers around a phase gate, two detectors](docs/assets/examples/su11-interferometer.png)
+![SU(1,1) interferometer: two ring sources around phase shifters and a coupler, two detectors](docs/assets/examples/su11-interferometer.png)
 
-Two two-mode squeezers take the place of the beam splitters. At phase 0 the second undoes the first and the output is dark; otherwise each lane carries sinh²(2r)(1 − cos φ)/2 photons.
+![The SU(1,1) chip in the 3D view: two rings, four phase shifters, a coupler and contact pads](docs/assets/examples/su11-interferometer-layout.png)
+
+Two ring pair sources take the place of the beam splitters; the phase shifters and the coupler between them set the second ring to undo the first. At phase 0 the output is dark; otherwise each lane carries sinh²(2r)(1 − cos φ)/2 photons. Die 2.79 × 0.68 mm.
 
 **Programmable nanophotonic chip** — Arrazola et al., [Nature 591, 54 (2021)](https://doi.org/10.1038/s41586-021-03202-1)
 
-![Programmable nanophotonic chip: four two-mode squeezers and the same interferometer on the signal and idler lanes](docs/assets/examples/programmable-nanophotonic-chip.png)
+![Programmable nanophotonic chip: four ring sources, six crossings, two meshes of six MZIs, eight detectors](docs/assets/examples/programmable-nanophotonic-chip.png)
 
-The layout of that chip: four two-mode squeezers, then one interferometer applied to the four signal lanes and again to the four idler lanes (the picture shows ten of the eleven columns; the eight detectors follow). Photons come in pairs, so both halves carry the same number. The paper's chip counts photons; the detectors here report clicks, and the squeezing and interferometer settings are this example's, not the paper's.
+![The eight-lane chip in the 3D view: four rings, the crossings, two MZI meshes and the pads](docs/assets/examples/programmable-nanophotonic-chip-layout.png)
+
+The layout of that chip: four ring sources, six full-transfer couplers that sort the lanes into four signal and four idler lanes, then one mesh of six MZIs on the signal lanes and the same mesh on the idler lanes, and eight detectors. Photons come in pairs, so both halves carry the same number: 4 sinh²(r) each. The paper's chip counts photons; the detectors here report clicks, and the squeezing and mesh settings are this example's, not the paper's. Die 12.05 × 2.11 mm.
+
+One point about the model: a ring source is drawn on two lanes, and the simulator treats them as two modes that a coupler can mix. In a real ring the signal and idler differ in wavelength and share a waveguide until a filter separates them; the layouts here do not draw that filter.
 
 Two older examples carry their references too: **EPR correlations** (Ou et al., [Phys. Rev. Lett. 68, 3663 (1992)](https://doi.org/10.1103/PhysRevLett.68.3663)) and **CV teleportation** (Furusawa et al., [Science 282, 706 (1998)](https://doi.org/10.1126/science.282.5389.706)).
 
