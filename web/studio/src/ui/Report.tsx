@@ -89,7 +89,7 @@ export function ReportOverlay({ doc, result, studies, seed, errors, warnings, ir
       </div>
       <article className="report" data-theme="white">
         <header>
-          <div className="report-kicker">SchroSIM · analysis report</div>
+          <div className="report-kicker">SchroSIM · analysis report<span className="report-brand">Gottesman Software</span></div>
           <h1>{doc.name}</h1>
           <div className="report-meta">
             {made.toISOString().slice(0, 16).replace("T", " ")} UTC · seed {seed} · schrosim-web 0.1.0, {fock ? "Fock" : "Gaussian"} engine in the browser
@@ -215,6 +215,7 @@ export function ReportOverlay({ doc, result, studies, seed, errors, warnings, ir
             {layout?.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
         </section>
+        <div className="report-foot">Made with SchroSIM · Gottesman Software · gottesman-software.github.io/SchroSIM</div>
       </article>
     </div>,
     document.body,

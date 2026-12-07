@@ -55,7 +55,11 @@ Squeezed vacuum in four lanes, an interferometer, threshold detectors. Without l
 
 ![Universal interferometer: six MZIs in a rectangular mesh over four lanes](docs/assets/examples/universal-interferometer.png)
 
-The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices the 2 photons put into lane 0 are redistributed over the four lanes and none are lost. **Chip Layout** draws the mesh to scale.
+The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices the 2 photons put into lane 0 are redistributed over the four lanes and none are lost.
+
+![Part of the same mesh in the 3D chip view: waveguides, couplers, heaters and contact pads](docs/assets/examples/universal-interferometer-layout.png)
+
+Part of the same mesh in **Chip Layout**, 3D view: the physical layout that the GDS export writes, with waveguides, couplers, heaters and contact pads to scale in the plane. The glow on the waveguides is decoration, not a field simulation. Of the five circuits this is the one built from photonic components, so it is the one with a physical layout; the other four are gate circuits.
 
 **Squeezed-light interferometer** — Caves, [Phys. Rev. D 23, 1693 (1981)](https://doi.org/10.1103/PhysRevD.23.1693)
 
