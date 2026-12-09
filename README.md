@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/schrosim-logo.png" alt="SchroSIM - Simulating Quantum Light" width="100%" />
+  <img src="https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/schrosim-logo.png" alt="SchroSIM - Simulating Quantum Light" width="100%" />
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@ Built for students, researchers, and quantum foundry engineers, SchroSIM provide
 > "SchroSIM core, Studio UI, SDK/CLI, docs, and public examples are open source under MIT for research, education, and downstream studies.
 The public boundary is reproducible scientific software: design photonic circuit studies, compile them into backend-aware runtime configuration, inspect validation evidence, and replay results from source-controlled artifacts."
 
-![SchroSIM Studio in the browser: a circuit built from the command line and run, a published circuit, its chip layout in 3D and from above, and the analysis](docs/assets/schrosim-studio-web.gif)
+![SchroSIM Studio in the browser on the Gottesman Software site: the QPP-8 circuit as a chip layout, with the component palette, the selection panel and the command line](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/schrosim-studio-web.jpg)
 
 SchroSIM Studio is focused on:
 1. project-scoped circuit workflows,
@@ -48,41 +48,41 @@ Each of these is an example in the Studio's circuit menu, built from a published
 
 **Gaussian boson sampling** — Hamilton et al., [Phys. Rev. Lett. 119, 170501 (2017)](https://doi.org/10.1103/PhysRevLett.119.170501)
 
-![Gaussian boson sampling: two ring sources, six MZIs in a mesh over four lanes, four detectors](docs/assets/examples/gaussian-boson-sampling.png)
+![Gaussian boson sampling: two ring sources, six MZIs in a mesh over four lanes, four detectors](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/gaussian-boson-sampling.png)
 
-![The boson sampling chip seen from above: two rings, the MZI mesh with heaters and pads](docs/assets/examples/gaussian-boson-sampling-layout.png)
+![The boson sampling chip seen from above: two rings, the MZI mesh with heaters and pads](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/gaussian-boson-sampling-layout.png)
 
 Two ring sources squeeze four lanes, a mesh of six MZIs mixes them, threshold detectors read them. Without loss, the chance that no detector clicks is 1/cosh(r) per lane whatever the mesh is set to: 0.3125 for r = 0.8. Die 10.00 × 1.15 mm.
 
 **Universal multiport interferometer** — Clements et al., [Optica 3, 1460 (2016)](https://doi.org/10.1364/OPTICA.3.001460)
 
-![Universal interferometer: six MZIs in a rectangular mesh over four lanes](docs/assets/examples/universal-interferometer.png)
+![Universal interferometer: six MZIs in a rectangular mesh over four lanes](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/universal-interferometer.png)
 
-![The interferometer chip seen from above: six MZIs with heaters and contact pads](docs/assets/examples/universal-interferometer-layout.png)
+![The interferometer chip seen from above: six MZIs with heaters and contact pads](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/universal-interferometer-layout.png)
 
 The rectangular mesh: six MZIs reach every 4 × 4 unitary. With lossless devices the 2 photons put into lane 0 are redistributed over the four lanes and none are lost. Die 8.44 × 0.71 mm.
 
 **Squeezed-light interferometer** — Caves, [Phys. Rev. D 23, 1693 (1981)](https://doi.org/10.1103/PhysRevD.23.1693)
 
-![Squeezed-light interferometer: a laser and squeezed vacuum enter one MZI, homodyne detection at the dark port](docs/assets/examples/squeezed-light-interferometer.png)
+![Squeezed-light interferometer: a laser and squeezed vacuum enter one MZI, homodyne detection at the dark port](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/squeezed-light-interferometer.png)
 
-![The squeezed-light interferometer chip seen from above: one MZI with its heater](docs/assets/examples/squeezed-light-interferometer-layout.png)
+![The squeezed-light interferometer chip seen from above: one MZI with its heater](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/squeezed-light-interferometer-layout.png)
 
 One MZI on the chip; the laser, the squeezed vacuum for the unused port and the homodyne detector are off-chip and are gates in the circuit. The detector at the dark port reads the 0.1 rad arm phase with close to exp(−2r) of the vacuum noise: 6.7 dB below it for r = 0.8 at this offset, 6.9 dB exactly at the dark fringe. Die 2.36 × 0.45 mm.
 
 **SU(1,1) interferometer** — Yurke, McCall and Klauder, [Phys. Rev. A 33, 4033 (1986)](https://doi.org/10.1103/PhysRevA.33.4033)
 
-![SU(1,1) interferometer: two ring sources around phase shifters and a coupler, two detectors](docs/assets/examples/su11-interferometer.png)
+![SU(1,1) interferometer: two ring sources around phase shifters and a coupler, two detectors](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/su11-interferometer.png)
 
-![The SU(1,1) chip seen from above: two rings, four phase shifters, a coupler and contact pads](docs/assets/examples/su11-interferometer-layout.png)
+![The SU(1,1) chip seen from above: two rings, four phase shifters, a coupler and contact pads](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/su11-interferometer-layout.png)
 
 Two ring pair sources take the place of the beam splitters; the phase shifters and the coupler between them set the second ring to undo the first. At phase 0 the output is dark; otherwise each lane carries sinh²(2r)(1 − cos φ)/2 photons. Die 2.79 × 0.68 mm.
 
 **Programmable nanophotonic chip** — Arrazola et al., [Nature 591, 54 (2021)](https://doi.org/10.1038/s41586-021-03202-1)
 
-![Programmable nanophotonic chip: four ring sources, six crossings, two meshes of six MZIs, eight detectors](docs/assets/examples/programmable-nanophotonic-chip.png)
+![Programmable nanophotonic chip: four ring sources, six crossings, two meshes of six MZIs, eight detectors](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/programmable-nanophotonic-chip.png)
 
-![The eight-lane chip seen from above: four rings, the crossings, two MZI meshes and the pads](docs/assets/examples/programmable-nanophotonic-chip-layout.png)
+![The eight-lane chip seen from above: four rings, the crossings, two MZI meshes and the pads](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/examples/programmable-nanophotonic-chip-layout.png)
 
 The layout of that chip: four ring sources, six full-transfer couplers that sort the lanes into four signal and four idler lanes, then one mesh of six MZIs on the signal lanes and the same mesh on the idler lanes, and eight detectors. Photons come in pairs, so both halves carry the same number: 4 sinh²(r) each. The paper's chip counts photons; the detectors here report clicks, and the squeezing and mesh settings are this example's, not the paper's. Die 12.05 × 2.11 mm.
 
@@ -102,7 +102,7 @@ What sets SchroSIM apart is that the steps from an idea to a layout a foundry ca
 6. **Reproducible.** Seeds, a circuit hash and a link that holds the whole circuit make a result repeatable by someone else.
 7. **Published circuits with their numbers.** The examples above cite their papers, and each stated result is a test.
 
-The limits are stated where they apply: the layout is this tool's own geometry and not a foundry kit's cells, the rule checks are pre-checks and the foundry runs its own, and the Fock path for non-Gaussian states supports a limited set of gates. See [web/studio/README.md](web/studio/README.md).
+The limits are stated where they apply: the layout is this tool's own geometry and not a foundry kit's cells, the rule checks are pre-checks and the foundry runs its own, and the Fock path for non-Gaussian states supports a limited set of gates. See [web/studio/README.md](https://github.com/Gottesman-Software/SchroSIM/blob/master/web/studio/README.md).
 
 #### Compared feature by feature
 
