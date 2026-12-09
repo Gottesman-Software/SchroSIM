@@ -1,6 +1,6 @@
 {
   "name": "schrosim-web-studio",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "private": true,
   "type": "module",
   "description": "SchroSIM Studio in the browser: drag-and-drop photonic circuits with an in-browser Gaussian simulator.",

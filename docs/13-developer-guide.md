@@ -72,4 +72,4 @@ When CI/release automation is introduced, this section should be replaced by the
   - run manually with `repository=testpypi` first, then `repository=pypi`.
   - workflow builds:
     - one source distribution (`sdist`),
-    - macOS wheels (`macos-15-intel` + `macos-14`) with bundled `schrosim-cli` backend.
+    - one macOS wheel (`universal2`, built on `macos-15`) whose bundled `schrosim-cli` backend holds both Intel and Apple Silicon code.
