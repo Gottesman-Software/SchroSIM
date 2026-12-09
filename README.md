@@ -28,7 +28,7 @@ Built for students, researchers, and quantum foundry engineers, SchroSIM provide
 > "SchroSIM core, Studio UI, SDK/CLI, docs, and public examples are open source under MIT for research, education, and downstream studies.
 The public boundary is reproducible scientific software: design photonic circuit studies, compile them into backend-aware runtime configuration, inspect validation evidence, and replay results from source-controlled artifacts."
 
-![SchroSIM Studio in the browser: a circuit built from the command line and run, a published circuit, its chip layout in 3D and from above, and the analysis](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/schrosim-studio-web.gif)
+![SchroSIM Studio in the browser on the Gottesman Software site: the QPP-8 circuit as a chip layout, with the component palette, the selection panel and the command line](https://raw.githubusercontent.com/Gottesman-Software/SchroSIM/master/docs/assets/schrosim-studio-web.jpg)
 
 SchroSIM Studio is focused on:
 1. project-scoped circuit workflows,
