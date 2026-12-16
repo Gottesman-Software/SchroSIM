@@ -9,6 +9,7 @@ import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
 import { type ProcessId, layoutOf, layoutProcesses, writeGDS } from "./engine/gds";
 import { calibrationChip, structuresCsv } from "./engine/testchip";
+import { sentioScript } from "./engine/sentio";
 import { type Job, JobCancelled, startJob } from "./engine/jobs";
 import { type Studies, type StudyName, defaultStudies, noStudies, studyLabels } from "./engine/studies";
 import { hasFoundryRules } from "./engine/drc";
@@ -410,6 +411,12 @@ export function App() {
     notify(`Exported the calibration chip (${chip.structures.length} test structures, CORNERSTONE SiN 300 nm layers) and the list of its structures. It is a draft: parameter ranges are a first guess, and the foundry runs its own DRC.`);
     reportFoundryRules(chip.layout, "calibration-chip-cornerstone-sin300.gds");
   };
+  const exportSentio = () => {
+    const chip = calibrationChip(), file = "calibration_chip_sentio.py", text = sentioScript(chip, { generator: `SchroSIM Studio ${VERSION}` });
+    downloadBytes(file, new TextEncoder().encode(text), "text/x-python");
+    log("export.sentio", `${file}  ${chip.structures.length} subsites, die home = input grating of structure 07`);
+    notify(`Exported ${file}: the calibration chip's ${chip.structures.length} test structures as subsites for an MPI probe station running SENTIO. Run it without options first: it prints the plan and moves nothing. It has not been run on a probe station.`);
+  };
   // ---- command line: lines wait in a queue and run one at a time, each against the circuit as
   // the line before it left it (an edit is applied by React before the next line is read)
   const [term, setTerm] = useState<TermLine[]>([]);
@@ -626,6 +633,7 @@ export function App() {
             <button role="menuitem" disabled={doc.components.length === 0} onClick={exportGDS}>Export GDS Layout<kbd>.gds</kbd></button>
             <button role="menuitem" disabled={doc.components.length === 0} title="A relief model of the chip layout for an ordinary 3D printer: a display model, not a working device" onClick={exportSTL}>Export 3D-Print Model<kbd>.stl</kbd></button>
             <button role="menuitem" onClick={exportCalibration}>Export Calibration Chip<kbd>.gds .csv</kbd></button>
+            <button role="menuitem" title="A Python script that sets up the calibration chip's test structures as subsites on an MPI probe station running SENTIO, and aligns the fibres and measures each one" onClick={exportSentio}>Export Probe-Station Test Plan<kbd>SENTIO .py</kbd></button>
             <button role="menuitem" onClick={() => void copyLink()}>Copy Link to This Circuit</button>
             <hr />
             <div className="ctx-title">Edit</div>
