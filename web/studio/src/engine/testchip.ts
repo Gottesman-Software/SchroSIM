@@ -40,8 +40,13 @@ export interface TestStructure {
   /** Fibre channels, counted from the input grating downwards in steps of 127 um: channel -> what leaves there. */
   channels: Record<number, string>;
   bbox: [number, number, number, number];
+  /** Where a fibre lands on each grating: the middle of its teeth, in the layout's (GDS) coordinates, um. */
+  gratings: GratingSite[];
 }
-export interface TestChip { layout: Layout; structures: TestStructure[] }
+/** One grating coupler of a structure. The waveguide leaves every grating towards +x. */
+export interface GratingSite { channel: number; role: string; x: number; y: number }
+/** The die is the foundry's design area (the floorplan rectangle), in the layout's coordinates: [x0, y0, x1, y1], um. */
+export interface TestChip { layout: Layout; structures: TestStructure[]; die: [number, number, number, number] }
 
 /** The process figures the sweeps are computed from: the simulator's defaults with the CORNERSTONE SiN 300 nm preset. */
 export const calibrationProcess = (): PhotonicProcess => ({ ...defaultProcess(), ...processPresets.find((x) => x.id === "cornerstone_sin300")!.values });
@@ -141,6 +146,8 @@ export function calibrationChip(): TestChip {
   const w = options.waveguideWidthUm, RMIN = options.minBendRadiusUm, R = PITCH / 2, process = calibrationProcess();
   const fix = (v: number, digits = 3) => Number(v.toFixed(digits));
 
+  /** Middle of a grating's teeth, relative to the start of its waveguide: where the fibre is aligned to. */
+  const GRATING_CENTRE_X = -GC.taper - (GC.periods * GC.period) / 2;
   /** Grating coupler on the waveguide that starts at (0, y) and runs to +x: the grating lies to the left. */
   const grating = (shapes: Shape[], y: number) => {
     const xg = -GC.taper, xe = xg - (GC.periods * GC.period + 1), h = GC.width / 2;
@@ -277,7 +284,8 @@ export function calibrationChip(): TestChip {
       for (const sh of b.shapes) shapes.push(sh.kind === "text" ? { ...sh, at: [sh.at[0] + dx, sh.at[1] + dy] } : { ...sh, points: sh.points.map(([px, py]) => [px + dx, py + dy] as Point) });
       const bbox: [number, number, number, number] = [colX, top - (e[3] - e[1]), colX + e[2] - e[0], top];
       shapes.push({ kind: "text", layer: "label", at: [bbox[0], bbox[3] - 12], text: `${String(number).padStart(2, "0")} ${b.title}`, height: 8 });
-      structures.push({ number, kind: b.kind, title: b.title, params: b.params, lengthUm: b.lengthUm, halfTurns: b.halfTurns, channels: b.channels, bbox });
+      const gratings = Object.entries(b.channels).map(([ch, role]) => ({ channel: Number(ch), role, x: fix(GRATING_CENTRE_X + dx), y: fix(-Number(ch) * PITCH + dy) }));
+      structures.push({ number, kind: b.kind, title: b.title, params: b.params, lengthUm: b.lengthUm, halfTurns: b.halfTurns, channels: b.channels, bbox, gratings });
       footprints.push({ id: `test-${number}`, label: `${String(number).padStart(2, "0")} ${b.title}`, kind: b.kind, bbox });
       minRadius = Math.min(minRadius, b.minRadius);
       minGap = Math.min(minGap, b.minGap);
@@ -289,7 +297,8 @@ export function calibrationChip(): TestChip {
   }
   const e = extent(shapes), bbox: [number, number, number, number] = [e[0] - MARGIN, e[1] - MARGIN, e[2] + MARGIN, e[3] + MARGIN];
   const area = proc.designAreaUm!, wide = bbox[2] - bbox[0], high = bbox[3] - bbox[1];
-  shapes.push({ kind: "polygon", layer: "floorplan", points: wide <= area[0] && high <= area[1] ? rect(bbox[0], bbox[3] - area[1], bbox[0] + area[0], bbox[3]) : rect(...bbox) });
+  const die: [number, number, number, number] = wide <= area[0] && high <= area[1] ? [bbox[0], bbox[3] - area[1], bbox[0] + area[0], bbox[3]] : bbox;
+  shapes.push({ kind: "polygon", layer: "floorplan", points: rect(...die) });
   shapes.push({ kind: "text", layer: "label", at: [bbox[0] + 10, bbox[3] - 30], text: `SchroSIM calibration chip | CORNERSTONE SiN 300 nm layers | NITRIDE ${w} um | no foundry DRC`, height: 20 });
 
   const checks: LayoutCheck[] = [
@@ -313,15 +322,27 @@ export function calibrationChip(): TestChip {
       "Before submission the top cell must be named Cell_<your institution>.",
     ],
   };
-  return { layout, structures };
+  return { layout, structures, die };
 }
 
-/** The list of structures as CSV: what each printed number is, its parameters, path length and fibre channels. */
+/**
+ * The list of structures as CSV: what each printed number is, its parameters, path length, and where the fibres go.
+ * Grating positions are measured from the lower-left corner of the die (the foundry's design area), so that a probe
+ * station can take them as offsets within a die; the GDS coordinates are given too, to check against the layout.
+ */
 export function structuresCsv(chip: TestChip): string {
-  const rows = [["number", "kind", "description", "parameters", "path_length_um", "half_turns", "fibre_channels (0 = input, steps of 127 um)"]];
+  const [dx, dy] = [chip.die[0], chip.die[1]], um = (v: number) => v.toFixed(3);
+  const rows = [["number", "kind", "description", "parameters", "path_length_um", "half_turns", "fibre_channels (0 = input, steps of 127 um)",
+    "input_grating_x_um", "input_grating_y_um", "gratings (channel:role@x;y, um from the die's lower-left corner)", "input_grating_gds_x_um", "input_grating_gds_y_um"]];
   for (const s of chip.structures) {
+    const input = s.gratings.find((g) => g.channel === 0)!;
     rows.push([String(s.number).padStart(2, "0"), s.kind, s.title, Object.entries(s.params).map(([k, v]) => `${k}=${v}`).join(" "), s.lengthUm.toFixed(3), String(s.halfTurns),
-      Object.entries(s.channels).map(([c, what]) => `${c}:${what}`).join(" ")]);
+      Object.entries(s.channels).map(([c, what]) => `${c}:${what}`).join(" "),
+      um(input.x - dx), um(input.y - dy), s.gratings.map((g) => `${g.channel}:${g.role}@${um(g.x - dx)};${um(g.y - dy)}`).join(" "), um(input.x), um(input.y)]);
   }
-  return rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
+  const notes = [
+    `# die: ${um(chip.die[2] - chip.die[0])} x ${um(chip.die[3] - chip.die[1])} um, lower-left corner at GDS (${um(dx)}, ${um(dy)})`,
+    "# grating position = middle of the grating teeth; every waveguide leaves its grating towards +x; channels step down (-y) by 127 um",
+  ];
+  return notes.join("\n") + "\n" + rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
 }
