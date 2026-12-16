@@ -1,7 +1,7 @@
 // The calibration chip: what it carries, that its numbers are the geometry's, and that the stored
 // file passes the foundry's pre-DRC rules (recorded by scripts/check-drc-cornerstone.py).
 import { describe, expect, it } from "vitest";
-import { defaultGdsOptions, layoutProcesses, writeGDS } from "../src/engine/gds";
+import { GC, defaultGdsOptions, layoutProcesses, writeGDS } from "../src/engine/gds";
 import { COUPLER_ANGLES, RING_COUPLING_RATIOS, calibrationChip, calibrationProcess, couplerFor, partingLength, ringFor, structuresCsv } from "../src/engine/testchip";
 import { dcTheta } from "../src/engine/photonic";
 import { readFixture, writeFixture } from "./write-report.mjs";
@@ -145,11 +145,35 @@ describe("calibration chip (CORNERSTONE SiN 300 nm)", () => {
     }
   });
 
-  it("lists every structure in the CSV that goes with the file", () => {
-    const lines = structuresCsv(chip).trim().split("\n");
+  it("records where the fibre lands on every grating: the middle of its 22 teeth, inside the die", () => {
+    const box = (pts: [number, number][]) => [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))];
+    const etch = chip.layout.shapes.filter((s) => s.layer === "etch" && s.kind === "polygon").map((s) => box(s.kind === "polygon" ? s.points : []));
+    const span = GC.periods * GC.period, [x0, y0, x1, y1] = chip.die;
+    for (const s of chip.structures) {
+      expect(s.gratings.map((g) => g.channel)).toEqual(Object.keys(s.channels).map(Number));
+      const input = s.gratings.find((g) => g.channel === 0)!;
+      for (const g of s.gratings) {
+        expect(g.role).toBe(s.channels[g.channel]);
+        expect(g.x).toBeCloseTo(input.x, 6);
+        expect(g.y).toBeCloseTo(input.y - g.channel * 127, 6);
+        expect(g.x > x0 && g.x < x1 && g.y > y0 && g.y < y1).toBe(true);
+        const teeth = etch.filter((b) => b[1] < g.y && b[3] > g.y && b[0] >= g.x - span / 2 - 1e-6 && b[2] <= g.x + span / 2 + 1e-6);
+        expect(teeth, `structure ${s.number} channel ${g.channel}`).toHaveLength(GC.periods);
+        const left = Math.min(...teeth.map((b) => b[0])), right = Math.max(...teeth.map((b) => b[2]));
+        expect((left + right) / 2).toBeCloseTo(g.x - (GC.period * (1 - GC.fill)) / 2, 6);
+      }
+    }
+  });
+
+  it("lists every structure in the CSV that goes with the file, with grating positions from the die corner", () => {
+    const all = structuresCsv(chip).trim().split("\n"), notes = all.filter((l) => l.startsWith("#")), lines = all.filter((l) => !l.startsWith("#"));
+    expect(notes).toEqual([
+      "# die: 15450.000 x 11470.000 um, lower-left corner at GDS (-100.000, -11370.000)",
+      "# grating position = middle of the grating teeth; every waveguide leaves its grating towards +x; channels step down (-y) by 127 um",
+    ]);
     expect(lines).toHaveLength(22);
-    expect(lines[0]).toMatch(/^number,kind,description,parameters,path_length_um/);
-    expect(lines[7]).toBe("07,loopback,Loop-back: two gratings and the shortest waveguide,,599.491,1,0:in 1:out");
+    expect(lines[0]).toMatch(/^number,kind,description,parameters,path_length_um,.*,input_grating_x_um,input_grating_y_um,/);
+    expect(lines[7]).toBe("07,loopback,Loop-back: two gratings and the shortest waveguide,,599.491,1,0:in 1:out,5943.160,10776.000,0:in@5943.160;10776.000 1:out@5943.160;10649.000,5843.160,-594.000");
     expect(lines[6]).toMatch(/^06,mzi,.*expected_cross_fraction=0.5 heater_length_um=300 pad_um=100 pad_pitch_um=200/);
     expect(lines[19]).toMatch(/^19,ring,.*gap_um=0.49 radius_um=113 expected_coupling_over_loss=0.989 expected_loaded_Q=289000/);
   });
