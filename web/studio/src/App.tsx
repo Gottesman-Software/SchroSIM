@@ -622,7 +622,8 @@ export function App() {
       <BottomPanel tab={bottomTab} setTab={setBottomTab} issues={issues} status={statusText} output={shownLog} audit={audit}
         locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }}
         term={term} onCommand={onCommand} completeCommand={(text) => complete(doc, text, examples.map((x) => x.id))} />
-      {measured && <MeasuredModal fileName={measured.fileName} rows={measured.rows} onClose={() => setMeasured(null)} onLog={(line) => log(line.split(" ")[0], line.split(" ").slice(1).join(" "))} />}
+      {measured && <MeasuredModal fileName={measured.fileName} rows={measured.rows} onClose={() => setMeasured(null)} onLog={(line) => log(line.split(" ")[0], line.split(" ").slice(1).join(" "))}
+        process={doc.process} onApply={(patch) => { dispatch({ type: "updateProcess", patch }); notify("The circuit now uses the measured process figures. Run to simulate with them; ⌘Z undoes."); }} />}
       {analysis && <AnalysisModal doc={seeded} result={result} seed={seed} blocked={blocking.length > 0} studies={studies} onRun={runNow} errors={blocking.length} warnings={issues.filter((i) => i.severity === "warning").length} irHash={irHash} onClose={() => setAnalysis(false)}
         onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log(`analysis.${line.split(" ")[0]}`, line.split(" (")[0]); }}
         onApply={(target, value) => {

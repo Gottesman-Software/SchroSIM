@@ -86,13 +86,94 @@ export interface MeasuredAnalysis {
   /** Rows whose structure is not on the chip. */
   unknown: number[];
   /** Cut-backs: extra length (um) and excess loss (dB), the fitted line, and the process figure. */
-  cutback: { points: { number: number; extraUm: number; excessDB: number }[]; fit: LineFit | null; dBPerCm: number | null; assumedDBPerCm: number };
+  cutback: { points: { number: number; extraUm: number; excessDB: number }[]; fit: LineFit | null; dBPerCm: number | null; assumedDBPerCm: number;
+    /** Cut-backs left out of the fit because they are far from the line through the others. */
+    leftOut: number[] };
   /** Loss per extra half turn at the smallest radius, dB, after taking off propagation. */
   bendDBPerHalfTurn: number | null;
   /** Couplers at the main gap, by coupling length: measured and expected cross share. */
   couplerSweep: { number: number; lengthUm: number; gapUm: number; measured: number; expected: number }[];
   /** The two couplers at other gaps (and the main-gap coupler at the same angle), for the coupling against gap. */
   couplerGaps: { number: number; lengthUm: number; gapUm: number; measured: number; expected: number }[];
+  /** The coupling law fitted to every coupler's cross share, or null with too few couplers. */
+  coupling: CouplingFit | null;
+  /** Each loop-back's own reading, dBm. */
+  loopbackDBm: number[];
+  /** Structures whose readings do not fit the others: possible defects, or things to check. */
+  flags: DefectFlag[];
+}
+
+/** kappa(gap) = kappa0 exp(-gap / decay), fitted to the couplers; the Studio's figures beside it. */
+export interface CouplingFit {
+  kappa0: number; decayUm: number;
+  /** Root-mean-square difference between the fitted and the measured cross share. */
+  rms: number; couplers: number;
+  /** Whether the decay was fitted (couplers at two or more gaps) or kept at the Studio's figure. */
+  decayFitted: boolean;
+  assumedKappa0: number; assumedDecayUm: number;
+  /** The fitted law's cross share for each coupler. */
+  predicted: Map<number, number>;
+}
+
+export interface DefectFlag {
+  number: number;
+  /** "defect": the reading is far from what the other structures predict; "check": worth a second look. */
+  level: "defect" | "check";
+  text: string;
+}
+
+interface CouplerPoint { number: number; gapUm: number; lengthUm: number; bendUm: number; measured: number }
+
+/**
+ * Cross share of a coupler with straight length L at gap g: sin^2 of kappa0 exp(-g / decay) (L + Lb), where Lb is the
+ * S-bends' share of the coupling. Lb grows with the square root of the decay length (it was computed at `decay0`).
+ */
+const crossShare = (kappa0: number, decay: number, decay0: number, c: CouplerPoint) =>
+  Math.sin(kappa0 * Math.exp(-c.gapUm / decay) * (c.lengthUm + c.bendUm * Math.sqrt(decay / decay0))) ** 2;
+
+/** Least-squares fit of kappa0 (and the decay, with two or more gaps) by a search over a grid that is refined three times. */
+export function fitCoupling(points: CouplerPoint[], assumedKappa0: number, assumedDecay: number): Omit<CouplingFit, "predicted" | "assumedKappa0" | "assumedDecayUm"> | null {
+  if (points.length < 3) return null;
+  const decayFitted = new Set(points.map((c) => c.gapUm)).size >= 2;
+  const cost = (k: number, d: number) => points.reduce((a, c) => a + (crossShare(k, d, assumedDecay, c) - c.measured) ** 2, 0);
+  let k = assumedKappa0, d = assumedDecay, best = cost(k, d);
+  // log-spaced search: kappa0 over a factor 10 each way and the decay over a factor 4 each way, then closer around the best
+  let kSpan = Math.log(10), dSpan = decayFitted ? Math.log(4) : 0;
+  for (let round = 0; round < 4; round++) {
+    const k0 = k, d0 = d, n = round === 0 ? 240 : 60, m = decayFitted ? (round === 0 ? 120 : 60) : 0;
+    for (let i = 0; i <= n; i++) {
+      const kk = k0 * Math.exp(kSpan * (2 * i / n - 1));
+      for (let j = 0; j <= m; j++) {
+        const dd = m ? d0 * Math.exp(dSpan * (2 * j / m - 1)) : d0, c = cost(kk, dd);
+        if (c < best) { best = c; k = kk; d = dd; }
+      }
+    }
+    kSpan *= round === 0 ? 2 / n * 4 : 0.1;
+    dSpan *= round === 0 ? (m ? 2 / m * 4 : 0) : 0.1;
+  }
+  return { kappa0: k, decayUm: d, rms: Math.sqrt(best / points.length), couplers: points.length, decayFitted };
+}
+
+/** The Studio's process figures that the measurements give, ready to put into a circuit. */
+export interface MeasuredFigures {
+  propagation_loss_dB_per_cm?: number;
+  dc_kappa0_per_um?: number;
+  dc_g_decay_um?: number;
+  /** Loss of one grating coupler, from the loop-backs and the laser power at the fibre (when given). */
+  gratingLossDB?: number;
+}
+
+/** What the measurements say about the process. `laserDBm`, the power reaching the input fibre, is needed for the grating loss. */
+export function measuredFigures(chip: TestChip, a: MeasuredAnalysis, laserDBm?: number): MeasuredFigures {
+  const out: MeasuredFigures = {};
+  if (a.cutback.dBPerCm !== null && a.cutback.dBPerCm > 0) out.propagation_loss_dB_per_cm = a.cutback.dBPerCm;
+  if (a.coupling) { out.dc_kappa0_per_um = a.coupling.kappa0; if (a.coupling.decayFitted) out.dc_g_decay_um = a.coupling.decayUm; }
+  if (laserDBm !== undefined && Number.isFinite(laserDBm)) {
+    const loop = chip.structures.find((s) => s.number === a.loopbacks[0])!;
+    const path = ((out.propagation_loss_dB_per_cm ?? a.cutback.assumedDBPerCm) * loop.lengthUm) / 1e4;
+    out.gratingLossDB = (laserDBm - a.referenceDBm - path) / 2;
+  }
+  return out;
 }
 
 export function fitLine(xs: number[], ys: number[]): LineFit | null {
@@ -137,9 +218,26 @@ export function analyseMeasurements(chip: TestChip, rows: MeasuredRow[], unit: P
   }
   const result = (n: number) => structures.find((x) => x.number === n);
 
-  const points = chip.structures.filter((s) => s.kind === "cutback" && result(s.number))
+  const points = chip.structures.filter((s) => s.kind === "cutback" && result(s.number) && Number.isFinite(result(s.number)!.excessDB) && result(s.number)!.excessDB <= 30)
     .map((s) => ({ number: s.number, extraUm: s.lengthUm - loop.lengthUm, excessDB: result(s.number)!.excessDB }));
-  const fit = points.length >= 2 ? fitLine(points.map((p) => p.extraUm), points.map((p) => p.excessDB)) : null;
+  // A cut-back far from the line through the others is left out of the fit, one at a time, while three or more would remain (two always lie on a line).
+  // The candidate is the one whose removal lets the others lie best on a line; it is left out if it is more than 1 dB
+  // from that line. (Comparing each with the line through the others would favour the end points, which a line
+  // through the rest only reaches by extrapolation.)
+  const cutOutliers = new Map<number, number>();
+  for (let kept = points; kept.length >= 4;) {
+    const options = kept.map((p) => {
+      const rest = kept.filter((q) => q !== p), line = fitLine(rest.map((q) => q.extraUm), rest.map((q) => q.excessDB));
+      const at = (q: { extraUm: number }) => (line ? line.intercept + line.slope * q.extraUm : 0);
+      return { p, off: p.excessDB - at(p), sse: rest.reduce((a, q) => a + (q.excessDB - at(q)) ** 2, 0) };
+    });
+    const best = options.reduce((a, b) => (b.sse < a.sse ? b : a));
+    if (Math.abs(best.off) <= 1) break;
+    cutOutliers.set(best.p.number, best.off);
+    kept = kept.filter((q) => q !== best.p);
+  }
+  const fitted = points.filter((p) => !cutOutliers.has(p.number));
+  const fit = fitted.length >= 2 ? fitLine(fitted.map((p) => p.extraUm), fitted.map((p) => p.excessDB)) : null;
   const assumedDBPerCm = calibrationProcess().propagation_loss_dB_per_cm;
 
   let bendDBPerHalfTurn: number | null = null;
@@ -149,7 +247,9 @@ export function analyseMeasurements(chip: TestChip, rows: MeasuredRow[], unit: P
     bendDBPerHalfTurn = (br.excessDB - perUm * (bends.lengthUm - loop.lengthUm)) / (bends.halfTurns - loop.halfTurns);
   }
 
-  const couplers = chip.structures.filter((s) => s.kind === "coupler" && result(s.number)?.crossFraction !== undefined)
+  // a coupler that passes almost no light has no meaningful split
+  const lit = (n: number) => { const r = result(n); return r !== undefined && r.crossFraction !== undefined && Number.isFinite(r.excessDB) && r.excessDB <= 30; };
+  const couplers = chip.structures.filter((s) => s.kind === "coupler" && lit(s.number))
     .map((s) => ({ number: s.number, lengthUm: s.params.coupling_length_um, gapUm: s.params.gap_um, measured: result(s.number)!.crossFraction!, expected: s.params.expected_cross_fraction }));
   // the gap most couplers share is the length sweep's
   const count = (g: number) => couplers.filter((c) => c.gapUm === g).length;
@@ -160,10 +260,48 @@ export function analyseMeasurements(chip: TestChip, rows: MeasuredRow[], unit: P
   const same = others.length ? couplerSweep.find((c) => Math.abs(c.expected - others[0].expected) < 0.05) : undefined;
   const couplerGaps = [...others, ...(same ? [same] : [])].sort((a, b) => a.gapUm - b.gapUm);
 
+  // the coupling law from every coupler (not the interferometer, whose arms add an unknown phase)
+  const process = calibrationProcess();
+  const couplerPoints: CouplerPoint[] = chip.structures.filter((s) => s.kind === "coupler" && lit(s.number))
+    .map((s) => ({ number: s.number, gapUm: s.params.gap_um, lengthUm: s.params.coupling_length_um, bendUm: s.params.bend_equivalent_um, measured: result(s.number)!.crossFraction! }));
+  const cf = fitCoupling(couplerPoints, process.dc_kappa0_per_um, process.dc_g_decay_um);
+  const coupling: CouplingFit | null = cf && {
+    ...cf, assumedKappa0: process.dc_kappa0_per_um, assumedDecayUm: process.dc_g_decay_um,
+    predicted: new Map(couplerPoints.map((c) => [c.number, crossShare(cf.kappa0, cf.decayUm, process.dc_g_decay_um, c)])),
+  };
+
+  const flags: DefectFlag[] = [];
+  // the two loop-backs should agree: if not, a grating or the alignment differs between them
+  if (loopDBm.length >= 2 && Math.max(...loopDBm) - Math.min(...loopDBm) > 1) {
+    for (const n of loops.map((s) => s.number)) flags.push({ number: n, level: "check", text: `the loop-backs differ by ${(Math.max(...loopDBm) - Math.min(...loopDBm)).toFixed(1)} dB: a grating or the fibre alignment differs between them, and every loss is measured from their mean` });
+  }
+  const perUm = fit ? fit.slope : assumedDBPerCm / 1e4;
+  for (const r of structures) {
+    const s = chip.structures.find((x) => x.number === r.number)!;
+    if (r.kind === "loopback") continue;
+    if (!Number.isFinite(r.excessDB) || r.excessDB > 30) {
+      flags.push(r.kind === "ring"
+        ? { number: r.number, level: "check", text: "almost no light: the laser may sit on a ring resonance; measure again at another wavelength" }
+        : { number: r.number, level: "defect", text: "almost no light: a broken waveguide, a grating that did not print, or the fibres missed it" });
+      continue;
+    }
+    const off = cutOutliers.get(r.number);
+    if (off !== undefined) {
+      flags.push({ number: r.number, level: "defect", text: `${Math.abs(off).toFixed(1)} dB ${off > 0 ? "more" : "less"} loss than the other cut-backs predict for its length; left out of the propagation-loss fit` });
+    } else if (r.kind === "coupler" || r.kind === "mzi") {
+      const extra = r.excessDB - perUm * (s.lengthUm - loops[0].lengthUm);
+      if (extra > 3) flags.push({ number: r.number, level: "defect", text: `${extra.toFixed(1)} dB more loss than its path length explains` });
+      const p = coupling?.predicted.get(r.number);
+      if (p !== undefined && r.crossFraction !== undefined && Math.abs(r.crossFraction - p) > 0.15)
+        flags.push({ number: r.number, level: "check", text: `its split is ${(Math.abs(r.crossFraction - p) * 100).toFixed(0)} points from the coupling fitted to all the couplers: its gap or length may be off` });
+    }
+  }
+
   return {
+    coupling, loopbackDBm: loopDBm, flags,
     unit, referenceDBm, loopbacks: loops.map((s) => s.number), structures,
     missing: chip.structures.filter((s) => !byNumber.has(s.number)).map((s) => s.number), unknown,
-    cutback: { points, fit, dBPerCm: fit ? fit.slope * 1e4 : null, assumedDBPerCm },
+    cutback: { points, fit, dBPerCm: fit ? fit.slope * 1e4 : null, assumedDBPerCm, leftOut: [...cutOutliers.keys()] },
     bendDBPerHalfTurn, couplerSweep, couplerGaps,
   };
 }
