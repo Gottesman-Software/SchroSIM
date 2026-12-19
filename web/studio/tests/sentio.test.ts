@@ -2,6 +2,7 @@
 // script run with Python, once as a dry run and once against a stand-in for MPI's sentio-prober-control
 // package that records every call (the real package needs a probe station).
 import { afterAll, describe, expect, it } from "vitest";
+import { parseMeasurementsCsv } from "../src/engine/measured";
 import { sentioScript, sentioSites } from "../src/engine/sentio";
 import { calibrationChip } from "../src/engine/testchip";
 import { hasPython, sandbox } from "./python-sandbox.mjs";
@@ -137,6 +138,10 @@ describe("SENTIO test plan", () => {
     const rows = box.read("measured.csv").trim().split(/\r?\n/);
     expect(rows).toHaveLength(22);
     expect(rows[1]).toMatch(/^0,S07_loopback,7,3,4,0\.5,0\.25,0:in 1:out,/);
+    // the Studio reads back what the script wrote
+    const read = parseMeasurementsCsv(box.read("measured.csv"));
+    expect(read.map((r) => r.structure)).toEqual(sentioSites(chip).map((s) => s.number));
+    expect(read[0]).toMatchObject({ subsite: "S07_loopback", ch1: 0.5, ch2: 0.25 });
   });
 
   it.skipIf(!python)("stops before moving anything unless the operator answers yes", () => {
