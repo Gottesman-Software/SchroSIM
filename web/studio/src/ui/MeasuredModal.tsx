@@ -2,15 +2,17 @@
 // much light it lost against the loop-backs, and the measured figures beside what the Studio assumed.
 import { useMemo, useRef, useState } from "react";
 import { type MeasuredRow, type PowerUnit, analyseMeasurements, comparisonCsv, guessUnit, measuredFigures } from "../engine/measured";
+import type { CircuitDoc } from "../engine/circuit";
 import type { PhotonicProcess } from "../engine/photonic";
+import { retuneCouplers, withRetune } from "../engine/retune";
 import { calibrationChip } from "../engine/testchip";
 import { Icon } from "./icons";
 import { LineChart, saveText } from "./LineChart";
 
 interface Props {
   fileName: string; rows: MeasuredRow[]; onClose: () => void; onLog: (line: string) => void;
-  /** The circuit's process figures now, and how to change them (one undoable edit). */
-  process: PhotonicProcess; onApply: (patch: Partial<PhotonicProcess>) => void;
+  /** The circuit now, and how to replace it (one undoable edit). */
+  doc: CircuitDoc; onApply: (next: CircuitDoc) => void;
 }
 
 type FigureKey = "propagation_loss_dB_per_cm" | "dc_kappa0_per_um" | "dc_g_decay_um" | "input_coupler_loss_dB" | "output_coupler_loss_dB";
@@ -18,7 +20,9 @@ type FigureKey = "propagation_loss_dB_per_cm" | "dc_kappa0_per_um" | "dc_g_decay
 const two = (n: number) => String(n).padStart(2, "0");
 const dB = (v: number, d = 2) => (Number.isFinite(v) ? `${v.toFixed(d)} dB` : "no light");
 
-export function MeasuredModal({ fileName, rows, onClose, onLog, process, onApply }: Props) {
+export function MeasuredModal({ fileName, rows, onClose, onLog, doc, onApply }: Props) {
+  const process = doc.process;
+  const [retune, setRetune] = useState(true);
   const [laser, setLaser] = useState("");
   const [skip, setSkip] = useState<Set<FigureKey>>(new Set());
   const [applied, setApplied] = useState<string | null>(null);
@@ -76,11 +80,15 @@ export function MeasuredModal({ fileName, rows, onClose, onLog, process, onApply
     { key: "output_coupler_loss_dB", label: "Coupler loss, chip to detector", unit: "dB", now: process.output_coupler_loss_dB, measured: figures.gratingLossDB, digits: 2, why: figures.gratingLossDB === undefined ? "enter the laser power at the fibre" : "one grating, from the loop-backs" },
   ];
   const chosen = rowsToApply.filter((r) => r.measured !== undefined && !skip.has(r.key));
+  const patch: Partial<PhotonicProcess> = {};
+  for (const r of chosen) patch[r.key] = Number(r.measured!.toFixed(r.digits + 2));
+  const target: PhotonicProcess = { ...process, ...patch };
+  // every coupler keeps the split it was designed for with the circuit's figures now
+  const retunes = retuneCouplers(doc, process, target), changing = retunes.filter((r) => r.newLengthUm !== r.oldLengthUm);
   const apply = () => {
-    const patch: Partial<PhotonicProcess> = {};
-    for (const r of chosen) patch[r.key] = Number(r.measured!.toFixed(r.digits + 2));
-    onApply(patch);
-    const text = chosen.map((r) => `${r.label} ${Number(r.now.toFixed(r.digits))} → ${Number(r.measured!.toFixed(r.digits))} ${r.unit}`).join("; ");
+    onApply(withRetune(doc, target, retune ? retunes : []));
+    const text = chosen.map((r) => `${r.label} ${Number(r.now.toFixed(r.digits))} → ${Number(r.measured!.toFixed(r.digits))} ${r.unit}`).join("; ")
+      + (retune && changing.length ? `; ${changing.length} coupler length${changing.length === 1 ? "" : "s"} retuned to keep their splits` : "");
     setApplied(text);
     onLog(`measured.apply ${text}`);
   };
@@ -118,7 +126,7 @@ export function MeasuredModal({ fileName, rows, onClose, onLog, process, onApply
 
           <div className="card panel-box" style={{ gridColumn: "1 / -1" }} aria-label="Use the measured figures in the circuit">
             <div className="headline">Use the measured figures in the circuit</div>
-            <div className="caption secondary">These replace the circuit's process figures, so that Run simulates what this process really does. They were measured on CORNERSTONE SiN 300 nm: use them for circuits on that process. Then Analysis &gt; Parameter sweep finds, for example, the coupler length that gives the split you want with the real coupling. ⌘Z undoes the change.</div>
+            <div className="caption secondary">These replace the circuit's process figures, so that Run simulates what this process really does. They were measured on CORNERSTONE SiN 300 nm: use them for circuits on that process. With the coupling figures, the couplers can be retuned in the same step: each gets the length that gives it, with the measured coupling, the split it was designed for. ⌘Z undoes the change.</div>
             <label className="caption" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               Laser power at the input fibre
               <input className="field-input" style={{ width: 90 }} inputMode="decimal" placeholder="dBm" value={laser} onChange={(e) => setLaser(e.target.value)} aria-label="Laser power at the input fibre, dBm" />
@@ -140,9 +148,32 @@ export function MeasuredModal({ fileName, rows, onClose, onLog, process, onApply
               </tbody>
             </table>
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <button className="btn prominent" disabled={chosen.length === 0} onClick={apply}>Use in the Circuit</button>
+              <label className="caption" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input type="checkbox" checked={retune} onChange={(e) => setRetune(e.target.checked)} aria-label="Retune the couplers to keep their designed splits" />
+                Retune the couplers to keep their designed splits
+              </label>
+              <button className="btn prominent" disabled={chosen.length === 0} onClick={apply}>{retune && changing.length ? "Use in the Circuit and Retune" : "Use in the Circuit"}</button>
               {a.coupling && <span className="caption secondary">Coupling fit: {a.coupling.couplers} couplers, the fitted law is {(a.coupling.rms * 100).toFixed(1)} points from them on average.</span>}
             </div>
+            {retune && retunes.length > 0 && chosen.length > 0 && (
+              changing.length === 0 ? <div className="caption secondary">The couplers keep their lengths: the coupling figures do not change.</div> : (
+                <table className="measured-table" aria-label="Coupler retune">
+                  <thead><tr><th>Component</th><th>Coupler</th><th>Gap</th><th>Length now</th><th>Retuned</th><th>Designed split</th><th>Split if not retuned</th><th>Split retuned</th></tr></thead>
+                  <tbody>
+                    {retunes.map((r) => (
+                      <tr key={`${r.componentId}-${r.lengthKey}`}>
+                        <td>{r.label}</td><td className="secondary">{r.coupler}</td><td className="mono">{r.gapUm} µm</td>
+                        <td className="mono">{r.oldLengthUm} µm</td>
+                        <td className="mono" style={r.clamped ? { color: "var(--orange, #f59e0b)" } : undefined} title={r.clamped ? "The length needed is beyond the parameter's range; it was set to the limit." : undefined}>{r.newLengthUm} µm{r.clamped ? " !" : ""}</td>
+                        <td className="mono">{(r.designSplit * 100).toFixed(1)} %</td>
+                        <td className="mono" style={Math.abs(r.splitUntuned - r.designSplit) > 0.02 ? { color: "var(--orange, #f59e0b)" } : undefined}>{(r.splitUntuned * 100).toFixed(1)} %</td>
+                        <td className="mono">{(r.splitRetuned * 100).toFixed(1)} %</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )
+            )}
             {applied && <div className="caption" style={{ color: "var(--green, #30d158)" }}>✓ Applied to the circuit: {applied}. Run to simulate with them; ⌘Z undoes.</div>}
           </div>
 
