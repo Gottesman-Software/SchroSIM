@@ -1,17 +1,27 @@
 // Probe-station results for the calibration chip: the die drawn from its layout with every structure shaded by how
 // much light it lost against the loop-backs, and the measured figures beside what the Studio assumed.
 import { useMemo, useRef, useState } from "react";
-import { type MeasuredRow, type PowerUnit, analyseMeasurements, comparisonCsv, guessUnit } from "../engine/measured";
+import { type MeasuredRow, type PowerUnit, analyseMeasurements, comparisonCsv, guessUnit, measuredFigures } from "../engine/measured";
+import type { PhotonicProcess } from "../engine/photonic";
 import { calibrationChip } from "../engine/testchip";
 import { Icon } from "./icons";
 import { LineChart, saveText } from "./LineChart";
 
-interface Props { fileName: string; rows: MeasuredRow[]; onClose: () => void; onLog: (line: string) => void }
+interface Props {
+  fileName: string; rows: MeasuredRow[]; onClose: () => void; onLog: (line: string) => void;
+  /** The circuit's process figures now, and how to change them (one undoable edit). */
+  process: PhotonicProcess; onApply: (patch: Partial<PhotonicProcess>) => void;
+}
+
+type FigureKey = "propagation_loss_dB_per_cm" | "dc_kappa0_per_um" | "dc_g_decay_um" | "input_coupler_loss_dB" | "output_coupler_loss_dB";
 
 const two = (n: number) => String(n).padStart(2, "0");
 const dB = (v: number, d = 2) => (Number.isFinite(v) ? `${v.toFixed(d)} dB` : "no light");
 
-export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
+export function MeasuredModal({ fileName, rows, onClose, onLog, process, onApply }: Props) {
+  const [laser, setLaser] = useState("");
+  const [skip, setSkip] = useState<Set<FigureKey>>(new Set());
+  const [applied, setApplied] = useState<string | null>(null);
   const chip = useMemo(() => calibrationChip(), []);
   const [unit, setUnit] = useState<PowerUnit>(() => guessUnit(rows));
   const [hover, setHover] = useState<{ n: number; x: number; y: number } | null>(null);
@@ -54,6 +64,26 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
   const hovered = hover ? chip.structures.find((s) => s.number === hover.n) : undefined, hr = hovered && byNumber.get(hovered.number);
 
   const cut = a.cutback, fit = cut.fit;
+  const flagsOf = (n: number) => a.flags.filter((f) => f.number === n);
+  const flagColor = (n: number) => { const f = flagsOf(n); return f.some((x) => x.level === "defect") ? "var(--red, #ff453a)" : f.length ? "var(--orange, #f59e0b)" : undefined; };
+  const laserDBm = laser.trim() === "" ? undefined : Number(laser);
+  const figures = measuredFigures(chip, a, laserDBm !== undefined && Number.isFinite(laserDBm) ? laserDBm : undefined);
+  const rowsToApply: { key: FigureKey; label: string; unit: string; now: number; measured: number | undefined; digits: number; why: string }[] = [
+    { key: "propagation_loss_dB_per_cm", label: "Propagation loss", unit: "dB/cm", now: process.propagation_loss_dB_per_cm, measured: figures.propagation_loss_dB_per_cm, digits: 3, why: cut.dBPerCm === null ? "needs two cut-backs" : cut.dBPerCm <= 0 ? "the cut-backs give no loss" : `from the cut-backs${cut.leftOut.length ? `, without ${cut.leftOut.map(two).join(", ")}` : ""}` },
+    { key: "dc_kappa0_per_um", label: "Coupler kappa0", unit: "1/µm", now: process.dc_kappa0_per_um, measured: figures.dc_kappa0_per_um, digits: 4, why: a.coupling ? `fitted to ${a.coupling.couplers} couplers` : "needs three couplers" },
+    { key: "dc_g_decay_um", label: "Coupler gap decay", unit: "µm", now: process.dc_g_decay_um, measured: figures.dc_g_decay_um, digits: 4, why: a.coupling?.decayFitted ? "from the couplers at three gaps" : "needs couplers at two gaps" },
+    { key: "input_coupler_loss_dB", label: "Coupler loss, fibre to chip", unit: "dB", now: process.input_coupler_loss_dB, measured: figures.gratingLossDB, digits: 2, why: figures.gratingLossDB === undefined ? "enter the laser power at the fibre" : "one grating, from the loop-backs" },
+    { key: "output_coupler_loss_dB", label: "Coupler loss, chip to detector", unit: "dB", now: process.output_coupler_loss_dB, measured: figures.gratingLossDB, digits: 2, why: figures.gratingLossDB === undefined ? "enter the laser power at the fibre" : "one grating, from the loop-backs" },
+  ];
+  const chosen = rowsToApply.filter((r) => r.measured !== undefined && !skip.has(r.key));
+  const apply = () => {
+    const patch: Partial<PhotonicProcess> = {};
+    for (const r of chosen) patch[r.key] = Number(r.measured!.toFixed(r.digits + 2));
+    onApply(patch);
+    const text = chosen.map((r) => `${r.label} ${Number(r.now.toFixed(r.digits))} → ${Number(r.measured!.toFixed(r.digits))} ${r.unit}`).join("; ");
+    setApplied(text);
+    onLog(`measured.apply ${text}`);
+  };
   const metrics: [string, string, string][] = [
     ["Propagation loss", cut.dBPerCm === null ? "needs 2 cut-backs" : `${cut.dBPerCm.toFixed(2)} dB/cm`, `Studio assumed ${cut.assumedDBPerCm} dB/cm`],
     ["Loss per half turn", a.bendDBPerHalfTurn === null ? "needs structure 05" : dB(a.bendDBPerHalfTurn, 3), "at the smallest bend radius, after propagation"],
@@ -72,6 +102,50 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
             ))}
           </div>
 
+          {a.flags.length > 0 && (
+            <div className="card panel-box" style={{ gridColumn: "1 / -1" }} aria-label="Possible defects">
+              <div className="headline">Possible defects</div>
+              <div className="caption secondary">Structures whose readings do not fit the others. ✗ is far from what the other structures predict; ! is worth a second look. Measuring a structure again, after realigning the fibres, tells a defect from a bad alignment.</div>
+              {a.flags.map((f, i) => (
+                <div key={i} className="caption" style={{ display: "flex", gap: 8 }}>
+                  <b style={{ color: f.level === "defect" ? "var(--red, #ff453a)" : "var(--orange, #f59e0b)", width: 12 }}>{f.level === "defect" ? "✗" : "!"}</b>
+                  <span className="mono" style={{ width: 22 }}>{two(f.number)}</span>
+                  <span>{chip.structures.find((s) => s.number === f.number)!.kind}: {f.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="card panel-box" style={{ gridColumn: "1 / -1" }} aria-label="Use the measured figures in the circuit">
+            <div className="headline">Use the measured figures in the circuit</div>
+            <div className="caption secondary">These replace the circuit's process figures, so that Run simulates what this process really does. They were measured on CORNERSTONE SiN 300 nm: use them for circuits on that process. Then Analysis &gt; Parameter sweep finds, for example, the coupler length that gives the split you want with the real coupling. ⌘Z undoes the change.</div>
+            <label className="caption" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              Laser power at the input fibre
+              <input className="field-input" style={{ width: 90 }} inputMode="decimal" placeholder="dBm" value={laser} onChange={(e) => setLaser(e.target.value)} aria-label="Laser power at the input fibre, dBm" />
+              <span className="secondary">dBm, optional: with it, the loop-backs give the loss of one grating coupler</span>
+            </label>
+            <table className="measured-table">
+              <thead><tr><th></th><th>Figure</th><th>Circuit now</th><th>Measured</th><th>From</th></tr></thead>
+              <tbody>
+                {rowsToApply.map((r) => (
+                  <tr key={r.key}>
+                    <td><input type="checkbox" aria-label={`Use the measured ${r.label}`} disabled={r.measured === undefined} checked={r.measured !== undefined && !skip.has(r.key)}
+                      onChange={(e) => setSkip((old) => { const next = new Set(old); if (e.target.checked) next.delete(r.key); else next.add(r.key); return next; })} /></td>
+                    <td>{r.label}</td>
+                    <td className="mono">{Number(r.now.toFixed(r.digits))} {r.unit}</td>
+                    <td className="mono">{r.measured === undefined ? "—" : `${Number(r.measured.toFixed(r.digits))} ${r.unit}`}</td>
+                    <td className="secondary">{r.why}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <button className="btn prominent" disabled={chosen.length === 0} onClick={apply}>Use in the Circuit</button>
+              {a.coupling && <span className="caption secondary">Coupling fit: {a.coupling.couplers} couplers, the fitted law is {(a.coupling.rms * 100).toFixed(1)} points from them on average.</span>}
+            </div>
+            {applied && <div className="caption" style={{ color: "var(--green, #30d158)" }}>✓ Applied to the circuit: {applied}. Run to simulate with them; ⌘Z undoes.</div>}
+          </div>
+
           <div className="card panel-box" style={{ gridColumn: "1 / -1" }}>
             <div className="headline">The chip, shaded by loss against a loop-back</div>
             <div className="caption secondary">Each block is one test structure, drawn from the layout that was exported. Darker blocks pass less light than a loop-back. Hover a block for its readings. Detector 1 is taken as the first output grating below the input and detector 2 as the second; check that this matches how the station was wired.</div>
@@ -83,7 +157,7 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
                   return (
                     <g key={s.number} onPointerMove={(e) => { const box = plot.current!.getBoundingClientRect(); setHover({ n: s.number, x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height }); }}>
                       <rect x={sx(bx0)} y={sy(by1)} width={bx1 - bx0} height={by1 - by0} rx={30}
-                        fill={r ? shade(r.excessDB) : "transparent"} stroke={hover?.n === s.number ? "var(--text)" : "var(--border)"} strokeDasharray={r ? undefined : "4 3"} strokeWidth={hover?.n === s.number ? 2 : 1} vectorEffect="non-scaling-stroke" />
+                        fill={r ? shade(r.excessDB) : "transparent"} stroke={hover?.n === s.number ? "var(--text)" : flagColor(s.number) ?? "var(--border)"} strokeDasharray={r ? undefined : "4 3"} strokeWidth={hover?.n === s.number || flagColor(s.number) ? 2 : 1} vectorEffect="non-scaling-stroke" />
                       <text x={sx(bx0) + 40} y={sy(by1) + 230} className="measured-label">{two(s.number)}</text>
                     </g>
                   );
@@ -106,6 +180,7 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
                       {hovered.kind === "ring" && <span className="secondary">One wavelength only: a quality factor needs a wavelength sweep.</span>}
                     </>
                   ) : <span className="secondary">No reading in the file.</span>}
+                  {flagsOf(hovered.number).map((f, i) => <span key={i} style={{ color: f.level === "defect" ? "var(--red, #ff453a)" : "var(--orange, #f59e0b)", whiteSpace: "normal", maxWidth: 320 }}>{f.level === "defect" ? "✗" : "!"} {f.text}</span>)}
                 </div>
               )}
             </div>
@@ -113,7 +188,7 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
               <span className="mono">{lo.toFixed(1)} dB</span>
               <i style={{ background: `linear-gradient(to right, ${shade(lo)}, ${shade(hi)})` }} />
               <span className="mono">{hi.toFixed(1)} dB</span>
-              <span className="secondary">loss against a loop-back · dashed outline: no reading</span>
+              <span className="secondary">loss against a loop-back · dashed outline: no reading · red outline: possible defect · amber: worth a check</span>
             </div>
           </div>
 
@@ -129,6 +204,7 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
                 yRange={[Math.min(0, ...cut.points.map((p) => p.excessDB), fit.intercept), Math.max(...cut.points.map((p) => p.excessDB), fit.intercept + (cut.assumedDBPerCm * Math.max(...cut.points.map((p) => p.extraUm))) / 1e4) * 1.1 + 0.1]}
                 formatY={(v) => `${v.toFixed(3)} dB`} formatX={(x, i) => `${two(cut.points[i].number)}: ${(x * 10).toFixed(2)} mm extra`} />
             ) : <div className="caption secondary">At least two cut-backs (01 to 04) need a reading.</div>}
+            {cut.leftOut.length > 0 && <div className="kv"><span>Left out of the fit</span><span>{cut.leftOut.map(two).join(", ")}: far from the line through the others</span></div>}
             {fit && <div className="kv"><span>Fit</span><span>{cut.dBPerCm!.toFixed(3)} dB/cm, intercept {fit.intercept.toFixed(3)} dB, r² {fit.r2.toFixed(3)}</span></div>}
           </div>
 
@@ -137,7 +213,8 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
             <div className="caption secondary">The coupler lengths were chosen from the Studio's coupling figures. Where the measured curve runs ahead of or behind the design, the real coupling per length is stronger or weaker than assumed.</div>
             {a.couplerSweep.length >= 2 ? (
               <LineChart label="Coupler cross share against coupling length" xs={a.couplerSweep.map((c) => c.lengthUm)} xLabel={`coupling length (µm), gap ${a.couplerSweep[0].gapUm} µm`} yLabel="cross share (%)"
-                series={[{ name: "Measured", values: a.couplerSweep.map((c) => c.measured * 100) }, { name: "Design", values: a.couplerSweep.map((c) => c.expected * 100) }]}
+                series={[{ name: "Measured", values: a.couplerSweep.map((c) => c.measured * 100) }, { name: "Design", values: a.couplerSweep.map((c) => c.expected * 100) },
+                  ...(a.coupling ? [{ name: "Fitted law", values: a.couplerSweep.map((c) => (a.coupling!.predicted.get(c.number) ?? Number.NaN) * 100) }] : [])]}
                 yRange={[0, 100]} formatY={(v) => `${v.toFixed(1)} %`} formatX={(x, i) => `${two(a.couplerSweep[i].number)}: ${x} µm`} />
             ) : <div className="caption secondary">At least two couplers of the length sweep need readings.</div>}
             {a.couplerGaps.map((c) => <div key={c.number} className="kv"><span>{two(c.number)} · gap {c.gapUm} µm, {c.lengthUm} µm long</span><span>{(c.measured * 100).toFixed(1)} % measured · {(c.expected * 100).toFixed(1)} % design</span></div>)}
@@ -146,7 +223,7 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
           <div className="card panel-box" style={{ gridColumn: "1 / -1" }}>
             <div className="headline">Every structure</div>
             <table className="measured-table">
-              <thead><tr><th>#</th><th>Kind</th><th>Loss vs loop-back</th><th>Output 1</th><th>Output 2</th><th>Cross share</th><th>Design</th><th>Structure</th></tr></thead>
+              <thead><tr><th>#</th><th>Kind</th><th>Loss vs loop-back</th><th>Output 1</th><th>Output 2</th><th>Cross share</th><th>Design</th><th>Check</th><th>Structure</th></tr></thead>
               <tbody>
                 {a.structures.map((s) => (
                   <tr key={s.number} onPointerEnter={() => setHover({ n: s.number, x: 0.02, y: 0.02 })} onPointerLeave={() => setHover(null)}>
@@ -154,6 +231,7 @@ export function MeasuredModal({ fileName, rows, onClose, onLog }: Props) {
                     {[0, 1].map((k) => <td key={k} className="mono">{s.outputs[k] ? (Number.isFinite(s.outputs[k].dBm) ? `${s.outputs[k].dBm.toFixed(2)} dBm` : "no light") : ""}</td>)}
                     <td className="mono">{s.crossFraction === undefined ? "" : `${(s.crossFraction * 100).toFixed(1)} %`}</td>
                     <td className="mono">{s.expectedCross === undefined ? "" : `${(s.expectedCross * 100).toFixed(1)} %`}</td>
+                    <td title={flagsOf(s.number).map((f) => f.text).join("\n")} style={{ color: flagColor(s.number) }}>{flagsOf(s.number).some((f) => f.level === "defect") ? "✗ defect?" : flagsOf(s.number).length ? "! check" : ""}</td>
                     <td className="secondary">{s.title}</td>
                   </tr>
                 ))}
