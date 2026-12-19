@@ -7,6 +7,8 @@ import { examples, pairSource } from "./examples";
 import { decodeShare, encodeShare, shareToken } from "./share";
 import { findItem, useEditor } from "./store";
 import { AnalysisModal } from "./ui/AnalysisModal";
+import { MeasuredModal } from "./ui/MeasuredModal";
+import { type MeasuredRow, parseMeasurementsCsv } from "./engine/measured";
 import { type ProcessId, layoutOf, layoutProcesses, writeGDS } from "./engine/gds";
 import { calibrationChip, structuresCsv } from "./engine/testchip";
 import { sentioScript } from "./engine/sentio";
@@ -139,6 +141,8 @@ export function App() {
   const openMenu = (x: number, y: number) => setMenu({ x: Math.max(4, Math.min(x, window.innerWidth - 244)), y: Math.max(4, Math.min(y, window.innerHeight - 470)) });
   const fileRef = useRef<HTMLInputElement>(null);
   const netlistRef = useRef<HTMLInputElement>(null);
+  const measuredRef = useRef<HTMLInputElement>(null);
+  const [measured, setMeasured] = useState<{ fileName: string; rows: MeasuredRow[] } | null>(null);
   const timers = useRef<number[]>([]);
 
   useEffect(() => {
@@ -290,6 +294,15 @@ export function App() {
     setSelectedMode(null);
     setSavedDoc(d);
     log("document.load", why);
+  };
+  const openMeasured = async (file: File) => {
+    try {
+      const rows = parseMeasurementsCsv(await file.text());
+      setMeasured({ fileName: file.name, rows });
+      log("measured.open", `${file.name}  ${rows.length} readings`);
+    } catch (e) {
+      notify(`Could not open ${file.name}: ${(e as Error).message}`, true);
+    }
   };
   const openFile = async (file: File, expectNetlist = false) => {
     try {
@@ -584,6 +597,9 @@ export function App() {
         <input ref={netlistRef} type="file" accept=".json,application/json" hidden onChange={(e) => {
           const file = e.target.files?.[0]; if (file) void openFile(file, true); e.target.value = "";
         }} />
+        <input ref={measuredRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => {
+          const file = e.target.files?.[0]; if (file) void openMeasured(file); e.target.value = "";
+        }} />
       </header>
       <div className="main">
         <LeftRail armed={armed} onArm={setArmed} />
@@ -606,6 +622,7 @@ export function App() {
       <BottomPanel tab={bottomTab} setTab={setBottomTab} issues={issues} status={statusText} output={shownLog} audit={audit}
         locate={locate} onLocate={(id) => { dispatch({ type: "select", id }); }}
         term={term} onCommand={onCommand} completeCommand={(text) => complete(doc, text, examples.map((x) => x.id))} />
+      {measured && <MeasuredModal fileName={measured.fileName} rows={measured.rows} onClose={() => setMeasured(null)} onLog={(line) => log(line.split(" ")[0], line.split(" ").slice(1).join(" "))} />}
       {analysis && <AnalysisModal doc={seeded} result={result} seed={seed} blocked={blocking.length > 0} studies={studies} onRun={runNow} errors={blocking.length} warnings={issues.filter((i) => i.severity === "warning").length} irHash={irHash} onClose={() => setAnalysis(false)}
         onLog={(line) => { setRunLog((l) => [...(l.length ? l : result ? runLines(doc, result) : []), line]); log(`analysis.${line.split(" ")[0]}`, line.split(" (")[0]); }}
         onApply={(target, value) => {
@@ -634,6 +651,7 @@ export function App() {
             <button role="menuitem" disabled={doc.components.length === 0} title="A relief model of the chip layout for an ordinary 3D printer: a display model, not a working device" onClick={exportSTL}>Export 3D-Print Model<kbd>.stl</kbd></button>
             <button role="menuitem" onClick={exportCalibration}>Export Calibration Chip<kbd>.gds .csv</kbd></button>
             <button role="menuitem" title="A Python script that sets up the calibration chip's test structures as subsites on an MPI probe station running SENTIO, and aligns the fibres and measures each one" onClick={exportSentio}>Export Probe-Station Test Plan<kbd>SENTIO .py</kbd></button>
+            <button role="menuitem" title="The CSV the probe-station test plan writes: the calibration chip shaded by measured loss, with the measured figures beside what the Studio assumed" onClick={() => measuredRef.current?.click()}>Open Probe-Station Results…<kbd>SENTIO .csv</kbd></button>
             <button role="menuitem" onClick={() => void copyLink()}>Copy Link to This Circuit</button>
             <hr />
             <div className="ctx-title">Edit</div>
